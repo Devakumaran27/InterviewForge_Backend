@@ -4,3 +4,4 @@ psycopg[binary,pool]==3.3.9
 pgvector==0.5.1
 pydantic-settings==2.16.4
 python-dotenv==1.2.4
+pytest==9.2.0

@@ -1,0 +1,272 @@
+[
+  {
+    "resource_id": "res_01",
+    "skill": "python",
+    "difficulty": "easy",
+    "title": "The Python Tutorial (Official Docs)",
+    "url": "https://docs.python.org/3/tutorial/",
+    "resource_type": "documentation",
+    "cost": "free"
+  },
+  {
+    "resource_id": "res_02",
+    "skill": "python",
+    "difficulty": "medium",
+    "title": "Python asyncio — Asynchronous I/O Docs",
+    "url": "https://docs.python.org/3/library/asyncio.html",
+    "resource_type": "documentation",
+    "cost": "free"
+  },
+  {
+    "resource_id": "res_03",
+    "skill": "python",
+    "difficulty": "hard",
+    "title": "Python Data Model & Descriptors Reference",
+    "url": "https://docs.python.org/3/reference/datamodel.html",
+    "resource_type": "documentation",
+    "cost": "free"
+  },
+  {
+    "resource_id": "res_04",
+    "skill": "fastapi",
+    "difficulty": "easy",
+    "title": "FastAPI User Guide & Tutorial",
+    "url": "https://fastapi.tiangolo.com/tutorial/",
+    "resource_type": "documentation",
+    "cost": "free"
+  },
+  {
+    "resource_id": "res_05",
+    "skill": "fastapi",
+    "difficulty": "medium",
+    "title": "FastAPI Lifespan Events & Async Dependencies",
+    "url": "https://fastapi.tiangolo.com/advanced/events/",
+    "resource_type": "documentation",
+    "cost": "free"
+  },
+  {
+    "resource_id": "res_06",
+    "skill": "pydantic",
+    "difficulty": "medium",
+    "title": "Pydantic v2 Validation & Settings Docs",
+    "url": "https://docs.pydantic.dev/latest/",
+    "resource_type": "documentation",
+    "cost": "free"
+  },
+  {
+    "resource_id": "res_07",
+    "skill": "pgvector",
+    "difficulty": "medium",
+    "title": "pgvector Indexing and Cosine Search Guide",
+    "url": "https://github.com/pgvector/pgvector",
+    "resource_type": "documentation",
+    "cost": "free"
+  },
+  {
+    "resource_id": "res_08",
+    "skill": "rag",
+    "difficulty": "easy",
+    "title": "LangChain Text Splitters & Chunking Concepts",
+    "url": "https://python.langchain.com/docs/concepts/text_splitters/",
+    "resource_type": "documentation",
+    "cost": "free"
+  },
+  {
+    "resource_id": "res_09",
+    "skill": "rag",
+    "difficulty": "hard",
+    "title": "LangChain RAG Architecture Concepts",
+    "url": "https://python.langchain.com/docs/concepts/rag/",
+    "resource_type": "documentation",
+    "cost": "free"
+  },
+  {
+    "resource_id": "res_10",
+    "skill": "langchain",
+    "difficulty": "easy",
+    "title": "LangChain Expression Language (LCEL) Guide",
+    "url": "https://python.langchain.com/docs/concepts/lcel/",
+    "resource_type": "documentation",
+    "cost": "free"
+  },
+  {
+    "resource_id": "res_11",
+    "skill": "langgraph",
+    "difficulty": "medium",
+    "title": "LangGraph Conceptual & StateGraph Guide",
+    "url": "https://langchain-ai.github.io/langgraph/",
+    "resource_type": "documentation",
+    "cost": "free"
+  },
+  {
+    "resource_id": "res_12",
+    "skill": "langgraph",
+    "difficulty": "hard",
+    "title": "LangGraph Persistence & Checkpointers",
+    "url": "https://langchain-ai.github.io/langgraph/concepts/persistence/",
+    "resource_type": "documentation",
+    "cost": "free"
+  },
+  {
+    "resource_id": "res_13",
+    "skill": "mcp",
+    "difficulty": "medium",
+    "title": "Model Context Protocol (MCP) Introduction",
+    "url": "https://modelcontextprotocol.io/introduction",
+    "resource_type": "documentation",
+    "cost": "free"
+  },
+  {
+    "resource_id": "res_14",
+    "skill": "generative_ai",
+    "difficulty": "medium",
+    "title": "Google Gemini API Embeddings & Models Guide",
+    "url": "https://ai.google.dev/gemini-api/docs/embeddings",
+    "resource_type": "documentation",
+    "cost": "free"
+  },
+  {
+    "resource_id": "res_15",
+    "skill": "generative_ai",
+    "difficulty": "hard",
+    "title": "Anthropic Prompt Engineering & Evaluation Guide",
+    "url": "https://docs.anthropic.com/en/docs/build-with-claude/prompt-engineering/overview",
+    "resource_type": "guide",
+    "cost": "free"
+  },
+  {
+    "resource_id": "res_16",
+    "skill": "sql",
+    "difficulty": "easy",
+    "title": "PostgreSQL Tutorial & SELECT Basics",
+    "url": "https://www.postgresql.org/docs/current/tutorial-sql.html",
+    "resource_type": "tutorial",
+    "cost": "free"
+  },
+  {
+    "resource_id": "res_17",
+    "skill": "sql",
+    "difficulty": "medium",
+    "title": "PostgreSQL Indexes & Query Planning Docs",
+    "url": "https://www.postgresql.org/docs/current/indexes.html",
+    "resource_type": "documentation",
+    "cost": "free"
+  },
+  {
+    "resource_id": "res_18",
+    "skill": "sql",
+    "difficulty": "hard",
+    "title": "Psycopg 3 Async & Connection Pool Docs",
+    "url": "https://www.psycopg.org/psycopg3/docs/advanced/pool.html",
+    "resource_type": "documentation",
+    "cost": "free"
+  },
+  {
+    "resource_id": "res_19",
+    "skill": "java_core",
+    "difficulty": "easy",
+    "title": "Oracle Java Tutorials: Interfaces & Inheritance",
+    "url": "https://docs.oracle.com/javase/tutorial/java/IandI/index.html",
+    "resource_type": "tutorial",
+    "cost": "free"
+  },
+  {
+    "resource_id": "res_20",
+    "skill": "java_core",
+    "difficulty": "medium",
+    "title": "Java SE Object equals() and hashCode() Spec",
+    "url": "https://docs.oracle.com/en/java/javase/21/docs/api/java.base/java/lang/Object.html",
+    "resource_type": "documentation",
+    "cost": "free"
+  },
+  {
+    "resource_id": "res_21",
+    "skill": "java_concurrency",
+    "difficulty": "hard",
+    "title": "Java SE ConcurrentHashMap & Concurrency Guide",
+    "url": "https://docs.oracle.com/en/java/javase/21/docs/api/java.base/java/util/concurrent/ConcurrentHashMap.html",
+    "resource_type": "documentation",
+    "cost": "free"
+  },
+  {
+    "resource_id": "res_22",
+    "skill": "spring_boot",
+    "difficulty": "easy",
+    "title": "Spring Web MVC & RestController Docs",
+    "url": "https://docs.spring.io/spring-framework/reference/web/webmvc/mvc-controller.html",
+    "resource_type": "documentation",
+    "cost": "free"
+  },
+  {
+    "resource_id": "res_23",
+    "skill": "spring_boot",
+    "difficulty": "medium",
+    "title": "Spring Framework Dependency Injection Docs",
+    "url": "https://docs.spring.io/spring-framework/reference/core/beans/dependencies/factory-collaborators.html",
+    "resource_type": "documentation",
+    "cost": "free"
+  },
+  {
+    "resource_id": "res_24",
+    "skill": "spring_boot",
+    "difficulty": "hard",
+    "title": "Spring Boot Production-Ready Features",
+    "url": "https://docs.spring.io/spring-boot/reference/actuator/index.html",
+    "resource_type": "documentation",
+    "cost": "free"
+  },
+  {
+    "resource_id": "res_25",
+    "skill": "docker",
+    "difficulty": "medium",
+    "title": "Docker Multi-Stage Builds Guide",
+    "url": "https://docs.docker.com/build/building/multi-stage/",
+    "resource_type": "guide",
+    "cost": "free"
+  },
+  {
+    "resource_id": "res_26",
+    "skill": "docker",
+    "difficulty": "hard",
+    "title": "Docker Engine Security Best Practices",
+    "url": "https://docs.docker.com/engine/security/",
+    "resource_type": "guide",
+    "cost": "free"
+  },
+  {
+    "resource_id": "res_27",
+    "skill": "git",
+    "difficulty": "easy",
+    "title": "Git Official Reference: Merge vs Rebase",
+    "url": "https://git-scm.com/docs/git-rebase",
+    "resource_type": "documentation",
+    "cost": "free"
+  },
+  {
+    "resource_id": "res_28",
+    "skill": "data_structures",
+    "difficulty": "easy",
+    "title": "Python Built-in Types (dict, set, list)",
+    "url": "https://docs.python.org/3/library/stdtypes.html",
+    "resource_type": "documentation",
+    "cost": "free"
+  },
+  {
+    "resource_id": "res_29",
+    "skill": "algorithms",
+    "difficulty": "medium",
+    "title": "Python collections.deque & Graph Traversal",
+    "url": "https://docs.python.org/3/library/collections.html",
+    "resource_type": "documentation",
+    "cost": "free"
+  },
+  {
+    "resource_id": "res_30",
+    "skill": "system_design",
+    "difficulty": "hard",
+    "title": "MDN HTTP Caching & REST Architecture Guide",
+    "url": "https://developer.mozilla.org/en-US/docs/Web/HTTP/Caching",
+    "resource_type": "guide",
+    "cost": "free"
+  }
+]
