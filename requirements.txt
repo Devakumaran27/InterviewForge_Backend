@@ -1,2 +1,6 @@
 fastapi==0.165.2
 uvicorn==0.55.0
+psycopg[binary,pool]==3.3.9
+pgvector==0.5.1
+pydantic-settings==2.16.4
+python-dotenv==1.2.4

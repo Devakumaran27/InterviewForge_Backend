@@ -35,18 +35,21 @@ InterviewForge AI addresses these challenges with a modular, backend-first agent
 
 ## Current Implementation Status
 
-### Implemented (Phase 1)
-- FastAPI application initialized in `app/main.py` (`InterviewForge AI`, version `1.0.0`).
-- Python `3.13.13` virtual environment (`.venv`) configured with `FastAPI 0.165.2`, `Uvicorn 0.55.0`, and `Pydantic 2.14.4`.
-- Basic service verification endpoints:
+### Implemented (Phase 1 & Phase 2)
+- FastAPI application initialized in `app/main.py` (`InterviewForge AI`, version `1.0.0`) with lifespan-managed resources.
+- Python `3.13.13` virtual environment (`.venv`) configured with `FastAPI 0.165.2`, `Uvicorn 0.55.0`, `Pydantic 2.14.4`, `Psycopg 3.3.9` (`psycopg[binary,pool]`), `pgvector 0.5.1`, `pydantic-settings 2.16.4`, and `python-dotenv 1.2.4`.
+- Cross-platform server entry point (`run.py`) ensuring a Psycopg-compatible `SelectorEventLoop` on Windows in both normal and reload modes.
+- Secure environment configuration in `app/config.py` using Pydantic `SecretStr` and PostgreSQL URL validation.
+- Asynchronous Supabase PostgreSQL connection pool (`AsyncConnectionPool`) in `app/database/connection.py` sized for free-tier limits (`min_size=1`, `max_size=3`, `timeout=10.0s`).
+- Service & database verification endpoints:
   - `GET /` — application metadata and running status.
   - `GET /health` — service health check.
+  - `GET /health/db` — executes `SELECT 1` and verifies `pgvector` (`0.8.2`) availability (returns `200 OK` when healthy, `503 Service Unavailable` on failure without exposing credentials).
 - Automatic OpenAPI schema (`/openapi.json`) and Swagger UI (`/docs`).
-- Project `.gitignore` configured to exclude `.env`, `.venv/`, `__pycache__/`, `*.pyc`, `.pytest_cache/`, and `*.log`.
+- Project `.gitignore` configured to exclude `.env`, `.venv/`, `__pycache__/`, `*.pyc`, `.pytest_cache/`, and `*.log`, plus `.env.example` with placeholder configuration.
 
-### Planned (Phases 2–19)
-- Supabase PostgreSQL and `pgvector` integration (768-dimensional embeddings).
-- Technical question dataset preparation and RAG retrieval pipeline.
+### Planned (Phases 3–19)
+- Technical question dataset preparation (tables, seeding) and RAG retrieval pipeline.
 - LLM integration (Claude / Gemini with CFRSI approval) and Gemini Embeddings.
 - Core AI modules (JD analyzer, rubric evaluator, difficulty adapter, off-topic detector).
 - Custom FastMCP server and assessment tools.
@@ -94,13 +97,19 @@ InterviewForge AI addresses these challenges with a modular, backend-first agent
 ```text
 backend/
 ├── app/
+│   ├── database/
+│   │   ├── __init__.py
+│   │   └── connection.py
 │   ├── __init__.py
+│   ├── config.py
 │   └── main.py
 ├── .venv/               # Local virtual environment (gitignored)
 ├── .env                 # Environment variables (gitignored)
+├── .env.example         # Safe placeholder configuration
 ├── .gitignore
 ├── README.md
-└── requirements.txt
+├── requirements.txt
+└── run.py               # Cross-platform server entry point
 ```
 
 ---
@@ -144,18 +153,51 @@ pip check
 Currently pinned dependencies (`requirements.txt`):
 - `fastapi==0.165.2`
 - `uvicorn==0.55.0`
+- `psycopg[binary,pool]==3.3.9`
+- `pgvector==0.5.1`
+- `pydantic-settings==2.16.4`
+- `python-dotenv==1.2.4`
 
 ---
 
-## Server Startup Command
+## Supabase PostgreSQL & Environment Configuration
 
-Start the FastAPI development server from the `backend/` root directory:
+### Architecture & Session Pooler Setup
+- **Primary Database:** Supabase PostgreSQL (free-tier, Singapore region) with `pgvector` (`0.8.2`) enabled.
+- **Connection Mode:** Supabase **Session Pooler** (port `5432`) for IPv4-compatible, persistent pooled connections via Psycopg 3 `AsyncConnectionPool`.
+- **Pool Sizing (Free-Tier Friendly):**
+  - `db_pool_min_size`: `1`
+  - `db_pool_max_size`: `3`
+  - `db_connect_timeout`: `10.0` seconds
 
-```powershell
-python -m uvicorn app.main:app --reload
+### Environment Variables
+Copy `.env.example` to `.env` and fill in your actual Supabase Session Pooler connection string (never commit `.env`):
+
+```env
+DATABASE_URL=postgresql://postgres.<project-ref>:<password>@aws-0-<region>.pooler.supabase.com:5432/postgres
 ```
 
-Interactive API documentation is then available at:
+`app/config.py` loads `DATABASE_URL` as a Pydantic `SecretStr` and validates the `postgresql://` or `postgres://` scheme without logging credentials.
+
+---
+
+## Server Startup Commands
+
+### Normal Startup (Recommended — Cross-Platform)
+```powershell
+python run.py
+```
+
+### Development Startup (Auto-Reload)
+```powershell
+python run.py --reload
+```
+*(Or directly with Uvicorn: `python -m uvicorn app.main:app --reload`)*
+
+### Windows Event Loop Compatibility Note
+On Windows, Psycopg 3 async mode (`AsyncConnectionPool`) requires `SelectorEventLoop` and cannot run on `ProactorEventLoop`. Uvicorn `0.55.0` defaults to `ProactorEventLoop` when started without `--reload` on Windows. `run.py` resolves this cleanly before the event loop is created by setting `WindowsSelectorEventLoopPolicy` with `loop="none"` on Windows in non-reload mode, while preserving `loop="auto"` on Linux/macOS.
+
+Interactive API documentation is available at:
 - **Swagger UI:** `http://127.0.0.1:8000/docs`
 - **OpenAPI JSON:** `http://127.0.0.1:8000/openapi.json`
 
@@ -167,6 +209,7 @@ Interactive API documentation is then available at:
 | :--- | :--- | :--- | :--- |
 | `GET` | `/` | Verify that the backend application is running | `200 OK` |
 | `GET` | `/health` | Verify service availability | `200 OK` |
+| `GET` | `/health/db` | Verify PostgreSQL (`SELECT 1`) and `pgvector` availability | `200 OK` / `503` |
 | `GET` | `/docs` | Swagger UI interactive documentation | `200 OK` |
 | `GET` | `/openapi.json` | OpenAPI 3 specification | `200 OK` |
 
@@ -193,12 +236,51 @@ Interactive API documentation is then available at:
 }
 ```
 
+### `GET /health/db`
+
+Healthy (`200 OK`):
+
+```json
+{
+  "status": "healthy",
+  "database": "connected",
+  "pgvector": "available",
+  "pgvector_version": "0.8.2"
+}
+```
+
+Database Unavailable (`503 Service Unavailable`):
+
+```json
+{
+  "status": "unhealthy",
+  "database": "unavailable"
+}
+```
+
+---
+
+## Database Testing Instructions
+
+1. **Verify dependencies:**
+   ```powershell
+   pip check
+   ```
+2. **Start the server and check database health:**
+   ```powershell
+   python run.py
+   # In another terminal:
+   Invoke-WebRequest -Uri http://127.0.0.1:8000/health/db -UseBasicParsing
+   ```
+3. **Verify `pgvector` cosine distance directly via the pool:**
+   Run a quick check executing `SELECT 1;`, `SELECT extversion FROM pg_extension WHERE extname = %s;` (`vector`), and `SELECT '[1,2,3]'::vector <=> '[1,2,3]'::vector;` (expected `0.0`).
+
 ---
 
 ## Phase-Wise Development Roadmap
 
 1. **FastAPI backend initialization** *(Completed)*
-2. Supabase PostgreSQL and `pgvector` integration
+2. **Supabase PostgreSQL and `pgvector` integration** *(Completed)*
 3. Dataset preparation
 4. RAG pipeline implementation
 5. LLM integration
