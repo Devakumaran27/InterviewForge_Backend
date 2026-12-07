@@ -1,0 +1,2793 @@
+[
+  {
+    "question_id": "q_cur_4bd0f6ca8769",
+    "domain": "rag_vector_db",
+    "skill": "pgvector",
+    "role_tags": [
+      "Generative AI Developer",
+      "Python Developer"
+    ],
+    "difficulty": "medium",
+    "question_type": "conceptual",
+    "question_text": "How does pgvector's HNSW index differ from IVFFlat for cosine similarity search in PostgreSQL?",
+    "reference_answer": "HNSW (Hierarchical Navigable Small World) builds a multi-layer proximity graph that supports high recall and fast approximate nearest neighbor queries without requiring a training step on existing rows. IVFFlat partitions vectors into inverted lists using k-means clustering, which requires training on representative data and tuning the lists/probes parameters.",
+    "expected_concepts": [
+      "HNSW proximity graph",
+      "IVFFlat k-means lists",
+      "no training step",
+      "recall vs build time"
+    ],
+    "follow_up_hints": [
+      "Which operator class is used for cosine distance in pgvector?"
+    ],
+    "source": {
+      "source_name": "Official Docs Curated (pgvector Documentation)",
+      "source_url": "https://github.com/pgvector/pgvector",
+      "license": "Original (Project-Authored, Docs-Grounded)",
+      "attribution": "InterviewForge AI curated from pgvector Documentation",
+      "requires_human_review": true,
+      "review_status": "requires_human_review",
+      "content_hash": "4bd0f6ca8769a4e9146017d842ee22563472c8ef6424988ba0a6ad669db7ae13"
+    }
+  },
+  {
+    "question_id": "q_cur_61769102cfa6",
+    "domain": "rag_vector_db",
+    "skill": "chunking",
+    "role_tags": [
+      "Generative AI Developer"
+    ],
+    "difficulty": "easy",
+    "question_type": "conceptual",
+    "question_text": "Why is chunk overlap used when splitting long technical documents for Retrieval-Augmented Generation?",
+    "reference_answer": "Chunk overlap repeats a small window of tokens or characters between adjacent chunks so that sentences or concepts spanning a chunk boundary retain context in at least one chunk, improving embedding quality and retrieval recall.",
+    "expected_concepts": [
+      "boundary context preservation",
+      "retrieval recall",
+      "token window"
+    ],
+    "follow_up_hints": [
+      "What happens if overlap is set too high?"
+    ],
+    "source": {
+      "source_name": "Official Docs Curated (LangChain Text Splitters Docs)",
+      "source_url": "https://python.langchain.com/docs/concepts/text_splitters/",
+      "license": "Original (Project-Authored, Docs-Grounded)",
+      "attribution": "InterviewForge AI curated from LangChain Text Splitters Docs",
+      "requires_human_review": true,
+      "review_status": "requires_human_review",
+      "content_hash": "61769102cfa6f9547474d5890706d577111637decf46d65f49394214c7546eba"
+    }
+  },
+  {
+    "question_id": "q_cur_d6cf60dd7026",
+    "domain": "langchain_langgraph_mcp",
+    "skill": "langgraph",
+    "role_tags": [
+      "Generative AI Developer",
+      "Python Developer"
+    ],
+    "difficulty": "medium",
+    "question_type": "conceptual",
+    "question_text": "How do conditional edges in a LangGraph StateGraph control adaptive agent workflows?",
+    "reference_answer": "Conditional edges inspect the current graph state via a routing function after a node finishes and return a key mapped to the next node name or END. This enables dynamic branching, loops, retries, and human-in-the-loop pauses based on runtime state.",
+    "expected_concepts": [
+      "StateGraph",
+      "routing function",
+      "state inspection",
+      "dynamic branching"
+    ],
+    "follow_up_hints": [
+      "How does a PostgreSQL checkpointer complement conditional loops?"
+    ],
+    "source": {
+      "source_name": "Official Docs Curated (LangGraph Documentation)",
+      "source_url": "https://langchain-ai.github.io/langgraph/",
+      "license": "Original (Project-Authored, Docs-Grounded)",
+      "attribution": "InterviewForge AI curated from LangGraph Documentation",
+      "requires_human_review": true,
+      "review_status": "requires_human_review",
+      "content_hash": "d6cf60dd7026c56d56c2713cc65fdc1476229b304133b260463f041cbce26406"
+    }
+  },
+  {
+    "question_id": "q_cur_3dbfd46cd25c",
+    "domain": "langchain_langgraph_mcp",
+    "skill": "langgraph",
+    "role_tags": [
+      "Generative AI Developer"
+    ],
+    "difficulty": "hard",
+    "question_type": "system_design",
+    "question_text": "What role does a PostgreSQL checkpointer play in multi-turn LangGraph interviews?",
+    "reference_answer": "A PostgreSQL checkpointer persists the serialized graph state keyed by thread_id after each super-step. This allows human-in-the-loop workflows to pause for candidate input, survive process restarts, resume exact round state, and inspect historical state snapshots.",
+    "expected_concepts": [
+      "thread_id",
+      "checkpoint persistence",
+      "human-in-the-loop",
+      "fault recovery"
+    ],
+    "follow_up_hints": [
+      "How do you isolate concurrent interview sessions in the checkpointer?"
+    ],
+    "source": {
+      "source_name": "Official Docs Curated (LangGraph Persistence Docs)",
+      "source_url": "https://langchain-ai.github.io/langgraph/concepts/persistence/",
+      "license": "Original (Project-Authored, Docs-Grounded)",
+      "attribution": "InterviewForge AI curated from LangGraph Persistence Docs",
+      "requires_human_review": true,
+      "review_status": "requires_human_review",
+      "content_hash": "3dbfd46cd25c52f872b64eea546874a5a40eb48dff45ab3b672f3d00b91afc3a"
+    }
+  },
+  {
+    "question_id": "q_cur_ad623c6c795a",
+    "domain": "langchain_langgraph_mcp",
+    "skill": "mcp",
+    "role_tags": [
+      "Generative AI Developer",
+      "Software Engineer"
+    ],
+    "difficulty": "medium",
+    "question_type": "conceptual",
+    "question_text": "What is the Model Context Protocol (MCP) and why use FastMCP for assessment tools?",
+    "reference_answer": "MCP is an open protocol that standardizes how AI applications discover and invoke external tools, resources, and prompts over a consistent schema. FastMCP provides a Pythonic decorator interface with Pydantic input validation to expose deterministic assessment tools cleanly.",
+    "expected_concepts": [
+      "standardized tool protocol",
+      "schema validation",
+      "decoupled tool server"
+    ],
+    "follow_up_hints": [
+      "How does MCP differ from hardcoding function calls inside an agent?"
+    ],
+    "source": {
+      "source_name": "Official Docs Curated (Model Context Protocol Docs)",
+      "source_url": "https://modelcontextprotocol.io/introduction",
+      "license": "Original (Project-Authored, Docs-Grounded)",
+      "attribution": "InterviewForge AI curated from Model Context Protocol Docs",
+      "requires_human_review": true,
+      "review_status": "requires_human_review",
+      "content_hash": "ad623c6c795a2c72808e2a70ca3cb641603b585c6a3e31c67eb42c945752143a"
+    }
+  },
+  {
+    "question_id": "q_cur_bf68b44ef6b0",
+    "domain": "langchain_langgraph_mcp",
+    "skill": "langchain",
+    "role_tags": [
+      "Generative AI Developer",
+      "Python Developer"
+    ],
+    "difficulty": "easy",
+    "question_type": "conceptual",
+    "question_text": "What is LCEL (LangChain Expression Language) and what advantages does the pipe operator provide?",
+    "reference_answer": "LCEL is a declarative way to compose Runnables (prompts, models, output parsers, retrievers) using the pipe operator. It provides built-in support for streaming, async execution, batching, retries, and consistent Runnable interfaces.",
+    "expected_concepts": [
+      "Runnable interface",
+      "declarative composition",
+      "streaming and async"
+    ],
+    "follow_up_hints": [
+      "How do you attach fallback models in LCEL?"
+    ],
+    "source": {
+      "source_name": "Official Docs Curated (LangChain LCEL Docs)",
+      "source_url": "https://python.langchain.com/docs/concepts/lcel/",
+      "license": "Original (Project-Authored, Docs-Grounded)",
+      "attribution": "InterviewForge AI curated from LangChain LCEL Docs",
+      "requires_human_review": true,
+      "review_status": "requires_human_review",
+      "content_hash": "bf68b44ef6b016987eea28d885f6d99f3dbbeee26d06607430a8a4439f0241ff"
+    }
+  },
+  {
+    "question_id": "q_cur_2071953a288c",
+    "domain": "rest_apis_fastapi",
+    "skill": "fastapi",
+    "role_tags": [
+      "Python Developer",
+      "Full Stack Developer",
+      "Software Engineer"
+    ],
+    "difficulty": "easy",
+    "question_type": "conceptual",
+    "question_text": "Why does FastAPI recommend using a lifespan async context manager instead of on_event startup/shutdown?",
+    "reference_answer": "The lifespan async context manager groups startup initialization and shutdown cleanup in a single scope, ensuring resources like database connection pools are opened before serving requests and reliably closed on exit, whereas on_event decorators are deprecated.",
+    "expected_concepts": [
+      "asynccontextmanager",
+      "startup/shutdown scope",
+      "resource cleanup",
+      "deprecated on_event"
+    ],
+    "follow_up_hints": [
+      "What happens if an exception occurs before yield in lifespan?"
+    ],
+    "source": {
+      "source_name": "Official Docs Curated (FastAPI Lifespan Events Docs)",
+      "source_url": "https://fastapi.tiangolo.com/advanced/events/",
+      "license": "Original (Project-Authored, Docs-Grounded)",
+      "attribution": "InterviewForge AI curated from FastAPI Lifespan Events Docs",
+      "requires_human_review": true,
+      "review_status": "requires_human_review",
+      "content_hash": "2071953a288cfc52320439b97314f382898556a6f2940571ef1fc5fde4a712a8"
+    }
+  },
+  {
+    "question_id": "q_cur_8c70f76ecb0f",
+    "domain": "rest_apis_fastapi",
+    "skill": "pydantic",
+    "role_tags": [
+      "Python Developer",
+      "Generative AI Developer"
+    ],
+    "difficulty": "medium",
+    "question_type": "conceptual",
+    "question_text": "When should you use Pydantic SecretStr for configuration fields like DATABASE_URL?",
+    "reference_answer": "SecretStr masks the underlying value in string representations, repr(), and default logs as '**********', reducing accidental credential leaks while still allowing explicit retrieval via .get_secret_value() when opening a database connection.",
+    "expected_concepts": [
+      "credential masking",
+      "repr/log safety",
+      "get_secret_value()"
+    ],
+    "follow_up_hints": [
+      "Does SecretStr prevent JSON serialization leaks by default?"
+    ],
+    "source": {
+      "source_name": "Official Docs Curated (Pydantic SecretStr Docs)",
+      "source_url": "https://docs.pydantic.dev/latest/api/types/#pydantic.types.SecretStr",
+      "license": "Original (Project-Authored, Docs-Grounded)",
+      "attribution": "InterviewForge AI curated from Pydantic SecretStr Docs",
+      "requires_human_review": true,
+      "review_status": "requires_human_review",
+      "content_hash": "8c70f76ecb0f08acf483ce0aa4ed4b8033f7c17bdd42e85234687e0f6c3b82fc"
+    }
+  },
+  {
+    "question_id": "q_cur_88b76f072136",
+    "domain": "rest_apis_fastapi",
+    "skill": "fastapi",
+    "role_tags": [
+      "Python Developer",
+      "Software Engineer"
+    ],
+    "difficulty": "hard",
+    "question_type": "conceptual",
+    "question_text": "How does FastAPI's Depends() dependency injection system handle async generators with yield?",
+    "reference_answer": "When a dependency uses yield, code before yield runs before the path operation executes (e.g., acquiring a DB session or connection), and code after yield runs in a teardown phase after the response is generated, even if an exception occurs.",
+    "expected_concepts": [
+      "pre-request setup",
+      "post-response teardown",
+      "exception-safe cleanup"
+    ],
+    "follow_up_hints": [
+      "How does dependency caching within a single request work?"
+    ],
+    "source": {
+      "source_name": "Official Docs Curated (FastAPI Dependencies with Yield Docs)",
+      "source_url": "https://fastapi.tiangolo.com/tutorial/dependencies/dependencies-with-yield/",
+      "license": "Original (Project-Authored, Docs-Grounded)",
+      "attribution": "InterviewForge AI curated from FastAPI Dependencies with Yield Docs",
+      "requires_human_review": true,
+      "review_status": "requires_human_review",
+      "content_hash": "88b76f0721365e35398fbe11ab895f897b46cfa648b6bd34584899a5728bfb91"
+    }
+  },
+  {
+    "question_id": "q_cur_c87c0538ae16",
+    "domain": "java_oop",
+    "skill": "java_core",
+    "role_tags": [
+      "Java Developer",
+      "Software Engineer"
+    ],
+    "difficulty": "easy",
+    "question_type": "conceptual",
+    "question_text": "In Java, when should you choose an interface over an abstract class?",
+    "reference_answer": "Choose an interface to define a capability contract that unrelated classes can implement, since Java supports implementing multiple interfaces. Choose an abstract class when related classes share common state (instance fields) or protected constructor/base behavior.",
+    "expected_concepts": [
+      "multiple implementation",
+      "shared state/fields",
+      "capability contract"
+    ],
+    "follow_up_hints": [
+      "How did default methods in Java 8 change interface design?"
+    ],
+    "source": {
+      "source_name": "Official Docs Curated (Oracle Java Tutorials)",
+      "source_url": "https://docs.oracle.com/javase/tutorial/java/IandI/abstract.html",
+      "license": "Original (Project-Authored, Docs-Grounded)",
+      "attribution": "InterviewForge AI curated from Oracle Java Tutorials",
+      "requires_human_review": true,
+      "review_status": "requires_human_review",
+      "content_hash": "c87c0538ae1656b9c2f69ce059a6bbece2167a861478c35d3c17c1e11d982f27"
+    }
+  },
+  {
+    "question_id": "q_cur_4b00e0c163c7",
+    "domain": "java_oop",
+    "skill": "java_concurrency",
+    "role_tags": [
+      "Java Developer",
+      "Software Engineer"
+    ],
+    "difficulty": "hard",
+    "question_type": "conceptual",
+    "question_text": "How does ConcurrentHashMap achieve thread safety without locking the entire map on reads?",
+    "reference_answer": "In modern Java, ConcurrentHashMap uses lock-free volatile reads for retrieval and fine-grained CAS (Compare-And-Swap) plus per-bin synchronization on writes, allowing high read concurrency and non-blocking reads without a global map lock.",
+    "expected_concepts": [
+      "volatile reads",
+      "CAS operations",
+      "per-bucket locking",
+      "no global lock"
+    ],
+    "follow_up_hints": [
+      "Why does ConcurrentHashMap disallow null keys and null values?"
+    ],
+    "source": {
+      "source_name": "Official Docs Curated (Java SE ConcurrentHashMap Docs)",
+      "source_url": "https://docs.oracle.com/en/java/javase/21/docs/api/java.base/java/util/concurrent/ConcurrentHashMap.html",
+      "license": "Original (Project-Authored, Docs-Grounded)",
+      "attribution": "InterviewForge AI curated from Java SE ConcurrentHashMap Docs",
+      "requires_human_review": true,
+      "review_status": "requires_human_review",
+      "content_hash": "4b00e0c163c79b9e765f2aa845e672fe224c459e4541e304728e6062a0dd55de"
+    }
+  },
+  {
+    "question_id": "q_cur_dfcd210d3816",
+    "domain": "java_oop",
+    "skill": "java_core",
+    "role_tags": [
+      "Java Developer",
+      "Software Engineer"
+    ],
+    "difficulty": "medium",
+    "question_type": "conceptual",
+    "question_text": "Why must you override hashCode() whenever you override equals() in Java?",
+    "reference_answer": "Java's Object contract requires that two objects considered equal via equals() must return the same hashCode() integer. Violating this breaks hash-based collections such as HashMap and HashSet, causing equal keys to land in different buckets.",
+    "expected_concepts": [
+      "equals-hashCode contract",
+      "HashMap bucket lookup",
+      "collection correctness"
+    ],
+    "follow_up_hints": [
+      "Can two unequal objects share the same hashCode()?"
+    ],
+    "source": {
+      "source_name": "Official Docs Curated (Java SE Object.hashCode() Docs)",
+      "source_url": "https://docs.oracle.com/en/java/javase/21/docs/api/java.base/java/lang/Object.html#hashCode()",
+      "license": "Original (Project-Authored, Docs-Grounded)",
+      "attribution": "InterviewForge AI curated from Java SE Object.hashCode() Docs",
+      "requires_human_review": true,
+      "review_status": "requires_human_review",
+      "content_hash": "dfcd210d38163132e970ad2fa4d5fd4b2809a1f0b86310a0105dee742d560853"
+    }
+  },
+  {
+    "question_id": "q_cur_365579fd765f",
+    "domain": "spring_boot",
+    "skill": "spring_boot",
+    "role_tags": [
+      "Java Developer",
+      "Full Stack Developer"
+    ],
+    "difficulty": "medium",
+    "question_type": "conceptual",
+    "question_text": "Why is constructor injection preferred over field injection (@Autowired on fields) in Spring Boot?",
+    "reference_answer": "Constructor injection makes dependencies explicit, allows fields to be final (immutable), prevents NullPointerExceptions when instantiating classes in unit tests without a Spring container, and surfaces circular dependencies immediately at startup.",
+    "expected_concepts": [
+      "immutability/final",
+      "unit testability",
+      "explicit dependencies",
+      "circular dependency detection"
+    ],
+    "follow_up_hints": [
+      "When is @Autowired optional on a Spring bean constructor?"
+    ],
+    "source": {
+      "source_name": "Official Docs Curated (Spring Framework Core Docs)",
+      "source_url": "https://docs.spring.io/spring-framework/reference/core/beans/dependencies/factory-collaborators.html",
+      "license": "Original (Project-Authored, Docs-Grounded)",
+      "attribution": "InterviewForge AI curated from Spring Framework Core Docs",
+      "requires_human_review": true,
+      "review_status": "requires_human_review",
+      "content_hash": "365579fd765fbe217d4519a9ca1a17591f4215138d114a32c2f25e04fef88380"
+    }
+  },
+  {
+    "question_id": "q_cur_ce2c84707b17",
+    "domain": "spring_boot",
+    "skill": "spring_boot",
+    "role_tags": [
+      "Java Developer",
+      "Software Engineer"
+    ],
+    "difficulty": "easy",
+    "question_type": "conceptual",
+    "question_text": "What is the difference between @Controller and @RestController in Spring Boot?",
+    "reference_answer": "@Controller is typically used for MVC views and requires @ResponseBody on methods to serialize return values to HTTP response bodies. @RestController combines @Controller and @ResponseBody, automatically serializing return objects (e.g., to JSON) for REST APIs.",
+    "expected_concepts": [
+      "@ResponseBody",
+      "JSON serialization",
+      "MVC views vs REST"
+    ],
+    "follow_up_hints": [
+      "How does @ControllerAdvice handle exceptions across @RestController endpoints?"
+    ],
+    "source": {
+      "source_name": "Official Docs Curated (Spring Web MVC Docs)",
+      "source_url": "https://docs.spring.io/spring-framework/reference/web/webmvc/mvc-controller.html",
+      "license": "Original (Project-Authored, Docs-Grounded)",
+      "attribution": "InterviewForge AI curated from Spring Web MVC Docs",
+      "requires_human_review": true,
+      "review_status": "requires_human_review",
+      "content_hash": "ce2c84707b1765ae2eded711f0a5fa1594bec2e2a6d8c2c782cd40c4f4d2d91c"
+    }
+  },
+  {
+    "question_id": "q_cur_497aa100222e",
+    "domain": "git_docker_deployment",
+    "skill": "docker",
+    "role_tags": [
+      "Software Engineer",
+      "Python Developer",
+      "Java Developer"
+    ],
+    "difficulty": "medium",
+    "question_type": "conceptual",
+    "question_text": "What are the main benefits of using multi-stage builds in a Dockerfile for backend services?",
+    "reference_answer": "Multi-stage builds separate build-time compilers and tools from the final runtime image, copying only compiled artifacts or installed dependencies into a minimal base image. This significantly reduces image size and minimizes the production attack surface.",
+    "expected_concepts": [
+      "smaller image size",
+      "reduced attack surface",
+      "build vs runtime separation"
+    ],
+    "follow_up_hints": [
+      "How does layer caching order affect Dockerfile rebuild speed?"
+    ],
+    "source": {
+      "source_name": "Official Docs Curated (Docker Multi-Stage Builds Docs)",
+      "source_url": "https://docs.docker.com/build/building/multi-stage/",
+      "license": "Original (Project-Authored, Docs-Grounded)",
+      "attribution": "InterviewForge AI curated from Docker Multi-Stage Builds Docs",
+      "requires_human_review": true,
+      "review_status": "requires_human_review",
+      "content_hash": "497aa100222e172dd8c6316cf741794bbeec7194215002d938e60298ded1fd5c"
+    }
+  },
+  {
+    "question_id": "q_cur_c7c5a9ace7c3",
+    "domain": "git_docker_deployment",
+    "skill": "git",
+    "role_tags": [
+      "Software Engineer",
+      "Python Developer",
+      "Full Stack Developer"
+    ],
+    "difficulty": "easy",
+    "question_type": "conceptual",
+    "question_text": "What is the difference between git merge and git rebase when integrating a feature branch?",
+    "reference_answer": "git merge creates a merge commit that preserves the exact branching history, whereas git rebase replays feature commits on top of the target branch tip to produce a linear history. Rebase should be avoided on shared public branches because it rewrites commit hashes.",
+    "expected_concepts": [
+      "merge commit vs linear history",
+      "rewriting commit hashes",
+      "shared branch safety"
+    ],
+    "follow_up_hints": [
+      "When would you use git merge --squash?"
+    ],
+    "source": {
+      "source_name": "Official Docs Curated (Git Official Documentation)",
+      "source_url": "https://git-scm.com/docs/git-rebase",
+      "license": "Original (Project-Authored, Docs-Grounded)",
+      "attribution": "InterviewForge AI curated from Git Official Documentation",
+      "requires_human_review": true,
+      "review_status": "requires_human_review",
+      "content_hash": "c7c5a9ace7c32034e9a81d6b1a60a3ad5433b13cb6ba03ce783f793baa458a3a"
+    }
+  },
+  {
+    "question_id": "q_cur_a4eff34a2cb7",
+    "domain": "git_docker_deployment",
+    "skill": "docker",
+    "role_tags": [
+      "Software Engineer",
+      "Python Developer"
+    ],
+    "difficulty": "hard",
+    "question_type": "conceptual",
+    "question_text": "Why should Docker containers avoid running application processes as root, and how do you configure a non-root user?",
+    "reference_answer": "Running as root inside a container increases blast radius if a container breakout or RCE vulnerability occurs. Using the USER instruction with a dedicated unprivileged UID/GID in the Dockerfile enforces least privilege.",
+    "expected_concepts": [
+      "least privilege",
+      "container breakout risk",
+      "USER instruction"
+    ],
+    "follow_up_hints": [
+      "What file-permission issues can occur when mounting volumes as non-root?"
+    ],
+    "source": {
+      "source_name": "Official Docs Curated (Docker Security Docs)",
+      "source_url": "https://docs.docker.com/engine/security/",
+      "license": "Original (Project-Authored, Docs-Grounded)",
+      "attribution": "InterviewForge AI curated from Docker Security Docs",
+      "requires_human_review": true,
+      "review_status": "requires_human_review",
+      "content_hash": "a4eff34a2cb7dd22b3c77840dbbd9c49e7238dd2e8b447ef4654a7dede16e8d6"
+    }
+  },
+  {
+    "question_id": "q_cur_164f94506d4e",
+    "domain": "dsa",
+    "skill": "data_structures",
+    "role_tags": [
+      "Software Engineer",
+      "Python Developer",
+      "Java Developer"
+    ],
+    "difficulty": "easy",
+    "question_type": "conceptual",
+    "question_text": "Why do hash tables provide O(1) average-case lookup, and what causes worst-case O(n) degradation?",
+    "reference_answer": "Hash tables map keys to array bucket indices using a hash function, enabling constant-time average lookup. Worst-case O(n) occurs when many keys collide into the same bucket due to a poor hash function or high load factor without resizing.",
+    "expected_concepts": [
+      "hash function",
+      "bucket collisions",
+      "load factor/resizing",
+      "O(1) vs O(n)"
+    ],
+    "follow_up_hints": [
+      "How does Java HashMap mitigate worst-case bucket chains in Java 8+?"
+    ],
+    "source": {
+      "source_name": "Official Docs Curated (Python Built-in Mapping Types Docs)",
+      "source_url": "https://docs.python.org/3/library/stdtypes.html#dict",
+      "license": "Original (Project-Authored, Docs-Grounded)",
+      "attribution": "InterviewForge AI curated from Python Built-in Mapping Types Docs",
+      "requires_human_review": true,
+      "review_status": "requires_human_review",
+      "content_hash": "164f94506d4e3f0cda21d79a7c79ff328914a1156ee856f31d368a5c343346e5"
+    }
+  },
+  {
+    "question_id": "q_cur_60f7543d233d",
+    "domain": "dsa",
+    "skill": "algorithms",
+    "role_tags": [
+      "Software Engineer",
+      "Python Developer",
+      "Java Developer"
+    ],
+    "difficulty": "medium",
+    "question_type": "conceptual",
+    "question_text": "When is Breadth-First Search (BFS) preferred over Depth-First Search (DFS) on an unweighted graph?",
+    "reference_answer": "BFS explores nodes level by level using a queue, guaranteeing the shortest path (minimum number of edges) in an unweighted graph. DFS uses a stack/recursion and is typically preferred for topological sorting, cycle detection, or exhaustive path exploration with lower memory on deep sparse graphs.",
+    "expected_concepts": [
+      "level-order queue",
+      "shortest unweighted path",
+      "DFS stack/memory trade-off"
+    ],
+    "follow_up_hints": [
+      "What is the time and space complexity of BFS on a graph with V vertices and E edges?"
+    ],
+    "source": {
+      "source_name": "Official Docs Curated (Python collections.deque Docs)",
+      "source_url": "https://docs.python.org/3/library/collections.html#collections.deque",
+      "license": "Original (Project-Authored, Docs-Grounded)",
+      "attribution": "InterviewForge AI curated from Python collections.deque Docs",
+      "requires_human_review": true,
+      "review_status": "requires_human_review",
+      "content_hash": "60f7543d233da422d8caf53dfada9b41d3a00924268fc9a4de2f9ac16c94077b"
+    }
+  },
+  {
+    "question_id": "q_cur_eb69379e1a20",
+    "domain": "dsa",
+    "skill": "algorithms",
+    "role_tags": [
+      "Software Engineer",
+      "Python Developer",
+      "Java Developer"
+    ],
+    "difficulty": "hard",
+    "question_type": "conceptual",
+    "question_text": "How does binary search maintain correctness on rotated sorted arrays, and what is its time complexity?",
+    "reference_answer": "At each step, at least one half of a rotated sorted array (left-to-mid or mid-to-right) remains strictly sorted. Checking which half is sorted lets you determine whether the target lies in that half and discard the other half in O(log n) time (with distinct elements).",
+    "expected_concepts": [
+      "sorted half invariant",
+      "O(log n) time",
+      "duplicate edge cases"
+    ],
+    "follow_up_hints": [
+      "Why can duplicates degrade worst-case time to O(n)?"
+    ],
+    "source": {
+      "source_name": "Official Docs Curated (Python bisect Docs)",
+      "source_url": "https://docs.python.org/3/library/bisect.html",
+      "license": "Original (Project-Authored, Docs-Grounded)",
+      "attribution": "InterviewForge AI curated from Python bisect Docs",
+      "requires_human_review": true,
+      "review_status": "requires_human_review",
+      "content_hash": "eb69379e1a20e6682096ec9dfc564b1248fad7e1216e5b4387bb36e317519122"
+    }
+  },
+  {
+    "question_id": "q_cp_200dd4b0a59d",
+    "domain": "python",
+    "skill": "python",
+    "role_tags": [
+      "Python Developer",
+      "Generative AI Developer",
+      "Software Engineer"
+    ],
+    "difficulty": "easy",
+    "question_type": "true_false",
+    "question_text": "As of Python 3.7, a regular `dict` preserves insertion order when iterated.",
+    "reference_answer": "{\"value\": true}\n\nExplanation: Ordered iteration by insertion became a guaranteed language feature in Python 3.7 (it was a CPython implementation detail in 3.6). Iterating a `dict`, its `keys()`, `values()`, or `items()` yields entries in the order they were first inserted, so `OrderedDict` is now needed only for its extra ordering methods.",
+    "expected_concepts": [
+      "dict-set",
+      "iteration"
+    ],
+    "follow_up_hints": [],
+    "source": {
+      "source_name": "CodePrep Open Interview Questions",
+      "source_url": "https://github.com/codeprepdev/codeprep-questions",
+      "license": "CC-BY-4.0",
+      "attribution": "CodePrep — https://codeprep.dev",
+      "requires_human_review": false,
+      "review_status": "verified_open_source",
+      "content_hash": "200dd4b0a59ddacb364d6e29f23edf33523a51919ec0c1865b1792d67dd26458"
+    }
+  },
+  {
+    "question_id": "q_cp_27f5eb95647d",
+    "domain": "python",
+    "skill": "python",
+    "role_tags": [
+      "Python Developer",
+      "Generative AI Developer",
+      "Software Engineer"
+    ],
+    "difficulty": "medium",
+    "question_type": "mcq_single",
+    "question_text": "What distinguishes a `@classmethod` from a `@staticmethod`?",
+    "reference_answer": "{\"options\": [{\"id\": \"a\", \"text\": \"A classmethod receives the class as an implicit first argument (`cls`); a staticmethod receives no implicit first argument at all\"}, {\"id\": \"b\", \"text\": \"A staticmethod receives the instance (`self`); a classmethod receives nothing\"}, {\"id\": \"c\", \"text\": \"A classmethod can be called on the class but a staticmethod can only be called on an instance\"}, {\"id\": \"d\", \"text\": \"There is no difference; the two decorators are aliases\"}], \"correctOptionId\": \"a\"}\n\nExplanation: `@classmethod` binds the class to an implicit first parameter `cls`, which is why it can reference class attributes or act as an alternate constructor and respects subclassing. `@staticmethod` gets no implicit argument — it is just a plain function namespaced on the class. Both can be called via the class or an instance.",
+    "expected_concepts": [
+      "classmethod-staticmethod"
+    ],
+    "follow_up_hints": [],
+    "source": {
+      "source_name": "CodePrep Open Interview Questions",
+      "source_url": "https://github.com/codeprepdev/codeprep-questions",
+      "license": "CC-BY-4.0",
+      "attribution": "CodePrep — https://codeprep.dev",
+      "requires_human_review": false,
+      "review_status": "verified_open_source",
+      "content_hash": "27f5eb95647d245f3608ce79faade50fac4891f8326567b248ba22afaa176938"
+    }
+  },
+  {
+    "question_id": "q_cp_2e1390aad1c0",
+    "domain": "python",
+    "skill": "python",
+    "role_tags": [
+      "Python Developer",
+      "Generative AI Developer",
+      "Software Engineer"
+    ],
+    "difficulty": "easy",
+    "question_type": "find_the_bug",
+    "question_text": "`average([1, 2])` should return `1.5` but returns `1`. Which line is wrong?",
+    "reference_answer": "Code:\ndef average(nums):\n    return sum(nums) // len(nums)\n\nprint(average([1, 2]))  # prints 1, want 1.5\n\nExplanation: `//` is floor division, which discards the fractional part and yields an `int`. Use true division `/` for a float average: `return sum(nums) / len(nums)`.",
+    "expected_concepts": [
+      "numeric-model"
+    ],
+    "follow_up_hints": [],
+    "source": {
+      "source_name": "CodePrep Open Interview Questions",
+      "source_url": "https://github.com/codeprepdev/codeprep-questions",
+      "license": "CC-BY-4.0",
+      "attribution": "CodePrep — https://codeprep.dev",
+      "requires_human_review": false,
+      "review_status": "verified_open_source",
+      "content_hash": "2e1390aad1c01d95f39628994311d1b495bdc3fa286cc9fc2ffd4f34f3711920"
+    }
+  },
+  {
+    "question_id": "q_cp_35777ae7f207",
+    "domain": "python",
+    "skill": "python",
+    "role_tags": [
+      "Python Developer",
+      "Generative AI Developer",
+      "Software Engineer"
+    ],
+    "difficulty": "hard",
+    "question_type": "code_output",
+    "question_text": "What does this print?",
+    "reference_answer": "Code:\nfuncs = [lambda: i for i in range(3)]\nprint([f() for f in funcs])\n\nExplanation: Each lambda closes over the *variable* `i`, not its value at creation time (late binding). By the time the lambdas are called, the comprehension has finished and `i` holds its final value `2`, so all three return `2`. To capture the per-iteration value, bind it as a default argument: `lambda i=i: i`.",
+    "expected_concepts": [
+      "legb-scope",
+      "comprehensions"
+    ],
+    "follow_up_hints": [],
+    "source": {
+      "source_name": "CodePrep Open Interview Questions",
+      "source_url": "https://github.com/codeprepdev/codeprep-questions",
+      "license": "CC-BY-4.0",
+      "attribution": "CodePrep — https://codeprep.dev",
+      "requires_human_review": false,
+      "review_status": "verified_open_source",
+      "content_hash": "35777ae7f2079bbdbdf983b6970261214fc0c2334cef9554d6b60dafa162efcf"
+    }
+  },
+  {
+    "question_id": "q_cp_83250af16317",
+    "domain": "python",
+    "skill": "python",
+    "role_tags": [
+      "Python Developer",
+      "Generative AI Developer",
+      "Software Engineer"
+    ],
+    "difficulty": "hard",
+    "question_type": "code_output",
+    "question_text": "What does this print, one value per line?",
+    "reference_answer": "Code:\ndef f():\n    try:\n        print(\"try\")\n        return \"result\"\n    except Exception:\n        print(\"except\")\n    else:\n        print(\"else\")\n    finally:\n        print(\"finally\")\n\nprint(f())\n\nExplanation: The `try` block prints `try` and hits `return`. The `else` clause runs only when the `try` block completes *without* returning or raising, so the `return` skips it entirely. `finally` always runs before the function actually exits, printing `finally`, and then the pending return value `\"result\"` is delivered.",
+    "expected_concepts": [
+      "try-except-else-finally",
+      "exceptions"
+    ],
+    "follow_up_hints": [],
+    "source": {
+      "source_name": "CodePrep Open Interview Questions",
+      "source_url": "https://github.com/codeprepdev/codeprep-questions",
+      "license": "CC-BY-4.0",
+      "attribution": "CodePrep — https://codeprep.dev",
+      "requires_human_review": false,
+      "review_status": "verified_open_source",
+      "content_hash": "83250af16317f9535fd52128f62cbc2ac8da9bf162688a518035b3a4f3c2a707"
+    }
+  },
+  {
+    "question_id": "q_cp_8f72da4a5ae4",
+    "domain": "python",
+    "skill": "python",
+    "role_tags": [
+      "Python Developer",
+      "Generative AI Developer",
+      "Software Engineer"
+    ],
+    "difficulty": "medium",
+    "question_type": "mcq_single",
+    "question_text": "What does `isinstance(True, int)` return, and why?",
+    "reference_answer": "{\"options\": [{\"id\": \"a\", \"text\": \"`True` — `bool` is a subclass of `int`, so `True` behaves as `1` and `False` as `0`\"}, {\"id\": \"b\", \"text\": \"`False` — `bool` and `int` are unrelated types\"}, {\"id\": \"c\", \"text\": \"`False` — `int` is a subclass of `bool`, not the other way around\"}, {\"id\": \"d\", \"text\": \"It raises a `TypeError` because `True` is not a class instance\"}], \"correctOptionId\": \"a\"}\n\nExplanation: `bool` is defined as a subclass of `int` in Python, so `isinstance(True, int)` is `True` and booleans participate in arithmetic — `True + True` is `2`. This is why `isinstance(x, int)` accidentally accepts booleans, and why summing a list of bools counts the `True` values.",
+    "expected_concepts": [
+      "numeric-model",
+      "truthiness"
+    ],
+    "follow_up_hints": [],
+    "source": {
+      "source_name": "CodePrep Open Interview Questions",
+      "source_url": "https://github.com/codeprepdev/codeprep-questions",
+      "license": "CC-BY-4.0",
+      "attribution": "CodePrep — https://codeprep.dev",
+      "requires_human_review": false,
+      "review_status": "verified_open_source",
+      "content_hash": "8f72da4a5ae41dd99b622149aef872de0e20918afb4d8bf68dc7e2a9ba136ea2"
+    }
+  },
+  {
+    "question_id": "q_cp_bde04e48a52e",
+    "domain": "python",
+    "skill": "python",
+    "role_tags": [
+      "Python Developer",
+      "Generative AI Developer",
+      "Software Engineer"
+    ],
+    "difficulty": "hard",
+    "question_type": "short_answer",
+    "question_text": "What is the GIL, and what does it mean for CPU-bound versus I/O-bound work using threads?",
+    "reference_answer": "{\"sampleAnswer\": \"The Global Interpreter Lock is a mutex in CPython that lets only one thread execute Python bytecode at a time. For CPU-bound work, threads can't run in parallel on multiple cores, so you reach for multiprocessing (separate interpreters) instead. For I/O-bound work the lock is released while a thread waits on the network or disk, so threads still overlap usefully and give real concurrency.\"}\n\nExplanation: The GIL serialises Python bytecode execution per process, so CPU-bound threads don't scale across cores — use multiprocessing for those. I/O-bound threads still help because the GIL is released during blocking I/O, letting other threads run.",
+    "expected_concepts": [
+      "gil",
+      "threading-multiprocessing"
+    ],
+    "follow_up_hints": [],
+    "source": {
+      "source_name": "CodePrep Open Interview Questions",
+      "source_url": "https://github.com/codeprepdev/codeprep-questions",
+      "license": "CC-BY-4.0",
+      "attribution": "CodePrep — https://codeprep.dev",
+      "requires_human_review": false,
+      "review_status": "verified_open_source",
+      "content_hash": "bde04e48a52eba91ef23c364e458b90d58972c94df42e523c6031f70b5ce89d6"
+    }
+  },
+  {
+    "question_id": "q_cp_eccd1764fcab",
+    "domain": "python",
+    "skill": "python",
+    "role_tags": [
+      "Python Developer",
+      "Generative AI Developer",
+      "Software Engineer"
+    ],
+    "difficulty": "easy",
+    "question_type": "mcq_multi",
+    "question_text": "Which of these values are falsy (i.e. `bool(value)` is `False`)? Select all that apply.",
+    "reference_answer": "{\"options\": [{\"id\": \"a\", \"text\": \"`[]`\"}, {\"id\": \"b\", \"text\": \"`0`\"}, {\"id\": \"c\", \"text\": \"`\\\"\\\"`\"}, {\"id\": \"d\", \"text\": \"`\\\"0\\\"`\"}, {\"id\": \"e\", \"text\": \"`[0]`\"}], \"correctOptionIds\": [\"a\", \"b\", \"c\"]}\n\nExplanation: Empty containers (`[]`), the number zero (`0`), and the empty string (`\"\"`) are all falsy. The string `\"0\"` is a non-empty string and the list `[0]` is a non-empty list — both are truthy, because truthiness depends on emptiness, not on the contents being zero-like.",
+    "expected_concepts": [
+      "truthiness",
+      "none-handling"
+    ],
+    "follow_up_hints": [],
+    "source": {
+      "source_name": "CodePrep Open Interview Questions",
+      "source_url": "https://github.com/codeprepdev/codeprep-questions",
+      "license": "CC-BY-4.0",
+      "attribution": "CodePrep — https://codeprep.dev",
+      "requires_human_review": false,
+      "review_status": "verified_open_source",
+      "content_hash": "eccd1764fcabbd9dbce0efaa264391efddc0964b57bdcfb77ab7b12659ad0f7e"
+    }
+  },
+  {
+    "question_id": "q_cp_f9b155fe0087",
+    "domain": "python",
+    "skill": "python",
+    "role_tags": [
+      "Python Developer",
+      "Generative AI Developer",
+      "Software Engineer"
+    ],
+    "difficulty": "hard",
+    "question_type": "mcq_single",
+    "question_text": "Given this diamond, what does `D().who()` return?\n\n```python\nclass A:\ndef who(self): return \"A\"\nclass B(A):\ndef who(self): return \"B\"\nclass C(A):\ndef who(self): return \"C\"\nclass D(B, C):\npass\n```",
+    "reference_answer": "{\"options\": [{\"id\": \"a\", \"text\": \"`\\\"B\\\"`\"}, {\"id\": \"b\", \"text\": \"`\\\"C\\\"`\"}, {\"id\": \"c\", \"text\": \"`\\\"A\\\"`\"}, {\"id\": \"d\", \"text\": \"It raises a `TypeError` for ambiguous inheritance\"}], \"correctOptionId\": \"a\"}\n\nExplanation: Python resolves attributes along the C3-linearized method resolution order, which for `D(B, C)` is `D -> B -> C -> A -> object`. The first class on that chain defining `who` is `B`, so `D().who()` returns `\"B\"`. The MRO is what makes cooperative `super()` calls work without re-running shared bases.",
+    "expected_concepts": [
+      "mro",
+      "classes"
+    ],
+    "follow_up_hints": [],
+    "source": {
+      "source_name": "CodePrep Open Interview Questions",
+      "source_url": "https://github.com/codeprepdev/codeprep-questions",
+      "license": "CC-BY-4.0",
+      "attribution": "CodePrep — https://codeprep.dev",
+      "requires_human_review": false,
+      "review_status": "verified_open_source",
+      "content_hash": "f9b155fe0087c6c6bb2ef7a16630327609fd7d4819c5a0cb4f911fe42db18082"
+    }
+  },
+  {
+    "question_id": "q_cp_fc61860ecf20",
+    "domain": "python",
+    "skill": "python",
+    "role_tags": [
+      "Python Developer",
+      "Generative AI Developer",
+      "Software Engineer"
+    ],
+    "difficulty": "medium",
+    "question_type": "find_the_bug",
+    "question_text": "This word-counter raises `KeyError: 'a'` on the very first word. What is the fix?",
+    "reference_answer": "Code:\ndef counts(words):\n    d = {}\n    for w in words:\n        d[w] += 1\n    return d\n\nprint(counts(['a', 'a', 'b']))\n\nExplanation: `d[w] += 1` expands to `d[w] = d[w] + 1`, which reads `d[w]` before it exists and raises `KeyError`. Use `d.get(w, 0) + 1`, a `defaultdict(int)`, or `collections.Counter`.",
+    "expected_concepts": [
+      "dict-set",
+      "collections"
+    ],
+    "follow_up_hints": [],
+    "source": {
+      "source_name": "CodePrep Open Interview Questions",
+      "source_url": "https://github.com/codeprepdev/codeprep-questions",
+      "license": "CC-BY-4.0",
+      "attribution": "CodePrep — https://codeprep.dev",
+      "requires_human_review": false,
+      "review_status": "verified_open_source",
+      "content_hash": "fc61860ecf20ed346c05191a7255e3d8c599b94eda798ea8344e18d42c1e5d18"
+    }
+  },
+  {
+    "question_id": "q_gai_00005d8f11df",
+    "domain": "rag_vector_db",
+    "skill": "embeddings",
+    "role_tags": [
+      "Generative AI Developer",
+      "Python Developer"
+    ],
+    "difficulty": "medium",
+    "question_type": "conceptual",
+    "question_text": "Discuss common regularization techniques used during the training of embeddings to prevent overfitting and enhance the generalization ability of models.",
+    "reference_answer": "- Answer:\n\nCommon regularization techniques include:\n\n**L2 Regularization:** Adds a penalty on the magnitude of embedding vectors, encouraging them to stay small and preventing overfitting to specific training examples.\n\n**Dropout:** Randomly zeroes elements of the embedding vectors during training, forcing the model to rely on a broader context rather than specific embeddings.\n\n**Noise Injection:** Adds random noise to embeddings during training, enhancing robustness and generalization by preventing reliance on precise values.",
+    "expected_concepts": [
+      "L2 Regularization",
+      "Dropout",
+      "Noise Injection"
+    ],
+    "follow_up_hints": [],
+    "source": {
+      "source_name": "Awesome Generative AI Guide",
+      "source_url": "https://github.com/aishwaryanr/awesome-generative-ai-guide",
+      "license": "MIT",
+      "attribution": "Aishwarya N R (MIT License)",
+      "requires_human_review": true,
+      "review_status": "requires_human_review",
+      "content_hash": "00005d8f11dfaa4d7b91277d10cc282c5118e7513eb783f867029921c024683a"
+    }
+  },
+  {
+    "question_id": "q_gai_08f9b9162a06",
+    "domain": "rag_vector_db",
+    "skill": "embeddings",
+    "role_tags": [
+      "Generative AI Developer",
+      "Python Developer"
+    ],
+    "difficulty": "medium",
+    "question_type": "conceptual",
+    "question_text": "What is quantization in the context of embeddings, and how does it contribute to reducing the memory footprint of models while preserving representation quality?",
+    "reference_answer": "- Answer:\n\nQuantization involves converting continuous embedding vectors into a discrete, compact format, typically by reducing the precision of the numbers used to represent each component of the vectors. This process significantly reduces the memory footprint of the embeddings and the overall model by allowing the storage and computation of embeddings in lower-precision formats without substantially compromising their quality. Typically, embeddings are stored as 32-bit floating-point numbers. Quantization involves converting these high-precision embeddings into lower-precision formats, such as 16-bit floats (float16) or even 8-bit integers (int8), thereby reducing the model's memory footprint. Quantization is particularly beneficial for deploying large-scale models on resource-constrained environments, such as mobile devices or in browser applications, enabling faster loading times and lower memory usage.",
+    "expected_concepts": [
+      "Quantization involves converting continuous embedding vectors into",
+      "This process significantly reduces the memory footprint",
+      "Typically, embeddings are stored as 32-bit floating-point"
+    ],
+    "follow_up_hints": [],
+    "source": {
+      "source_name": "Awesome Generative AI Guide",
+      "source_url": "https://github.com/aishwaryanr/awesome-generative-ai-guide",
+      "license": "MIT",
+      "attribution": "Aishwarya N R (MIT License)",
+      "requires_human_review": true,
+      "review_status": "requires_human_review",
+      "content_hash": "08f9b9162a06b7202bd3a0ddc2046e7b3e27259e4c38baa7a3fbb041f8a5bada"
+    }
+  },
+  {
+    "question_id": "q_gai_75f79b95e316",
+    "domain": "rag_vector_db",
+    "skill": "embeddings",
+    "role_tags": [
+      "Generative AI Developer",
+      "Python Developer"
+    ],
+    "difficulty": "medium",
+    "question_type": "conceptual",
+    "question_text": "When dealing with large-scale embeddings, propose and implement an efficient method for nearest neighbor search to quickly retrieve similar embeddings from a massive database.",
+    "reference_answer": "- Answer\n\nFor efficient nearest neighbor search in large-scale embeddings, methods such as approximate nearest neighbor (ANN) algorithms can be used. Techniques like locality-sensitive hashing (LSH), tree-based partitioning (e.g., KD-trees, Ball trees), or graph-based approaches (e.g., HNSW) enable fast retrieval by approximating the nearest neighbors without exhaustively comparing every pair of embeddings. Implementing these methods involves constructing an index from the embeddings that can quickly narrow down the search space for potential neighbors.",
+    "expected_concepts": [
+      "For efficient nearest neighbor search in large-scale",
+      "KD-trees, Ball trees), or graph-based approaches",
+      "HNSW) enable fast retrieval by approximating"
+    ],
+    "follow_up_hints": [],
+    "source": {
+      "source_name": "Awesome Generative AI Guide",
+      "source_url": "https://github.com/aishwaryanr/awesome-generative-ai-guide",
+      "license": "MIT",
+      "attribution": "Aishwarya N R (MIT License)",
+      "requires_human_review": true,
+      "review_status": "requires_human_review",
+      "content_hash": "75f79b95e316d98fd295dd589fe9e0f6ed385e07ee5de44d94e84cb84de8121f"
+    }
+  },
+  {
+    "question_id": "q_gai_7738ed488d89",
+    "domain": "rag_vector_db",
+    "skill": "embeddings",
+    "role_tags": [
+      "Generative AI Developer",
+      "Python Developer"
+    ],
+    "difficulty": "medium",
+    "question_type": "conceptual",
+    "question_text": "Explain the concept of triplet loss in the context of embedding learning.",
+    "reference_answer": "- Answer\n\nTriplet loss is used to learn embeddings by ensuring that an anchor embedding is closer to a positive embedding (similar content) than to a negative embedding (dissimilar content) by a margin. This loss function helps in organizing the embedding space such that embeddings of similar instances cluster together, while embeddings of dissimilar instances are pushed apart, enhancing the model's ability to discriminate between different categories or concepts.",
+    "expected_concepts": [
+      "Triplet loss is used to learn embeddings",
+      "This loss function helps in organizing the"
+    ],
+    "follow_up_hints": [],
+    "source": {
+      "source_name": "Awesome Generative AI Guide",
+      "source_url": "https://github.com/aishwaryanr/awesome-generative-ai-guide",
+      "license": "MIT",
+      "attribution": "Aishwarya N R (MIT License)",
+      "requires_human_review": true,
+      "review_status": "requires_human_review",
+      "content_hash": "7738ed488d89bb380cdfea38e43adc3a14228155816f68ce44b3e226cf1b3660"
+    }
+  },
+  {
+    "question_id": "q_gai_7b336938a16f",
+    "domain": "rag_vector_db",
+    "skill": "embeddings",
+    "role_tags": [
+      "Generative AI Developer",
+      "Python Developer"
+    ],
+    "difficulty": "medium",
+    "question_type": "conceptual",
+    "question_text": "In scenarios where an LLM encounters out-of-vocabulary words during embedding generation, propose strategies for handling such cases.",
+    "reference_answer": "- Answer:\n\nTo handle out-of-vocabulary (OOV) words, strategies include:\n\n**Subword Tokenization:** Breaking down OOV words into known subwords or characters and aggregating their embeddings.\n\n**Zero or Random Initialization:** Assigning a zero or randomly generated vector for OOV words, optionally fine-tuning these embeddings if training data is available.\n\n**Fallback to Similar Words:** Using embeddings of semantically or morphologically similar words as a proxy for OOV words.",
+    "expected_concepts": [
+      "Subword Tokenization",
+      "Zero or Random Initialization",
+      "Fallback to Similar Words"
+    ],
+    "follow_up_hints": [],
+    "source": {
+      "source_name": "Awesome Generative AI Guide",
+      "source_url": "https://github.com/aishwaryanr/awesome-generative-ai-guide",
+      "license": "MIT",
+      "attribution": "Aishwarya N R (MIT License)",
+      "requires_human_review": true,
+      "review_status": "requires_human_review",
+      "content_hash": "7b336938a16f5ac1021ea00e0243bf1096f1e3eb91c38a9710f0d21ab3a550dd"
+    }
+  },
+  {
+    "question_id": "q_gai_c5c4e9e093ce",
+    "domain": "rag_vector_db",
+    "skill": "embeddings",
+    "role_tags": [
+      "Generative AI Developer",
+      "Python Developer"
+    ],
+    "difficulty": "medium",
+    "question_type": "conceptual",
+    "question_text": "Discuss the challenges and strategies involved in generating cross-modal embeddings, where information from multiple modalities, such as text and image, is represented in a shared embedding space.",
+    "reference_answer": "- Answer:\n\nGenerating cross-modal embeddings faces several challenges, including aligning semantic concepts across modalities with inherently different data characteristics and ensuring the embeddings capture the essence of both modalities. Strategies to address these challenges include:\n\n**Joint Learning:** Training models on tasks that require understanding both modalities simultaneously, encouraging the model to find a common semantic ground.\n\n**Canonical Correlation Analysis (CCA):** A statistical method to align the embeddings from different modalities in a shared space by maximizing their correlation.\n\n**Contrastive Learning:** A technique that brings embeddings of similar items closer together while pushing dissimilar items apart, applied across modalities to ensure semantic alignment.",
+    "expected_concepts": [
+      "Joint Learning",
+      "Canonical Correlation Analysis (CCA)",
+      "Contrastive Learning"
+    ],
+    "follow_up_hints": [],
+    "source": {
+      "source_name": "Awesome Generative AI Guide",
+      "source_url": "https://github.com/aishwaryanr/awesome-generative-ai-guide",
+      "license": "MIT",
+      "attribution": "Aishwarya N R (MIT License)",
+      "requires_human_review": true,
+      "review_status": "requires_human_review",
+      "content_hash": "c5c4e9e093ce957dec63713bbe867ac9a9247a12deda9ecc648e4c6b9e5dbd3a"
+    }
+  },
+  {
+    "question_id": "q_gai_d3cdb36cf1b8",
+    "domain": "rag_vector_db",
+    "skill": "embeddings",
+    "role_tags": [
+      "Generative AI Developer",
+      "Python Developer"
+    ],
+    "difficulty": "medium",
+    "question_type": "conceptual",
+    "question_text": "In loss functions like triplet loss or contrastive loss, what is the significance of the margin parameter?",
+    "reference_answer": "- Answer:\n\nThe margin parameter in triplet or contrastive loss functions specifies the desired minimum difference between the distances of positive and negative pairs to the anchor. Adjusting the margin impacts the strictness of the separation enforced in the embedding space, influencing both the learning process and the quality of the resulting embeddings. A larger margin encourages embeddings to be spread further apart, potentially improving the model's discrimination capabilities, but if set too high, it might lead to training difficulties or degraded performance due to an overly stringent separation criterion.",
+    "expected_concepts": [
+      "The margin parameter in triplet or contrastive",
+      "Adjusting the margin impacts the strictness of",
+      "A larger margin encourages embeddings to be"
+    ],
+    "follow_up_hints": [],
+    "source": {
+      "source_name": "Awesome Generative AI Guide",
+      "source_url": "https://github.com/aishwaryanr/awesome-generative-ai-guide",
+      "license": "MIT",
+      "attribution": "Aishwarya N R (MIT License)",
+      "requires_human_review": true,
+      "review_status": "requires_human_review",
+      "content_hash": "d3cdb36cf1b8e9179f918c9a262fa83a2b17860ddbec027e18d6a22cb4443fbc"
+    }
+  },
+  {
+    "question_id": "q_gai_e1c655d52cc8",
+    "domain": "rag_vector_db",
+    "skill": "embeddings",
+    "role_tags": [
+      "Generative AI Developer",
+      "Python Developer"
+    ],
+    "difficulty": "medium",
+    "question_type": "conceptual",
+    "question_text": "Compare and contrast word embeddings and sentence embeddings. How do their applications differ, and what considerations come into play when choosing between them?",
+    "reference_answer": "**Word Embeddings:**\n\n- **Scope:** Represent individual words as vectors, capturing semantic meanings based on usage context.\n- **Applications:** Suited for word-level tasks like synonym detection, part-of-speech tagging, and named entity recognition.\n- **Characteristics:** Offer static representations where each word has one embedding, potentially limiting their effectiveness for words with multiple meanings.\n\n**Sentence Embeddings:**\n\n- **Scope:** Extend the embedding concept to entire sentences or longer texts, aiming to encapsulate the overall semantic content.\n- **Applications:** Used for tasks requiring comprehension of broader contexts, such as document classification, semantic text similarity, and sentiment analysis.\n- **Characteristics:** Provide dynamic representations that consider word interactions and sentence structure, better capturing the context and nuances of language use.\n\n### **Considerations for Choosing Between Them:**\n\n- **Task Requirements:** Word embeddings are preferred for analyzing linguistic features at the word level, while sentence embeddings are better for tasks involving understanding of sentences or larger text units.\n- **Contextual Sensitivity:** Sentence embeddings or contextual word embeddings (like BERT) are more adept at handling the varying meanings of words across different contexts.\n- **Computational Resources:** Generating and processing sentence embeddings, especially from models like BERT, can be more resource-intensive.\n- **Data Availability:** The effectiveness of embeddings correlates with the diversity and size of the training data.\n\nThe decision between word and sentence embeddings hinges on the specific needs of the NLP task, the importance of context, computational considerations, and the nature of the training data. Each type of embedding plays a crucial role in NLP, and their effective use is key to solving various linguistic challenges.",
+    "expected_concepts": [
+      "Word Embeddings",
+      "Scope",
+      "Applications",
+      "Characteristics"
+    ],
+    "follow_up_hints": [],
+    "source": {
+      "source_name": "Awesome Generative AI Guide",
+      "source_url": "https://github.com/aishwaryanr/awesome-generative-ai-guide",
+      "license": "MIT",
+      "attribution": "Aishwarya N R (MIT License)",
+      "requires_human_review": true,
+      "review_status": "requires_human_review",
+      "content_hash": "e1c655d52cc86b024f7d58f9fc01781d3dcd7d61ca21c946466dcd5bf5c73391"
+    }
+  },
+  {
+    "question_id": "q_gai_e795cbf1286d",
+    "domain": "rag_vector_db",
+    "skill": "embeddings",
+    "role_tags": [
+      "Generative AI Developer",
+      "Python Developer"
+    ],
+    "difficulty": "medium",
+    "question_type": "conceptual",
+    "question_text": "Explain the concept of contextual embeddings. How do models like BERT generate contextual embeddings, and in what scenarios are they advantageous compared to traditional word embeddings?",
+    "reference_answer": "- Answer:\n\nContextual embeddings are dynamic representations of words that change based on the word's context within a sentence, offering a more nuanced understanding of language. Models like BERT generate contextual embeddings by using a deep transformer architecture, processing the entire sentence at once, allowing the model to capture the relationships and dependencies between words.\n\n**Advantages:** Contextual embeddings excel over traditional, static word embeddings in tasks requiring a deep understanding of context, such as sentiment analysis, where the meaning of a word can shift dramatically based on surrounding words, or in language ambiguity resolution tasks like homonym and polysemy disambiguation. They provide a richer semantic representation by considering the word's role and relations within a sentence.",
+    "expected_concepts": [
+      "Advantages",
+      "Contextual embeddings are dynamic representations of words",
+      "Models like BERT generate contextual embeddings by"
+    ],
+    "follow_up_hints": [],
+    "source": {
+      "source_name": "Awesome Generative AI Guide",
+      "source_url": "https://github.com/aishwaryanr/awesome-generative-ai-guide",
+      "license": "MIT",
+      "attribution": "Aishwarya N R (MIT License)",
+      "requires_human_review": true,
+      "review_status": "requires_human_review",
+      "content_hash": "e795cbf1286df2030a9b5e6c7f39b3c5ad0491f150c77638d5985d8b524cd0ce"
+    }
+  },
+  {
+    "question_id": "q_gai_ee924bc21d2c",
+    "domain": "rag_vector_db",
+    "skill": "embeddings",
+    "role_tags": [
+      "Generative AI Developer",
+      "Python Developer"
+    ],
+    "difficulty": "medium",
+    "question_type": "conceptual",
+    "question_text": "Propose metrics for quantitatively evaluating the quality of embeddings generated by an LLM. How can the effectiveness of embeddings be assessed in tasks like semantic similarity or information retrieval?",
+    "reference_answer": "- Answer:\n\nQuality of embeddings can be evaluated using metrics such as:\n\n**Cosine Similarity:** Measures the cosine of the angle between two embedding vectors, useful for assessing semantic similarity.\n\n**Precision@k and Recall@k for Information Retrieval:** Evaluates how many of the top-k retrieved documents (or embeddings) are relevant to a query.\n\n**Word Embedding Association Test (WEAT):** Assesses biases in embeddings by measuring associations between sets of target words and attribute words.",
+    "expected_concepts": [
+      "Cosine Similarity",
+      "Precision@k and Recall@k for Information Retrieval",
+      "Word Embedding Association Test (WEAT)"
+    ],
+    "follow_up_hints": [],
+    "source": {
+      "source_name": "Awesome Generative AI Guide",
+      "source_url": "https://github.com/aishwaryanr/awesome-generative-ai-guide",
+      "license": "MIT",
+      "attribution": "Aishwarya N R (MIT License)",
+      "requires_human_review": true,
+      "review_status": "requires_human_review",
+      "content_hash": "ee924bc21d2c2cf7725a0706d0349f056e44a8f4cfe346778536ddbcd10966f3"
+    }
+  },
+  {
+    "question_id": "q_gai_f087c51484cc",
+    "domain": "rag_vector_db",
+    "skill": "embeddings",
+    "role_tags": [
+      "Generative AI Developer",
+      "Python Developer"
+    ],
+    "difficulty": "medium",
+    "question_type": "conceptual",
+    "question_text": "When dealing with high-cardinality categorical features in tabular data, how would you efficiently implement and train embeddings using a neural network to capture meaningful representations?",
+    "reference_answer": "- Answer:\n\nFor high-cardinality categorical features, embeddings can be efficiently implemented and trained by:\n\n**Embedding Layers:** Introducing embedding layers in the neural network specifically designed to convert high-cardinality categorical features into dense, low-dimensional embeddings.\n\n**Batch Training:** Utilizing mini-batch training to efficiently handle large datasets and high-cardinality features by processing a subset of data at a time.\n\n**Regularization:** Applying regularization techniques to prevent overfitting, especially important for categories with few occurrences.",
+    "expected_concepts": [
+      "Embedding Layers",
+      "Batch Training",
+      "Regularization"
+    ],
+    "follow_up_hints": [],
+    "source": {
+      "source_name": "Awesome Generative AI Guide",
+      "source_url": "https://github.com/aishwaryanr/awesome-generative-ai-guide",
+      "license": "MIT",
+      "attribution": "Aishwarya N R (MIT License)",
+      "requires_human_review": true,
+      "review_status": "requires_human_review",
+      "content_hash": "f087c51484ccac36f0feabeb468d180bac805e551e2eccdfa058201c7dfa0b80"
+    }
+  },
+  {
+    "question_id": "q_cp_6387e92fdb4f",
+    "domain": "rest_apis_fastapi",
+    "skill": "http_apis",
+    "role_tags": [
+      "Python Developer",
+      "Full Stack Developer",
+      "Software Engineer"
+    ],
+    "difficulty": "medium",
+    "question_type": "short_answer",
+    "question_text": "Walk through a classic cookie-based session login end to end, from the user submitting credentials to a later authenticated request and then logout.",
+    "reference_answer": "{\"sampleAnswer\": \"The client POSTs the username and password over HTTPS. The server verifies them, typically by comparing against a stored password hash. On success it creates a server-side session record — an opaque session id mapped to the user — in its store (memory, Redis, or a database). It returns that id to the browser in a `Set-Cookie` header marked `HttpOnly; Secure; SameSite`. The browser stores the cookie and automatically attaches it on every subsequent same-site request. On each request the server looks the session id up in its store to identify the user, so no credentials are re-sent — the auth state is stateful and lives on the server. At logout the server deletes the session record from the store and clears the cookie, so the next request is anonymous.\"}\n\nExplanation: This is the stateful cookie-session lifecycle: credentials are exchanged once for an opaque server-side session id, the browser ambiently re-presents that id on each request, and the server dereferences it against its store to recover the user. It is deliberately the inverse of the stateless JWT model — the source of truth is the server record, which is why logout works by deleting that record, and why these sessions are trivially revocable where a stateless token is not.",
+    "expected_concepts": [
+      "cookies-sessions"
+    ],
+    "follow_up_hints": [],
+    "source": {
+      "source_name": "CodePrep Open Interview Questions",
+      "source_url": "https://github.com/codeprepdev/codeprep-questions",
+      "license": "CC-BY-4.0",
+      "attribution": "CodePrep — https://codeprep.dev",
+      "requires_human_review": false,
+      "review_status": "verified_open_source",
+      "content_hash": "6387e92fdb4f00c38434b5ffcf053bfd9ba1c3514cc2ca87cc0a49be5058fd48"
+    }
+  },
+  {
+    "question_id": "q_cp_63f0240c48f3",
+    "domain": "rest_apis_fastapi",
+    "skill": "http_apis",
+    "role_tags": [
+      "Python Developer",
+      "Full Stack Developer",
+      "Software Engineer"
+    ],
+    "difficulty": "hard",
+    "question_type": "short_answer",
+    "question_text": "How do `Cache-Control: max-age` and an `ETag` work together to control HTTP caching?",
+    "reference_answer": "{\"sampleAnswer\": \"`Cache-Control: max-age` sets the freshness lifetime: while a cached response is within `max-age` it can be served directly with no network round trip. Once it goes stale, the cache revalidates using the `ETag` validator — it sends `If-None-Match` with the stored ETag, and the server replies `304 Not Modified` (reuse the cached copy) or `200` with fresh content. So `max-age` avoids requests entirely and the ETag makes the eventual revalidation cheap.\"}\n\nExplanation: Freshness (`max-age`/`Expires`) decides when a cached response can be used without contacting the origin; validators (`ETag`/`Last-Modified`) decide what happens when it expires. Together they minimize both the number of requests and the bytes transferred on the requests that do happen (RFC 9111 §4.2, §4.3).",
+    "expected_concepts": [
+      "http-caching"
+    ],
+    "follow_up_hints": [],
+    "source": {
+      "source_name": "CodePrep Open Interview Questions",
+      "source_url": "https://github.com/codeprepdev/codeprep-questions",
+      "license": "CC-BY-4.0",
+      "attribution": "CodePrep — https://codeprep.dev",
+      "requires_human_review": false,
+      "review_status": "verified_open_source",
+      "content_hash": "63f0240c48f380f89a59d763efb277f8b5cd0b7dd034248d2106fecd8eab08b5"
+    }
+  },
+  {
+    "question_id": "q_cp_6742ae3e3f51",
+    "domain": "rest_apis_fastapi",
+    "skill": "http_apis",
+    "role_tags": [
+      "Python Developer",
+      "Full Stack Developer",
+      "Software Engineer"
+    ],
+    "difficulty": "easy",
+    "question_type": "find_the_bug",
+    "question_text": "This Express handler creates a new user. From an HTTP-semantics standpoint, what is wrong with the response?",
+    "reference_answer": "Code:\napp.post(\"/users\", async (req, res) => {\n  const user = await db.users.create(req.body);\n  res.status(200).json(user);\n});\n\nExplanation: When a request creates a new resource the correct status is `201 Created`, and best practice is to include a `Location` header (e.g. `/users/{id}`) pointing at it (RFC 9110 §15.3.2). `POST` is a perfectly valid way to create a subordinate resource, returning the representation in the body is fine, and `204` would be wrong because there is a body to send.",
+    "expected_concepts": [
+      "status-codes"
+    ],
+    "follow_up_hints": [],
+    "source": {
+      "source_name": "CodePrep Open Interview Questions",
+      "source_url": "https://github.com/codeprepdev/codeprep-questions",
+      "license": "CC-BY-4.0",
+      "attribution": "CodePrep — https://codeprep.dev",
+      "requires_human_review": false,
+      "review_status": "verified_open_source",
+      "content_hash": "6742ae3e3f517e2884413b817936eb9efab02955c30ee689ba7f9058699caf8f"
+    }
+  },
+  {
+    "question_id": "q_cp_734601b536c5",
+    "domain": "rest_apis_fastapi",
+    "skill": "http_apis",
+    "role_tags": [
+      "Python Developer",
+      "Full Stack Developer",
+      "Software Engineer"
+    ],
+    "difficulty": "easy",
+    "question_type": "flashcard",
+    "question_text": "What is the `Location` response header used for?",
+    "reference_answer": "{\"back\": \"`Location` tells the client a URL related to the response. On a `3xx` redirect it is the URL to follow next; on a `201 Created` it is the URL of the newly created resource. Browsers automatically navigate to it for redirects.\"}\n\nExplanation: `Location` serves two roles: the redirect target for `3xx` responses and the address of the created resource for `201 Created`. Including it after a creation lets the client fetch or link to the new resource without guessing its URL.",
+    "expected_concepts": [
+      "headers"
+    ],
+    "follow_up_hints": [],
+    "source": {
+      "source_name": "CodePrep Open Interview Questions",
+      "source_url": "https://github.com/codeprepdev/codeprep-questions",
+      "license": "CC-BY-4.0",
+      "attribution": "CodePrep — https://codeprep.dev",
+      "requires_human_review": false,
+      "review_status": "verified_open_source",
+      "content_hash": "734601b536c5948330d44de2cdcf7507d893f3f5e3d50e034c2a3e56d443f305"
+    }
+  },
+  {
+    "question_id": "q_cp_7efc75b4d7f1",
+    "domain": "rest_apis_fastapi",
+    "skill": "http_apis",
+    "role_tags": [
+      "Python Developer",
+      "Full Stack Developer",
+      "Software Engineer"
+    ],
+    "difficulty": "easy",
+    "question_type": "true_false",
+    "question_text": "A `500 Internal Server Error` status code indicates a problem on the client side.",
+    "reference_answer": "{\"value\": false}\n\nExplanation: `5xx` codes are server errors — the server failed to fulfil an apparently valid request (RFC 9110 §15.6). Client-side mistakes are reported with `4xx` codes such as `400`, `401`, `403`, and `404`.",
+    "expected_concepts": [
+      "status-codes"
+    ],
+    "follow_up_hints": [],
+    "source": {
+      "source_name": "CodePrep Open Interview Questions",
+      "source_url": "https://github.com/codeprepdev/codeprep-questions",
+      "license": "CC-BY-4.0",
+      "attribution": "CodePrep — https://codeprep.dev",
+      "requires_human_review": false,
+      "review_status": "verified_open_source",
+      "content_hash": "7efc75b4d7f1a5dd13ceca17945bbd16ac645ff39b983fd835dda4b3ec751131"
+    }
+  },
+  {
+    "question_id": "q_cp_b49ea84e9162",
+    "domain": "rest_apis_fastapi",
+    "skill": "http_apis",
+    "role_tags": [
+      "Python Developer",
+      "Full Stack Developer",
+      "Software Engineer"
+    ],
+    "difficulty": "medium",
+    "question_type": "find_the_bug",
+    "question_text": "These routes are meant to follow RESTful resource-design conventions. Which line breaks them?",
+    "reference_answer": "Code:\nrouter.get(\"/users\", listUsers);\nrouter.get(\"/users/:id\", getUser);\nrouter.post(\"/createUser\", createUser);\nrouter.delete(\"/users/:id\", deleteUser);\n\nExplanation: REST URLs should name *resources* (nouns), with the HTTP method supplying the verb. `POST /createUser` puts the action in the URL; it should be `POST /users` — the `POST` already conveys \"create\", and the collection resource is `/users`. The other three correctly use the noun `/users` with `GET`/`DELETE` carrying the intent.",
+    "expected_concepts": [
+      "resource-design"
+    ],
+    "follow_up_hints": [],
+    "source": {
+      "source_name": "CodePrep Open Interview Questions",
+      "source_url": "https://github.com/codeprepdev/codeprep-questions",
+      "license": "CC-BY-4.0",
+      "attribution": "CodePrep — https://codeprep.dev",
+      "requires_human_review": false,
+      "review_status": "verified_open_source",
+      "content_hash": "b49ea84e91626facf0c38a404c436faa3420b51978897684bc9b02bea226e4d5"
+    }
+  },
+  {
+    "question_id": "q_cp_c474d391e1e6",
+    "domain": "rest_apis_fastapi",
+    "skill": "http_apis",
+    "role_tags": [
+      "Python Developer",
+      "Full Stack Developer",
+      "Software Engineer"
+    ],
+    "difficulty": "easy",
+    "question_type": "true_false",
+    "question_text": "A `GET` request is intended to retrieve data without changing server state.",
+    "reference_answer": "{\"value\": true}\n\nExplanation: `GET` is a safe method: it is meant to be read-only with no intended side effects (RFC 9110 §9.3.1). This is why intermediaries are free to cache, prefetch, and retry `GET` requests — behaviour that would be unsafe for `POST`.",
+    "expected_concepts": [
+      "http-methods"
+    ],
+    "follow_up_hints": [],
+    "source": {
+      "source_name": "CodePrep Open Interview Questions",
+      "source_url": "https://github.com/codeprepdev/codeprep-questions",
+      "license": "CC-BY-4.0",
+      "attribution": "CodePrep — https://codeprep.dev",
+      "requires_human_review": false,
+      "review_status": "verified_open_source",
+      "content_hash": "c474d391e1e62bbbab7d4674f4478a8e81494c2cbda877ce4388159be0b443c1"
+    }
+  },
+  {
+    "question_id": "q_cp_dcc547974c7a",
+    "domain": "rest_apis_fastapi",
+    "skill": "http_apis",
+    "role_tags": [
+      "Python Developer",
+      "Full Stack Developer",
+      "Software Engineer"
+    ],
+    "difficulty": "hard",
+    "question_type": "flashcard",
+    "question_text": "How does a WebSocket connection start, and how does it differ from normal HTTP request/response?",
+    "reference_answer": "{\"back\": \"A WebSocket starts as an HTTP/1.1 `GET` with `Upgrade: websocket` and `Connection: Upgrade` headers; the server replies `101 Switching Protocols` and the same TCP connection is then upgraded to the WebSocket protocol. Unlike HTTP's one-request-one-response model, the result is a persistent, full-duplex channel where server and client can each send messages at any time without re-establishing a connection.\"}\n\nExplanation: The WebSocket handshake (RFC 6455) reuses HTTP only to bootstrap, then leaves the request/response model entirely. The persistent full-duplex channel is what makes WebSockets suited to chat, live dashboards, and multiplayer — use cases where HTTP polling would be wasteful and high-latency.",
+    "expected_concepts": [
+      "websockets"
+    ],
+    "follow_up_hints": [],
+    "source": {
+      "source_name": "CodePrep Open Interview Questions",
+      "source_url": "https://github.com/codeprepdev/codeprep-questions",
+      "license": "CC-BY-4.0",
+      "attribution": "CodePrep — https://codeprep.dev",
+      "requires_human_review": false,
+      "review_status": "verified_open_source",
+      "content_hash": "dcc547974c7a44d66e7b8e1cdfc099819fca88d3928f6f6c0c158842ce65295a"
+    }
+  },
+  {
+    "question_id": "q_cp_e374a01b604b",
+    "domain": "rest_apis_fastapi",
+    "skill": "http_apis",
+    "role_tags": [
+      "Python Developer",
+      "Full Stack Developer",
+      "Software Engineer"
+    ],
+    "difficulty": "easy",
+    "question_type": "flashcard",
+    "question_text": "What does the `HttpOnly` attribute on a `Set-Cookie` header do, and why use it for session cookies?",
+    "reference_answer": "{\"back\": \"`HttpOnly` makes the cookie inaccessible to client-side JavaScript (`document.cookie`); it is only sent automatically on HTTP requests. Setting it on a session cookie blunts XSS attacks, because injected script cannot read or exfiltrate the session token. Pair it with `Secure` (HTTPS only) and `SameSite` (CSRF mitigation).\"}\n\nExplanation: `HttpOnly` is a core defence for session cookies: even if an attacker injects script via XSS, they cannot steal the cookie through the DOM. It does not prevent the cookie from being *sent*, so `SameSite` and CSRF tokens remain necessary for cross-site request protection.",
+    "expected_concepts": [
+      "cookies-sessions"
+    ],
+    "follow_up_hints": [],
+    "source": {
+      "source_name": "CodePrep Open Interview Questions",
+      "source_url": "https://github.com/codeprepdev/codeprep-questions",
+      "license": "CC-BY-4.0",
+      "attribution": "CodePrep — https://codeprep.dev",
+      "requires_human_review": false,
+      "review_status": "verified_open_source",
+      "content_hash": "e374a01b604b23d68291ea902de6b5954346813810ed7a7a0fe04354a00e1ea1"
+    }
+  },
+  {
+    "question_id": "q_cp_f67a41ab7a0f",
+    "domain": "rest_apis_fastapi",
+    "skill": "http_apis",
+    "role_tags": [
+      "Python Developer",
+      "Full Stack Developer",
+      "Software Engineer"
+    ],
+    "difficulty": "hard",
+    "question_type": "mcq_single",
+    "question_text": "Which `Cache-Control` directive guarantees that a response is **never written to any cache** (e.g. for a page showing private banking data)?",
+    "reference_answer": "{\"options\": [{\"id\": \"a\", \"text\": \"no-cache\"}, {\"id\": \"b\", \"text\": \"no-store\"}, {\"id\": \"c\", \"text\": \"max-age=0\"}, {\"id\": \"d\", \"text\": \"must-revalidate\"}], \"correctOptionId\": \"b\"}\n\nExplanation: `no-store` forbids any cache from storing the request or response at all (RFC 9111 §5.2.2.5). `no-cache` *does* allow storage but requires revalidation with the origin before reuse; `max-age=0` makes a stored response immediately stale (still revalidatable); `must-revalidate` only forbids serving stale responses once they expire.",
+    "expected_concepts": [
+      "http-caching"
+    ],
+    "follow_up_hints": [],
+    "source": {
+      "source_name": "CodePrep Open Interview Questions",
+      "source_url": "https://github.com/codeprepdev/codeprep-questions",
+      "license": "CC-BY-4.0",
+      "attribution": "CodePrep — https://codeprep.dev",
+      "requires_human_review": false,
+      "review_status": "verified_open_source",
+      "content_hash": "f67a41ab7a0f8e4741ef0c27141dbf7fca5eebdfefa0837e7da6a01d6aab6cdd"
+    }
+  },
+  {
+    "question_id": "q_cp_12235d81c4e6",
+    "domain": "sql_postgresql",
+    "skill": "databases_sql",
+    "role_tags": [
+      "Python Developer",
+      "Full Stack Developer",
+      "Software Engineer"
+    ],
+    "difficulty": "easy",
+    "question_type": "true_false",
+    "question_text": "Third normal form (3NF) requires that no non-key column depends on another non-key column (no transitive dependencies on the primary key).",
+    "reference_answer": "{\"value\": true}\n\nExplanation: 3NF builds on 2NF and additionally forbids transitive dependencies: every non-key attribute must depend on the key, the whole key, and nothing but the key. Storing a `zip_code` and a `city` that is functionally determined by the `zip_code` in the same table is the classic 3NF violation, since `city` depends on `zip_code` rather than directly on the primary key.",
+    "expected_concepts": [
+      "normalization"
+    ],
+    "follow_up_hints": [],
+    "source": {
+      "source_name": "CodePrep Open Interview Questions",
+      "source_url": "https://github.com/codeprepdev/codeprep-questions",
+      "license": "CC-BY-4.0",
+      "attribution": "CodePrep — https://codeprep.dev",
+      "requires_human_review": false,
+      "review_status": "verified_open_source",
+      "content_hash": "12235d81c4e69a40f787c721becffdf16d96feca9535460d4355005f2fb9f93d"
+    }
+  },
+  {
+    "question_id": "q_cp_1bd3cf2fed5d",
+    "domain": "sql_postgresql",
+    "skill": "databases_sql",
+    "role_tags": [
+      "Python Developer",
+      "Full Stack Developer",
+      "Software Engineer"
+    ],
+    "difficulty": "easy",
+    "question_type": "true_false",
+    "question_text": "For an `INNER JOIN`, swapping which table is written first (`A JOIN B` vs `B JOIN A`) changes which rows appear in the result.",
+    "reference_answer": "{\"value\": false}\n\nExplanation: `INNER JOIN` is commutative with respect to its result set: `A INNER JOIN B ON ...` and `B INNER JOIN A ON ...` return the same rows (column ordering aside). This is not true for outer joins — `LEFT JOIN` and `RIGHT JOIN` keep different unmatched sides.",
+    "expected_concepts": [
+      "joins"
+    ],
+    "follow_up_hints": [],
+    "source": {
+      "source_name": "CodePrep Open Interview Questions",
+      "source_url": "https://github.com/codeprepdev/codeprep-questions",
+      "license": "CC-BY-4.0",
+      "attribution": "CodePrep — https://codeprep.dev",
+      "requires_human_review": false,
+      "review_status": "verified_open_source",
+      "content_hash": "1bd3cf2fed5dc8ae52b9dc6464e503cbe3bd36aecf31c4eef8560361d9265de6"
+    }
+  },
+  {
+    "question_id": "q_cp_3aa33bbf0ce2",
+    "domain": "sql_postgresql",
+    "skill": "databases_sql",
+    "role_tags": [
+      "Python Developer",
+      "Full Stack Developer",
+      "Software Engineer"
+    ],
+    "difficulty": "hard",
+    "question_type": "short_answer",
+    "question_text": "A web app opens a fresh database connection for every incoming request and closes it after the response. Under load it slows down and the database hits its connection limit. What technique fixes this, and how does it work?",
+    "reference_answer": "{\"sampleAnswer\": \"A connection pool fixes it: the app keeps a fixed set of already-open connections and hands one to each request, returning it to the pool when the request finishes instead of closing it. That removes the per-request cost of opening a connection (TCP handshake, TLS negotiation, authentication) and caps the number of concurrent connections to the database, so it is never overwhelmed even when requests spike.\"}\n\nExplanation: Opening a connection is expensive (handshake, TLS, auth) and the database tolerates only a bounded number of them. A connection pool keeps a set of live connections, lends them to requests, and reclaims them on completion — eliminating per-request setup cost and bounding total concurrency. The pool size becomes the real concurrency limit, which is why it's tuned to what the database can handle rather than the number of app instances.",
+    "expected_concepts": [
+      "connection-pooling"
+    ],
+    "follow_up_hints": [],
+    "source": {
+      "source_name": "CodePrep Open Interview Questions",
+      "source_url": "https://github.com/codeprepdev/codeprep-questions",
+      "license": "CC-BY-4.0",
+      "attribution": "CodePrep — https://codeprep.dev",
+      "requires_human_review": false,
+      "review_status": "verified_open_source",
+      "content_hash": "3aa33bbf0ce2a7a72b1de2d83761e691674223def89ea089b9c2c7b3e511f23b"
+    }
+  },
+  {
+    "question_id": "q_cp_46bcf17cb403",
+    "domain": "sql_postgresql",
+    "skill": "databases_sql",
+    "role_tags": [
+      "Python Developer",
+      "Full Stack Developer",
+      "Software Engineer"
+    ],
+    "difficulty": "hard",
+    "question_type": "mcq_single",
+    "question_text": "Using the pgvector extension, which query returns the 5 rows whose `embedding` is most similar to `$1` by L2 (Euclidean) distance?",
+    "reference_answer": "{\"options\": [{\"id\": \"a\", \"text\": \"`SELECT * FROM items ORDER BY embedding <-> $1 LIMIT 5`\"}, {\"id\": \"b\", \"text\": \"`SELECT * FROM items WHERE embedding = $1 LIMIT 5`\"}, {\"id\": \"c\", \"text\": \"`SELECT * FROM items ORDER BY embedding DESC LIMIT 5`\"}, {\"id\": \"d\", \"text\": \"`SELECT * FROM items GROUP BY embedding HAVING embedding <-> $1 LIMIT 5`\"}], \"correctOptionId\": \"a\"}\n\nExplanation: pgvector adds a `vector` column type and distance operators: `<->` is L2/Euclidean distance, `<=>` is cosine distance, and `<#>` is negative inner product. A k-nearest-neighbour search is expressed as `ORDER BY embedding <-> $query LIMIT k` — order by the chosen distance ascending and cap the result. With no index this is an exact sequential scan computing every distance; adding an approximate index (HNSW or IVFFlat) lets the same `ORDER BY ... LIMIT` query trade a little recall for a large speed-up. Equality (`=`), plain `DESC` ordering, and `GROUP BY` do not express nearest-neighbour search.",
+    "expected_concepts": [
+      "vector-search-sql"
+    ],
+    "follow_up_hints": [],
+    "source": {
+      "source_name": "CodePrep Open Interview Questions",
+      "source_url": "https://github.com/codeprepdev/codeprep-questions",
+      "license": "CC-BY-4.0",
+      "attribution": "CodePrep — https://codeprep.dev",
+      "requires_human_review": false,
+      "review_status": "verified_open_source",
+      "content_hash": "46bcf17cb40386bc21e884444d6fe72256df719fa17c53aa9081dd70eefb439b"
+    }
+  },
+  {
+    "question_id": "q_cp_6a1dcaadde13",
+    "domain": "sql_postgresql",
+    "skill": "databases_sql",
+    "role_tags": [
+      "Python Developer",
+      "Full Stack Developer",
+      "Software Engineer"
+    ],
+    "difficulty": "easy",
+    "question_type": "flashcard",
+    "question_text": "What does `ON DELETE CASCADE` on a foreign key do?",
+    "reference_answer": "{\"back\": \"When a referenced parent row is deleted, the database automatically deletes the child rows that reference it, instead of blocking the delete or leaving orphaned rows. It is one of the referential actions (others include `RESTRICT`, `SET NULL`, and `NO ACTION`).\"}\n\nExplanation: `ON DELETE CASCADE` keeps referential integrity by propagating a parent delete down to its children automatically. Use it deliberately — a cascade can remove far more data than intended; `SET NULL` or `RESTRICT` are safer when children should outlive or block the parent's deletion.",
+    "expected_concepts": [
+      "foreign-keys"
+    ],
+    "follow_up_hints": [],
+    "source": {
+      "source_name": "CodePrep Open Interview Questions",
+      "source_url": "https://github.com/codeprepdev/codeprep-questions",
+      "license": "CC-BY-4.0",
+      "attribution": "CodePrep — https://codeprep.dev",
+      "requires_human_review": false,
+      "review_status": "verified_open_source",
+      "content_hash": "6a1dcaadde1370a449e3a95a874d338912c9670de925e20992066ed971614879"
+    }
+  },
+  {
+    "question_id": "q_cp_795896537362",
+    "domain": "sql_postgresql",
+    "skill": "databases_sql",
+    "role_tags": [
+      "Python Developer",
+      "Full Stack Developer",
+      "Software Engineer"
+    ],
+    "difficulty": "hard",
+    "question_type": "mcq_single",
+    "question_text": "Under the SQL standard, which is the lowest isolation level that prevents phantom reads?",
+    "reference_answer": "{\"options\": [{\"id\": \"a\", \"text\": \"`SERIALIZABLE`\"}, {\"id\": \"b\", \"text\": \"`REPEATABLE READ`\"}, {\"id\": \"c\", \"text\": \"`READ COMMITTED`\"}, {\"id\": \"d\", \"text\": \"`READ UNCOMMITTED`\"}], \"correctOptionId\": \"a\"}\n\nExplanation: By the ANSI SQL definitions, `READ UNCOMMITTED` allows dirty reads, `READ COMMITTED` prevents those but allows non-repeatable reads, `REPEATABLE READ` prevents non-repeatable reads but still permits phantoms, and only `SERIALIZABLE` forbids phantom reads. (PostgreSQL's `REPEATABLE READ` is stronger than the standard and happens to block phantoms too, but the standard's guarantee starts at `SERIALIZABLE`.)",
+    "expected_concepts": [
+      "isolation-levels"
+    ],
+    "follow_up_hints": [],
+    "source": {
+      "source_name": "CodePrep Open Interview Questions",
+      "source_url": "https://github.com/codeprepdev/codeprep-questions",
+      "license": "CC-BY-4.0",
+      "attribution": "CodePrep — https://codeprep.dev",
+      "requires_human_review": false,
+      "review_status": "verified_open_source",
+      "content_hash": "795896537362d9a63366ac9e23413ef29f61359eb9de1b1a00588480f8a7ec49"
+    }
+  },
+  {
+    "question_id": "q_cp_d4bdc7638701",
+    "domain": "sql_postgresql",
+    "skill": "databases_sql",
+    "role_tags": [
+      "Python Developer",
+      "Full Stack Developer",
+      "Software Engineer"
+    ],
+    "difficulty": "easy",
+    "question_type": "mcq_single",
+    "question_text": "Which keyword removes duplicate rows from a `SELECT` result set?",
+    "reference_answer": "{\"options\": [{\"id\": \"a\", \"text\": \"`DISTINCT`\"}, {\"id\": \"b\", \"text\": \"`UNIQUE`\"}, {\"id\": \"c\", \"text\": \"`GROUP`\"}, {\"id\": \"d\", \"text\": \"`DEDUPE`\"}], \"correctOptionId\": \"a\"}\n\nExplanation: `SELECT DISTINCT` collapses rows that are identical across all selected columns into one. `UNIQUE` is a column/table constraint, not a query keyword, and `GROUP BY` aggregates rather than simply de-duplicating.",
+    "expected_concepts": [
+      "select-basics"
+    ],
+    "follow_up_hints": [],
+    "source": {
+      "source_name": "CodePrep Open Interview Questions",
+      "source_url": "https://github.com/codeprepdev/codeprep-questions",
+      "license": "CC-BY-4.0",
+      "attribution": "CodePrep — https://codeprep.dev",
+      "requires_human_review": false,
+      "review_status": "verified_open_source",
+      "content_hash": "d4bdc7638701f16608143336c2500c78820fa648c35cf523f1052d2edca17bba"
+    }
+  },
+  {
+    "question_id": "q_cp_e200cc204942",
+    "domain": "sql_postgresql",
+    "skill": "databases_sql",
+    "role_tags": [
+      "Python Developer",
+      "Full Stack Developer",
+      "Software Engineer"
+    ],
+    "difficulty": "medium",
+    "question_type": "find_the_bug",
+    "question_text": "This pseudocode renders a list of posts with their author names but is slow on large lists. What is the performance bug?",
+    "reference_answer": "Code:\nposts = db.query(\"SELECT id, author_id, title FROM posts\")\nfor post in posts:\n    author = db.query(\n        \"SELECT name FROM authors WHERE id = ?\", post.author_id)\n    render(post.title, author.name)\n\nExplanation: This is the N+1 query problem: one query loads N posts, then the loop fires one additional query per post to fetch its author — N+1 round trips total. Replace it with a single `JOIN` (or a batched `WHERE id IN (...)` over the collected author ids) so the database returns posts and author names in one round trip.",
+    "expected_concepts": [
+      "n-plus-one"
+    ],
+    "follow_up_hints": [],
+    "source": {
+      "source_name": "CodePrep Open Interview Questions",
+      "source_url": "https://github.com/codeprepdev/codeprep-questions",
+      "license": "CC-BY-4.0",
+      "attribution": "CodePrep — https://codeprep.dev",
+      "requires_human_review": false,
+      "review_status": "verified_open_source",
+      "content_hash": "e200cc204942d8c4fc97b00842133cdaf575397a4218d1d399127051ad3ca95e"
+    }
+  },
+  {
+    "question_id": "q_cp_e81e2bd5c446",
+    "domain": "sql_postgresql",
+    "skill": "databases_sql",
+    "role_tags": [
+      "Python Developer",
+      "Full Stack Developer",
+      "Software Engineer"
+    ],
+    "difficulty": "medium",
+    "question_type": "short_answer",
+    "question_text": "What is database normalization, and what problem does it solve?",
+    "reference_answer": "{\"sampleAnswer\": \"Normalization is the process of structuring tables to reduce data redundancy and avoid update anomalies, typically by splitting data into related tables linked by keys so each fact is stored in exactly one place. Storing a value once means you update it once, so the data cannot become inconsistent across duplicated copies.\"}\n\nExplanation: Normalization removes redundancy so each piece of data lives in one place, which eliminates insertion, update, and deletion anomalies. The trade-off is that highly normalized schemas need more joins to reassemble data, which is why read-heavy systems sometimes deliberately denormalize.",
+    "expected_concepts": [
+      "normalization"
+    ],
+    "follow_up_hints": [],
+    "source": {
+      "source_name": "CodePrep Open Interview Questions",
+      "source_url": "https://github.com/codeprepdev/codeprep-questions",
+      "license": "CC-BY-4.0",
+      "attribution": "CodePrep — https://codeprep.dev",
+      "requires_human_review": false,
+      "review_status": "verified_open_source",
+      "content_hash": "e81e2bd5c446f4080a780a02f373fae3b6d17ea9befb72f3c999e96848692ae8"
+    }
+  },
+  {
+    "question_id": "q_cp_fa1422199228",
+    "domain": "sql_postgresql",
+    "skill": "databases_sql",
+    "role_tags": [
+      "Python Developer",
+      "Full Stack Developer",
+      "Software Engineer"
+    ],
+    "difficulty": "hard",
+    "question_type": "short_answer",
+    "question_text": "Trace what a relational database does between receiving a `SELECT` as raw text and returning rows. Name the main stages in order.",
+    "reference_answer": "{\"sampleAnswer\": \"First it parses the SQL text into a syntax tree and validates the names and types against the catalog. Then the optimizer (planner) enumerates candidate execution plans — which indexes to use, join order and join methods — and picks the one with the lowest estimated cost. Finally the executor runs that chosen plan, reading from tables and indexes and streaming the result rows back to the client.\"}\n\nExplanation: The pipeline is parse → plan/optimize → execute. Parsing turns text into a validated tree; the optimizer chooses among possible plans by estimated cost (index vs sequential scan, join order/method); the executor then runs the winning plan and returns rows. `EXPLAIN` shows the plan the optimizer picked at the middle stage, which is why reading it is the first move when a query is slow.",
+    "expected_concepts": [
+      "query-planning"
+    ],
+    "follow_up_hints": [],
+    "source": {
+      "source_name": "CodePrep Open Interview Questions",
+      "source_url": "https://github.com/codeprepdev/codeprep-questions",
+      "license": "CC-BY-4.0",
+      "attribution": "CodePrep — https://codeprep.dev",
+      "requires_human_review": false,
+      "review_status": "verified_open_source",
+      "content_hash": "fa1422199228d05a1d42ef9ead107252f33de448726bf4600a70b1410b2476bd"
+    }
+  },
+  {
+    "question_id": "q_30s_67adbfa9abbb",
+    "domain": "system_design",
+    "skill": "security",
+    "role_tags": [
+      "Full Stack Developer",
+      "Software Engineer"
+    ],
+    "difficulty": "medium",
+    "question_type": "conceptual",
+    "question_text": "What is a cross-site scripting attack (XSS) and how do you prevent it?",
+    "reference_answer": "XSS refers to client-side code injection where the attacker injects malicious scripts into a legitimate website or web application. This is often achieved when the application does not validate user input and freely injects dynamic HTML content.\n\nFor example, a comment system will be at risk if it does not validate or escape user input. If the comment contains unescaped HTML, the comment can inject a `<script>` tag into the website that other users will execute against their knowledge.\n\n* The malicious script has access to cookies which are often used to store session tokens. If an attacker can obtain a user’s session cookie, they can impersonate the user.\n* The script can arbitrarily manipulate the DOM of the page the script is executing in, allowing the attacker to insert pieces of content that appear to be a real part of the website.\n* The script can use AJAX to send HTTP requests with arbitrary content to arbitrary destinations.",
+    "expected_concepts": [
+      "On the client, using `textContent` instead of `innerHTML` prevents the browser from running the string through the HTML parser which would execute scripts in it.",
+      "On the server, escaping HTML tags will prevent the browser from parsing the user input as actual HTML and therefore won't execute the script."
+    ],
+    "follow_up_hints": [],
+    "source": {
+      "source_name": "30 Seconds of Interviews",
+      "source_url": "https://github.com/Chalarangelo/30-seconds-of-interviews",
+      "license": "MIT",
+      "attribution": "30 Seconds of Interviews contributors (MIT License)",
+      "requires_human_review": false,
+      "review_status": "verified_open_source",
+      "content_hash": "67adbfa9abbb8be0c0867853787088e6a5a1208e3d562b9c6f500859db024f99"
+    }
+  },
+  {
+    "question_id": "q_cp_0028526f0cb0",
+    "domain": "system_design",
+    "skill": "system_design",
+    "role_tags": [
+      "Software Engineer",
+      "Full Stack Developer"
+    ],
+    "difficulty": "medium",
+    "question_type": "mcq_single",
+    "question_text": "An API must allow clients a sustained rate of 10 req/s but also tolerate **short bursts** (e.g. a client firing 50 requests after being idle). Which rate-limiting algorithm naturally supports this?",
+    "reference_answer": "{\"options\": [{\"id\": \"a\", \"text\": \"Token bucket\"}, {\"id\": \"b\", \"text\": \"Leaky bucket (as a queue with a fixed drain rate)\"}, {\"id\": \"c\", \"text\": \"Fixed window counter\"}, {\"id\": \"d\", \"text\": \"A hard concurrency semaphore of 1\"}], \"correctOptionId\": \"a\"}\n\nExplanation: **Token bucket** refills tokens at the sustained rate and lets unused tokens accumulate up to the bucket size, so an idle client banks capacity and can spend it in a burst — exactly the behaviour required. A **leaky bucket** smooths output to a fixed drain rate, deliberately flattening bursts, which is the opposite of what we want. A **fixed window counter** is bursty in the wrong way: it permits double the limit across a window boundary while still rejecting legitimate bursts inside a window. A concurrency semaphore of 1 limits parallelism, not request rate, and would serialise the client rather than rate-limit it.",
+    "expected_concepts": [
+      "rate-limiting"
+    ],
+    "follow_up_hints": [],
+    "source": {
+      "source_name": "CodePrep Open Interview Questions",
+      "source_url": "https://github.com/codeprepdev/codeprep-questions",
+      "license": "CC-BY-4.0",
+      "attribution": "CodePrep — https://codeprep.dev",
+      "requires_human_review": false,
+      "review_status": "verified_open_source",
+      "content_hash": "0028526f0cb0ccd8f00c4293ba34eacbf2ac83a84a1a822f6ccaf499982dbf79"
+    }
+  },
+  {
+    "question_id": "q_cp_0591162e8e9d",
+    "domain": "system_design",
+    "skill": "system_design",
+    "role_tags": [
+      "Software Engineer",
+      "Full Stack Developer"
+    ],
+    "difficulty": "hard",
+    "question_type": "true_false",
+    "question_text": "An open circuit breaker stays open permanently until an operator manually resets it.",
+    "reference_answer": "{\"value\": false}\n\nExplanation: A circuit breaker is self-healing. After the open timeout elapses it transitions to **half-open**, allowing a limited number of trial requests through. If those succeed it closes and resumes normal traffic; if they fail it re-opens and waits again. This automatic probing is the whole point — it lets the system recover without human intervention while still shielding a struggling downstream from a thundering herd.",
+    "expected_concepts": [
+      "circuit-breaker"
+    ],
+    "follow_up_hints": [],
+    "source": {
+      "source_name": "CodePrep Open Interview Questions",
+      "source_url": "https://github.com/codeprepdev/codeprep-questions",
+      "license": "CC-BY-4.0",
+      "attribution": "CodePrep — https://codeprep.dev",
+      "requires_human_review": false,
+      "review_status": "verified_open_source",
+      "content_hash": "0591162e8e9de3a988440eb107ae45ecf8784133c43434bb87588a97818f49c4"
+    }
+  },
+  {
+    "question_id": "q_cp_2947e67a9184",
+    "domain": "system_design",
+    "skill": "system_design",
+    "role_tags": [
+      "Software Engineer",
+      "Full Stack Developer"
+    ],
+    "difficulty": "medium",
+    "question_type": "short_answer",
+    "question_text": "What is a **circuit breaker**, and what problem does it prevent?",
+    "reference_answer": "{\"sampleAnswer\": \"A circuit breaker wraps calls to a downstream dependency and trips open after a threshold of failures, so subsequent calls fail fast instead of waiting on a doomed request. This prevents a cascading failure: without it, a slow or down dependency would tie up threads and connections in the caller, exhaust its resources, and propagate the outage upstream. After a cooldown the breaker moves to half-open and lets a probe request through; if it succeeds the breaker closes and normal traffic resumes, otherwise it re-opens.\"}\n\nExplanation: A **circuit breaker** monitors failures to a dependency and, past a threshold, opens to make calls **fail fast** rather than block. This stops a single unhealthy downstream from exhausting the caller's threads/connections and cascading the failure system-wide. Its three states — closed (normal), open (short-circuiting), half-open (trial requests) — let it recover automatically, and it is typically paired with timeouts, retries with backoff, and a fallback response.",
+    "expected_concepts": [
+      "circuit-breaker"
+    ],
+    "follow_up_hints": [],
+    "source": {
+      "source_name": "CodePrep Open Interview Questions",
+      "source_url": "https://github.com/codeprepdev/codeprep-questions",
+      "license": "CC-BY-4.0",
+      "attribution": "CodePrep — https://codeprep.dev",
+      "requires_human_review": false,
+      "review_status": "verified_open_source",
+      "content_hash": "2947e67a918439e8efd75cd41b52d3a7c5909d7c97731ecb9318b0f0f550905b"
+    }
+  },
+  {
+    "question_id": "q_cp_455baa273904",
+    "domain": "system_design",
+    "skill": "system_design",
+    "role_tags": [
+      "Software Engineer",
+      "Full Stack Developer"
+    ],
+    "difficulty": "easy",
+    "question_type": "mcq_single",
+    "question_text": "Your API runs on a fleet behind a round-robin load balancer, but users intermittently get logged out as requests land on different nodes. The team stores session state in each node's local memory. What is the **single most important** change to enable safe horizontal scaling?",
+    "reference_answer": "{\"options\": [{\"id\": \"a\", \"text\": \"Move session state out of the app process into a shared store (e.g. Redis) so any node can serve any request\"}, {\"id\": \"b\", \"text\": \"Enable sticky sessions on the load balancer and keep state in local memory\"}, {\"id\": \"c\", \"text\": \"Scale each node vertically with more RAM so sessions never get evicted\"}, {\"id\": \"d\", \"text\": \"Add a CDN in front of the API to cache the session responses\"}], \"correctOptionId\": \"a\"}\n\nExplanation: The root problem is that the app nodes are **stateful**: each holds session data only it can see. Externalising state to a shared store makes the nodes interchangeable, which is the precondition for horizontal scaling and for free rolling deploys and failover. Sticky sessions are a workaround, not a fix — they pin users to a node, so a deploy or crash still drops their session and they defeat even load distribution. Vertical scaling (more RAM) raises the ceiling but keeps the state trapped on one box, so the cross-node inconsistency remains. A CDN caches public, cacheable responses; per-user session data is neither, so it does nothing here.",
+    "expected_concepts": [
+      "horizontal-vertical",
+      "scalability"
+    ],
+    "follow_up_hints": [],
+    "source": {
+      "source_name": "CodePrep Open Interview Questions",
+      "source_url": "https://github.com/codeprepdev/codeprep-questions",
+      "license": "CC-BY-4.0",
+      "attribution": "CodePrep — https://codeprep.dev",
+      "requires_human_review": false,
+      "review_status": "verified_open_source",
+      "content_hash": "455baa2739042bc43c36010d0268e017f33d276085c4572af36fdc4b67339b78"
+    }
+  },
+  {
+    "question_id": "q_cp_61109e559520",
+    "domain": "system_design",
+    "skill": "system_design",
+    "role_tags": [
+      "Software Engineer",
+      "Full Stack Developer"
+    ],
+    "difficulty": "easy",
+    "question_type": "short_answer",
+    "question_text": "Contrast **horizontal** and **vertical** scaling, and describe when each hits a wall.",
+    "reference_answer": "{\"sampleAnswer\": \"Vertical scaling (scaling up) means giving one machine more CPU, memory, or disk; it is simple and needs no application changes, but it hits a wall at the largest available machine size and leaves you with a single point of failure. Horizontal scaling (scaling out) means adding more machines behind a load balancer; it scales far beyond one box and improves availability, but it hits a wall when shared state gets in the way — you need stateless services, a way to coordinate or shard data, and you take on distributed-systems complexity. Most large systems scale out the stateless tier and reserve scale-up for the database until sharding becomes necessary.\"}\n\nExplanation: **Vertical** scaling (up) adds resources to one node — easy and transparent to the app, but bounded by the biggest machine and exposed to a single point of failure. **Horizontal** scaling (out) adds nodes behind a load balancer — effectively unbounded and more available, but it forces statelessness, data partitioning/replication, and distributed coordination. The pragmatic pattern is a stateless app tier that scales out freely, with the harder-to-distribute data layer scaled up first and sharded only when forced.",
+    "expected_concepts": [
+      "horizontal-vertical"
+    ],
+    "follow_up_hints": [],
+    "source": {
+      "source_name": "CodePrep Open Interview Questions",
+      "source_url": "https://github.com/codeprepdev/codeprep-questions",
+      "license": "CC-BY-4.0",
+      "attribution": "CodePrep — https://codeprep.dev",
+      "requires_human_review": false,
+      "review_status": "verified_open_source",
+      "content_hash": "61109e55952088cc0c48274d87de7531d546ad27cf0c13cd918e731c52ac024f"
+    }
+  },
+  {
+    "question_id": "q_cp_6e18511286b5",
+    "domain": "system_design",
+    "skill": "system_design",
+    "role_tags": [
+      "Software Engineer",
+      "Full Stack Developer"
+    ],
+    "difficulty": "hard",
+    "question_type": "mcq_single",
+    "question_text": "A request that fans out across six microservices is intermittently slow, and per-service dashboards each look healthy in isolation. Which observability signal is **purpose-built** to locate where the latency is spent across that single request's path?",
+    "reference_answer": "{\"options\": [{\"id\": \"a\", \"text\": \"Distributed tracing with a propagated trace/span context across all services\"}, {\"id\": \"b\", \"text\": \"Per-service aggregate latency metrics (p50/p95 counters)\"}, {\"id\": \"c\", \"text\": \"Structured logs grepped independently on each service\"}, {\"id\": \"d\", \"text\": \"An uptime health-check endpoint polled every 30 seconds\"}], \"correctOptionId\": \"a\"}\n\nExplanation: **Distributed tracing** stitches together the spans of one request as it crosses service boundaries via a propagated trace context, so you can see exactly which hop consumed the time — the precise need when each service looks fine on its own. Aggregate **metrics** tell you *that* p95 is high but average away the individual slow request and cannot attribute latency across the chain. **Logs** are per-service and unordered relative to each other; without a shared trace id you cannot reliably reconstruct one request's journey across all six. A **health check** only answers up/down liveness and says nothing about per-request latency distribution. Metrics, logs, and traces are complementary, but tracing is the one built for cross-service request attribution.",
+    "expected_concepts": [
+      "observability-sd"
+    ],
+    "follow_up_hints": [],
+    "source": {
+      "source_name": "CodePrep Open Interview Questions",
+      "source_url": "https://github.com/codeprepdev/codeprep-questions",
+      "license": "CC-BY-4.0",
+      "attribution": "CodePrep — https://codeprep.dev",
+      "requires_human_review": false,
+      "review_status": "verified_open_source",
+      "content_hash": "6e18511286b5832b3a1b0ba68d5b262e3e7074edfb3da8727daf719e382192e7"
+    }
+  },
+  {
+    "question_id": "q_cp_8b3d18421e2a",
+    "domain": "system_design",
+    "skill": "system_design",
+    "role_tags": [
+      "Software Engineer",
+      "Full Stack Developer"
+    ],
+    "difficulty": "hard",
+    "question_type": "flashcard",
+    "question_text": "What problem does **consistent hashing** solve when sharding data across nodes, and how do virtual nodes help?",
+    "reference_answer": "{\"back\": \"Naive sharding with `hash(key) % N` remaps almost every key when `N` changes, forcing a massive reshuffle whenever you add or remove a node. Consistent hashing places nodes and keys on a hash ring so that adding/removing a node only moves the keys in one adjacent arc — roughly `1/N` of the data — rather than nearly all of it. **Virtual nodes** (many ring positions per physical node) smooth out the uneven key distribution and let you weight heterogeneous machines, avoiding hot shards.\"}\n\nExplanation: Consistent hashing is foundational to distributed caches and databases (Dynamo, Cassandra, memcached clients) precisely because it minimises rebalancing churn during scaling and failure events. Without virtual nodes a small ring produces lopsided load; with them, distribution converges to near-uniform.",
+    "expected_concepts": [
+      "sharding"
+    ],
+    "follow_up_hints": [],
+    "source": {
+      "source_name": "CodePrep Open Interview Questions",
+      "source_url": "https://github.com/codeprepdev/codeprep-questions",
+      "license": "CC-BY-4.0",
+      "attribution": "CodePrep — https://codeprep.dev",
+      "requires_human_review": false,
+      "review_status": "verified_open_source",
+      "content_hash": "8b3d18421e2a2e4100466c1fd8aaa07998cde1f290b4aaba2b0e6197c2ca7227"
+    }
+  },
+  {
+    "question_id": "q_cp_b3fdbbfc51c2",
+    "domain": "system_design",
+    "skill": "system_design",
+    "role_tags": [
+      "Software Engineer",
+      "Full Stack Developer"
+    ],
+    "difficulty": "easy",
+    "question_type": "mcq_multi",
+    "question_text": "Your global app serves large static assets (images, JS bundles, video) and origin egress plus latency are hurting. You put a **CDN / edge cache** in front. Which outcomes are correct expectations of this change?",
+    "reference_answer": "{\"options\": [{\"id\": \"a\", \"text\": \"Cached assets are served from edge PoPs close to users, cutting round-trip latency\"}, {\"id\": \"b\", \"text\": \"Origin load and egress drop because the CDN absorbs repeat requests for cacheable content\"}, {\"id\": \"c\", \"text\": \"Cache-Control / TTL headers govern how long edges serve content before revalidating with origin\"}, {\"id\": \"d\", \"text\": \"Highly personalized, per-user dynamic API responses become trivially cacheable at the edge\"}, {\"id\": \"e\", \"text\": \"A bad deploy is harmless because edges instantly reflect every origin change with no invalidation needed\"}], \"correctOptionIds\": [\"a\", \"b\", \"c\"]}\n\nExplanation: A CDN caches content at **edge points of presence** near users (a), so it lowers latency and offloads repeat requests from the origin, cutting load and egress (b), with freshness controlled by `Cache-Control`/TTL and revalidation (c). The wrong options are classic edge-caching traps. **Personalized, per-user dynamic responses** are generally not cacheable at a shared edge (d) — caching them risks leaking one user's data to another, so they need private/no-store handling or edge-compute personalization, not naive caching. And edges do **not** instantly reflect origin changes (e): cached objects live until their TTL or an explicit **purge/invalidation**, which is precisely why a bad asset deploy can keep serving stale content until you invalidate the cache or bust the URL.",
+    "expected_concepts": [
+      "cdn-edge",
+      "caching-strategies"
+    ],
+    "follow_up_hints": [],
+    "source": {
+      "source_name": "CodePrep Open Interview Questions",
+      "source_url": "https://github.com/codeprepdev/codeprep-questions",
+      "license": "CC-BY-4.0",
+      "attribution": "CodePrep — https://codeprep.dev",
+      "requires_human_review": false,
+      "review_status": "verified_open_source",
+      "content_hash": "b3fdbbfc51c2c61e8988341035581341605e64fca57c8124b59fccd6a0c6e9ea"
+    }
+  },
+  {
+    "question_id": "q_cp_e03bb3093c06",
+    "domain": "system_design",
+    "skill": "system_design",
+    "role_tags": [
+      "Software Engineer",
+      "Full Stack Developer"
+    ],
+    "difficulty": "hard",
+    "question_type": "flashcard",
+    "question_text": "In observability/SRE terms, what is an **SLO** and how does an **error budget** derive from it?",
+    "reference_answer": "{\"back\": \"An **SLO** (Service Level Objective) is a target for a reliability metric over a window — e.g. 99.9% of requests succeed in 30 days. The **error budget** is the inverse: the allowed amount of failure — here 0.1% of requests (or, if the SLI is time-based uptime instead, ~43 minutes/month of unavailability; pick one SLI, don't equate the two). Teams spend the budget on risk — shipping features, running experiments — and when it is exhausted they freeze risky changes and prioritise reliability. It turns 'how reliable is reliable enough' into a measurable, negotiable contract instead of chasing unattainable 100%.\"}\n\nExplanation: Error budgets reframe reliability as a resource to be managed rather than maximised, aligning product velocity and operational stability. They depend on good observability — the SLIs (latency, error rate, availability) must be measured from the user's perspective for the SLO and budget to mean anything.",
+    "expected_concepts": [
+      "observability-sd"
+    ],
+    "follow_up_hints": [],
+    "source": {
+      "source_name": "CodePrep Open Interview Questions",
+      "source_url": "https://github.com/codeprepdev/codeprep-questions",
+      "license": "CC-BY-4.0",
+      "attribution": "CodePrep — https://codeprep.dev",
+      "requires_human_review": false,
+      "review_status": "verified_open_source",
+      "content_hash": "e03bb3093c069597bf4c72fe8ea3ad4410366b864e4f1556f3db7dceaa0f3633"
+    }
+  },
+  {
+    "question_id": "q_cp_e8c51ca49a51",
+    "domain": "system_design",
+    "skill": "system_design",
+    "role_tags": [
+      "Software Engineer",
+      "Full Stack Developer"
+    ],
+    "difficulty": "medium",
+    "question_type": "flashcard",
+    "question_text": "What benefits does putting a **message queue** between a producer and a slow consumer provide?",
+    "reference_answer": "{\"back\": \"A queue **decouples** producer and consumer in time and rate. It absorbs traffic spikes by buffering (load levelling / backpressure), so a burst doesn't overwhelm a slow downstream; it lets consumers scale independently and process at their own pace; it improves resilience because a consumer outage just lets the backlog grow instead of dropping work; and it enables async, fire-and-forget workflows so the producer returns quickly. The cost is added latency, at-least-once delivery semantics (requiring idempotent consumers), and operational complexity.\"}\n\nExplanation: Queues turn a synchronous, tightly-coupled call into an asynchronous pipeline, which is how you keep a user-facing request fast while heavy work (emails, video transcoding, billing) happens out of band. The key correctness caveat is delivery semantics: most queues guarantee at-least-once, so consumers must dedupe or be idempotent.",
+    "expected_concepts": [
+      "message-queues"
+    ],
+    "follow_up_hints": [],
+    "source": {
+      "source_name": "CodePrep Open Interview Questions",
+      "source_url": "https://github.com/codeprepdev/codeprep-questions",
+      "license": "CC-BY-4.0",
+      "attribution": "CodePrep — https://codeprep.dev",
+      "requires_human_review": false,
+      "review_status": "verified_open_source",
+      "content_hash": "e8c51ca49a51e18bbc4193b3043b17381f376db10a69d14e49f9a2803e4c2da6"
+    }
+  },
+  {
+    "question_id": "q_cp_30f052b01ab6",
+    "domain": "generative_ai",
+    "skill": "ai_engineering",
+    "role_tags": [
+      "Generative AI Developer",
+      "Software Engineer"
+    ],
+    "difficulty": "easy",
+    "question_type": "short_answer",
+    "question_text": "Why do production chat UIs stream tokens, and what does streaming improve versus what it does not?",
+    "reference_answer": "{\"sampleAnswer\": \"Streaming sends tokens to the client as they're generated rather than waiting for the full completion, which dramatically lowers perceived latency — the user sees the first token (time-to-first-token) in a fraction of a second instead of staring at a spinner for the whole response. What it does not change is the total time to finish or the total cost: the same number of tokens are generated and billed, so streaming improves perceived responsiveness, not throughput or price.\"}\n\nExplanation: Streaming is purely a latency-perception win: tokens are flushed incrementally so the user gets immediate feedback (low time-to-first-token), which matters a lot for long generations. It does not reduce total generation time, total tokens, or cost — those are fixed by the output length. It does add engineering cost: you must handle partial output, parse incrementally, and deal with mid-stream errors and cancellation.",
+    "expected_concepts": [
+      "streaming",
+      "latency-cost"
+    ],
+    "follow_up_hints": [],
+    "source": {
+      "source_name": "CodePrep Open Interview Questions",
+      "source_url": "https://github.com/codeprepdev/codeprep-questions",
+      "license": "CC-BY-4.0",
+      "attribution": "CodePrep — https://codeprep.dev",
+      "requires_human_review": false,
+      "review_status": "verified_open_source",
+      "content_hash": "30f052b01ab6ed74919afb8dab3192ba1e095fef52a7167ed3389b1f438d2637"
+    }
+  },
+  {
+    "question_id": "q_cp_ca1707c757f3",
+    "domain": "generative_ai",
+    "skill": "ai_engineering",
+    "role_tags": [
+      "Generative AI Developer",
+      "Software Engineer"
+    ],
+    "difficulty": "easy",
+    "question_type": "code_output",
+    "question_text": "At `temperature = 0` a model decodes greedily — it always emits the highest-probability token. This simulates that single step over a tiny set of next-token logits. What does it print?",
+    "reference_answer": "Code:\nconst logits = { cat: 2.1, dog: 0.7, bird: 1.4 };\n\nconst next = Object.entries(logits).reduce((best, cur) =>\n  cur[1] > best[1] ? cur : best\n)[0];\n\nconsole.log(next);\n\nExplanation: Greedy decoding (the effective behaviour at `temperature = 0`) takes the `argmax` over the logits, ignoring the rest of the distribution. The largest score is `2.1` for `cat`, so that token is chosen. This is why `temperature = 0` makes a model approximately deterministic for a fixed prompt and model version — it removes the sampling step. It is not a true RNG seed though: ties, hardware/kernel non-determinism, and provider-side changes can still cause drift.",
+    "expected_concepts": [
+      "sampling-temperature"
+    ],
+    "follow_up_hints": [],
+    "source": {
+      "source_name": "CodePrep Open Interview Questions",
+      "source_url": "https://github.com/codeprepdev/codeprep-questions",
+      "license": "CC-BY-4.0",
+      "attribution": "CodePrep — https://codeprep.dev",
+      "requires_human_review": false,
+      "review_status": "verified_open_source",
+      "content_hash": "ca1707c757f30cba3dec9418113a6533a1b5a28b5e4c1f5faa167db54c1a13b9"
+    }
+  },
+  {
+    "question_id": "q_cp_cdc58754ce89",
+    "domain": "generative_ai",
+    "skill": "ai_engineering",
+    "role_tags": [
+      "Generative AI Developer",
+      "Software Engineer"
+    ],
+    "difficulty": "easy",
+    "question_type": "code_output",
+    "question_text": "A common back-of-the-envelope rule for English text is roughly 4 characters per token. This estimates the token count of a string using that heuristic. What does it print?",
+    "reference_answer": "Code:\nimport math\n\ntext = \"The quick brown fox jumps over the lazy dog today\"\nestimate = math.ceil(len(text) / 4)\nprint(estimate)\n\nExplanation: The string is 49 characters; `ceil(49 / 4) = ceil(12.25) = 13`. The `~4 chars/token` rule is a quick estimate for budgeting context windows and cost, not an exact count — real tokenizers (BPE) split on sub-word units, so whitespace, punctuation, code, and non-English text all change the ratio. For anything that must be exact (e.g. enforcing a hard context limit) you should call the model's real tokenizer rather than rely on this heuristic.",
+    "expected_concepts": [
+      "tokens-context",
+      "latency-cost"
+    ],
+    "follow_up_hints": [],
+    "source": {
+      "source_name": "CodePrep Open Interview Questions",
+      "source_url": "https://github.com/codeprepdev/codeprep-questions",
+      "license": "CC-BY-4.0",
+      "attribution": "CodePrep — https://codeprep.dev",
+      "requires_human_review": false,
+      "review_status": "verified_open_source",
+      "content_hash": "cdc58754ce894baafd2f4b549804ff00ec0c2e962a597cb31916a743c306a95d"
+    }
+  },
+  {
+    "question_id": "q_cp_d1e0e8123039",
+    "domain": "generative_ai",
+    "skill": "ai_engineering",
+    "role_tags": [
+      "Generative AI Developer",
+      "Software Engineer"
+    ],
+    "difficulty": "medium",
+    "question_type": "mcq_single",
+    "question_text": "When an LLM \"calls a tool\" (function calling), what does the model itself actually produce in the API response?",
+    "reference_answer": "{\"options\": [{\"id\": \"a\", \"text\": \"The model executes the function on the provider's servers and returns the result\"}, {\"id\": \"b\", \"text\": \"A structured request naming the tool and its arguments; your application runs it and feeds the result back\"}, {\"id\": \"c\", \"text\": \"Raw Python that your runtime must `eval` to get the answer\"}, {\"id\": \"d\", \"text\": \"A natural-language description of the function it wishes existed\"}], \"correctOptionId\": \"b\"}\n\nExplanation: Function/tool calling is a protocol, not remote execution: given your tool definitions (name, description, JSON-Schema parameters), the model decides *whether* to call one and emits a structured tool-call with arguments. **Your** code executes the tool, then sends the result back as a tool/function message so the model can use it in its next turn. The provider does not run your code (a) — it has no access to your database or APIs. The model returns structured arguments, not executable code to `eval` (c); `eval`-ing model output would be a serious injection risk. And it is a concrete, parseable call, not a vague wish (d).",
+    "expected_concepts": [
+      "tool-calling"
+    ],
+    "follow_up_hints": [],
+    "source": {
+      "source_name": "CodePrep Open Interview Questions",
+      "source_url": "https://github.com/codeprepdev/codeprep-questions",
+      "license": "CC-BY-4.0",
+      "attribution": "CodePrep — https://codeprep.dev",
+      "requires_human_review": false,
+      "review_status": "verified_open_source",
+      "content_hash": "d1e0e81230397ae99b79ed3a263f7c03577dee0579a51c15e8eecce4bf6fb3e8"
+    }
+  },
+  {
+    "question_id": "q_cp_dad0909287cd",
+    "domain": "generative_ai",
+    "skill": "ai_engineering",
+    "role_tags": [
+      "Generative AI Developer",
+      "Software Engineer"
+    ],
+    "difficulty": "medium",
+    "question_type": "short_answer",
+    "question_text": "What is prompt caching, and how should you structure a prompt to benefit from it?",
+    "reference_answer": "{\"sampleAnswer\": \"Prompt caching lets the provider reuse the computed attention state for a large, stable prefix of your prompt (system instructions, few-shot examples, a long document) across requests, so repeated calls are cheaper and lower latency because the cached prefix is billed at a reduced rate and skips recomputation. To benefit, put the stable, reused content at the front of the prompt and the variable, per-request content (the user's question) at the end — caching keys off the longest matching prefix.\"}\n\nExplanation: Caching works on a prefix match: the provider stores the key/value attention state for an unchanged leading span and reuses it on subsequent calls, cutting both cost and time-to-first-token. The practical rule is order-dependent — keep the big invariant blob (system prompt, tool definitions, long context document, few-shot exemplars) at the start and anything that changes per request at the tail, otherwise the cache misses on every call.",
+    "expected_concepts": [
+      "llm-caching",
+      "latency-cost"
+    ],
+    "follow_up_hints": [],
+    "source": {
+      "source_name": "CodePrep Open Interview Questions",
+      "source_url": "https://github.com/codeprepdev/codeprep-questions",
+      "license": "CC-BY-4.0",
+      "attribution": "CodePrep — https://codeprep.dev",
+      "requires_human_review": false,
+      "review_status": "verified_open_source",
+      "content_hash": "dad0909287cd31ef0f442a61fdb75a3373892892ece18262bc7ec1b8aec6172a"
+    }
+  },
+  {
+    "question_id": "q_dsm_007aced94c71",
+    "domain": "generative_ai",
+    "skill": "clustering",
+    "role_tags": [
+      "Generative AI Developer",
+      "Python Developer"
+    ],
+    "difficulty": "easy",
+    "question_type": "conceptual",
+    "question_text": "What is clustering? When do we need it?",
+    "reference_answer": "Clustering algorithms group objects such that similar feature points are put into the same groups (clusters) and dissimilar feature points are put into different clusters.",
+    "expected_concepts": [
+      "Clustering algorithms group objects such that similar"
+    ],
+    "follow_up_hints": [],
+    "source": {
+      "source_name": "Data Science Interviews (Theory)",
+      "source_url": "https://github.com/alexeygrigorev/data-science-interviews",
+      "license": "CC-BY-4.0",
+      "attribution": "Alexey Grigorev & contributors (CC-BY-4.0)",
+      "requires_human_review": true,
+      "review_status": "requires_human_review",
+      "content_hash": "007aced94c710df25a874c677ceb54190119770244dc450ad7782536f64ec5ce"
+    }
+  },
+  {
+    "question_id": "q_dsm_017e2fc050fc",
+    "domain": "generative_ai",
+    "skill": "feature_selection",
+    "role_tags": [
+      "Generative AI Developer",
+      "Python Developer"
+    ],
+    "difficulty": "medium",
+    "question_type": "conceptual",
+    "question_text": "Which feature selection techniques do you know?",
+    "reference_answer": "Here are some of the feature selections:\n- Principal Component Analysis\n- Neighborhood Component Analysis\n- ReliefF Algorithm",
+    "expected_concepts": [
+      "Here are some of the feature selections",
+      "Principal Component Analysis",
+      "Neighborhood Component Analysis"
+    ],
+    "follow_up_hints": [],
+    "source": {
+      "source_name": "Data Science Interviews (Theory)",
+      "source_url": "https://github.com/alexeygrigorev/data-science-interviews",
+      "license": "CC-BY-4.0",
+      "attribution": "Alexey Grigorev & contributors (CC-BY-4.0)",
+      "requires_human_review": true,
+      "review_status": "requires_human_review",
+      "content_hash": "017e2fc050fcdb08ffd4b8b2d290dc978a9817c63b216ebd0be4518ddc870fb6"
+    }
+  },
+  {
+    "question_id": "q_dsm_0383a37c909e",
+    "domain": "generative_ai",
+    "skill": "text_classification",
+    "role_tags": [
+      "Generative AI Developer",
+      "Python Developer"
+    ],
+    "difficulty": "medium",
+    "question_type": "conceptual",
+    "question_text": "What is TF-IDF? How is it useful for text classification?",
+    "reference_answer": "Term Frequency (TF) is a scoring of the frequency of the word in the current document. Inverse Document Frequency(IDF) is a scoring of how rare the word is across documents. It is used in scenario where highly recurring words may not contain as much informational content as the domain specific words. For example, words like “the” that are frequent across all documents therefore need to be less weighted. The TF-IDF score highlights words that are distinct (contain useful information) in a given document.",
+    "expected_concepts": [
+      "Term Frequency (TF) is a scoring of",
+      "Inverse Document Frequency(IDF) is a scoring of",
+      "It is used in scenario where highly"
+    ],
+    "follow_up_hints": [],
+    "source": {
+      "source_name": "Data Science Interviews (Theory)",
+      "source_url": "https://github.com/alexeygrigorev/data-science-interviews",
+      "license": "CC-BY-4.0",
+      "attribution": "Alexey Grigorev & contributors (CC-BY-4.0)",
+      "requires_human_review": true,
+      "review_status": "requires_human_review",
+      "content_hash": "0383a37c909e86c1a693b22d2b647af5d26935918a117437b69d68a57e8eaf33"
+    }
+  },
+  {
+    "question_id": "q_dsm_03dd27dae2c2",
+    "domain": "generative_ai",
+    "skill": "recommender_systems",
+    "role_tags": [
+      "Generative AI Developer",
+      "Python Developer"
+    ],
+    "difficulty": "medium",
+    "question_type": "conceptual",
+    "question_text": "How we can incorporate implicit feedback (clicks, etc) into our recommender systems?",
+    "reference_answer": "In comparison to explicit feedback, implicit feedback datasets lack negative examples. For example, explicit feedback can be a positive or a negative rating, but implicit feedback may be the number of purchases or clicks. One popular approach to solve this problem is named weighted alternating least squares (wALS) [Hu, Y., Koren, Y., & Volinsky, C. (2008, December). Collaborative filtering for implicit feedback datasets. In Data Mining, 2008. ICDM'08. Eighth IEEE International Conference on (pp. 263-272). IEEE.]. Instead of modeling the rating matrix directly, the numbers (e.g. amount of clicks) describe the strength in observations of user actions. The model tries to find latent factors that can be used to predict the expected preference of a user for an item.",
+    "expected_concepts": [
+      "In comparison to explicit feedback, implicit feedback",
+      "For example, explicit feedback can be a",
+      "One popular approach to solve this problem"
+    ],
+    "follow_up_hints": [],
+    "source": {
+      "source_name": "Data Science Interviews (Theory)",
+      "source_url": "https://github.com/alexeygrigorev/data-science-interviews",
+      "license": "CC-BY-4.0",
+      "attribution": "Alexey Grigorev & contributors (CC-BY-4.0)",
+      "requires_human_review": true,
+      "review_status": "requires_human_review",
+      "content_hash": "03dd27dae2c2ef13695e44d6eb9c30f93a3905ba3574118dacb8b02d3a6db464"
+    }
+  },
+  {
+    "question_id": "q_dsm_03fdad4e7456",
+    "domain": "generative_ai",
+    "skill": "feature_selection",
+    "role_tags": [
+      "Generative AI Developer",
+      "Python Developer"
+    ],
+    "difficulty": "medium",
+    "question_type": "conceptual",
+    "question_text": "Is feature selection important for linear models?",
+    "reference_answer": "Yes, It is. It can make model performance better through selecting the most importance features and remove irrelevant features in order to make a prediction and it can also avoid overfitting, underfitting and bias-variance tradeoff.",
+    "expected_concepts": [
+      "It can make model performance better through"
+    ],
+    "follow_up_hints": [],
+    "source": {
+      "source_name": "Data Science Interviews (Theory)",
+      "source_url": "https://github.com/alexeygrigorev/data-science-interviews",
+      "license": "CC-BY-4.0",
+      "attribution": "Alexey Grigorev & contributors (CC-BY-4.0)",
+      "requires_human_review": true,
+      "review_status": "requires_human_review",
+      "content_hash": "03fdad4e745632261f259164b01eaf15612d710f6f294fb9a00855b31c0e84f3"
+    }
+  },
+  {
+    "question_id": "q_dsm_06d016726c52",
+    "domain": "generative_ai",
+    "skill": "classification",
+    "role_tags": [
+      "Generative AI Developer",
+      "Python Developer"
+    ],
+    "difficulty": "easy",
+    "question_type": "conceptual",
+    "question_text": "What is sigmoid? What does it do?",
+    "reference_answer": "A sigmoid function is a type of activation function, and more specifically defined as a squashing function. Squashing functions limit the output to a range between 0 and 1, making these functions useful in the prediction of probabilities.\n\nSigmod(x) = 1/(1+e^{-x})",
+    "expected_concepts": [
+      "A sigmoid function is a type of",
+      "Squashing functions limit the output to a",
+      "Sigmod(x) = 1/(1+e^{-x})"
+    ],
+    "follow_up_hints": [],
+    "source": {
+      "source_name": "Data Science Interviews (Theory)",
+      "source_url": "https://github.com/alexeygrigorev/data-science-interviews",
+      "license": "CC-BY-4.0",
+      "attribution": "Alexey Grigorev & contributors (CC-BY-4.0)",
+      "requires_human_review": true,
+      "review_status": "requires_human_review",
+      "content_hash": "06d016726c528d5c7c6dc9ad7df7f17e7a9e9c88d8b974edb48bc0d3e1f69f69"
+    }
+  },
+  {
+    "question_id": "q_dsm_09d395800a0b",
+    "domain": "generative_ai",
+    "skill": "optimization_in_neural_networks",
+    "role_tags": [
+      "Generative AI Developer",
+      "Python Developer"
+    ],
+    "difficulty": "medium",
+    "question_type": "conceptual",
+    "question_text": "Do we want to have a constant learning rate or we better change it throughout training?",
+    "reference_answer": "Generally, it is recommended to start learning rate with relatively high value and then gradually decrease learning rate so the model does not overshoot the minima and at the same time we don't want to start with very low learning rate as the model will take too long to converge. There are many available techniques to do decay the learning rate. For example, in PyTorch you can use\na function called **StepLR** which decays the learning rate of each parameter by value **gamma**-which we have to pass through argument- after n number of epoch which you can also set through function argument named **epoch_size**.",
+    "expected_concepts": [
+      "StepLR",
+      "gamma",
+      "epoch_size"
+    ],
+    "follow_up_hints": [],
+    "source": {
+      "source_name": "Data Science Interviews (Theory)",
+      "source_url": "https://github.com/alexeygrigorev/data-science-interviews",
+      "license": "CC-BY-4.0",
+      "attribution": "Alexey Grigorev & contributors (CC-BY-4.0)",
+      "requires_human_review": true,
+      "review_status": "requires_human_review",
+      "content_hash": "09d395800a0b86da209f15af216e94239aa52cf2c21fc3191fd31cbe2cf68391"
+    }
+  },
+  {
+    "question_id": "q_dsm_09f1ebce6c46",
+    "domain": "generative_ai",
+    "skill": "classification",
+    "role_tags": [
+      "Generative AI Developer",
+      "Python Developer"
+    ],
+    "difficulty": "medium",
+    "question_type": "conceptual",
+    "question_text": "What is the PR (precision-recall) curve?",
+    "reference_answer": "A *precision*-*recall curve* (or PR Curve) is a plot of the precision (y-axis) and the recall (x-axis) for different probability thresholds. Precision-recall curves (PR curves) are recommended for highly skewed domains where ROC curves may provide an excessively optimistic view of the performance.",
+    "expected_concepts": [
+      "A precision-recall curve (or PR Curve) is",
+      "Precision-recall curves (PR curves) are recommended for"
+    ],
+    "follow_up_hints": [],
+    "source": {
+      "source_name": "Data Science Interviews (Theory)",
+      "source_url": "https://github.com/alexeygrigorev/data-science-interviews",
+      "license": "CC-BY-4.0",
+      "attribution": "Alexey Grigorev & contributors (CC-BY-4.0)",
+      "requires_human_review": true,
+      "review_status": "requires_human_review",
+      "content_hash": "09f1ebce6c46e68e90fe367bb80fcebb20d989a7cc849b6437008f09515ac81d"
+    }
+  },
+  {
+    "question_id": "q_dsm_0bd94d7790fb",
+    "domain": "generative_ai",
+    "skill": "linear_regression",
+    "role_tags": [
+      "Generative AI Developer",
+      "Python Developer"
+    ],
+    "difficulty": "medium",
+    "question_type": "conceptual",
+    "question_text": "What is gradient descent? How does it work?",
+    "reference_answer": "Gradient descent is an algorithm that uses calculus concept of gradient to try and reach local or global minima. It works by taking the negative of the gradient in a point of a given function, and updating that point repeatedly using the calculated negative gradient, until the algorithm reaches a local or global minimum, which will cause future iterations of the algorithm to return values that are equal or too close to the current point. It is widely used in machine learning applications.",
+    "expected_concepts": [
+      "Gradient descent is an algorithm that uses",
+      "It works by taking the negative of",
+      "It is widely used in machine learning"
+    ],
+    "follow_up_hints": [],
+    "source": {
+      "source_name": "Data Science Interviews (Theory)",
+      "source_url": "https://github.com/alexeygrigorev/data-science-interviews",
+      "license": "CC-BY-4.0",
+      "attribution": "Alexey Grigorev & contributors (CC-BY-4.0)",
+      "requires_human_review": true,
+      "review_status": "requires_human_review",
+      "content_hash": "0bd94d7790fb41182a6df43d92658abbba60736aee236b789ee52ec974b83089"
+    }
+  },
+  {
+    "question_id": "q_dsm_0f1947cc27fe",
+    "domain": "generative_ai",
+    "skill": "time_series",
+    "role_tags": [
+      "Generative AI Developer",
+      "Python Developer"
+    ],
+    "difficulty": "medium",
+    "question_type": "conceptual",
+    "question_text": "If there’s a trend in our series, how we can remove it? And why would we want to do it?",
+    "reference_answer": "We can explicitly model the trend (and/or seasonality) with approaches such as Holt's Method or Holt-Winter's Method. We want to explicitly model the trend to reach the stationarity property for the data. Many time series approaches require stationarity. Without stationarity,the interpretation of the results of these analyses is problematic [Manuca, Radu & Savit, Robert. (1996). Stationarity and nonstationarity in time series analysis. Physica D: Nonlinear Phenomena. 99. 134-161. 10.1016/S0167-2789(96)00139-X. ].",
+    "expected_concepts": [
+      "We can explicitly model the trend (and/or",
+      "We want to explicitly model the trend",
+      "Many time series approaches require stationarity"
+    ],
+    "follow_up_hints": [],
+    "source": {
+      "source_name": "Data Science Interviews (Theory)",
+      "source_url": "https://github.com/alexeygrigorev/data-science-interviews",
+      "license": "CC-BY-4.0",
+      "attribution": "Alexey Grigorev & contributors (CC-BY-4.0)",
+      "requires_human_review": true,
+      "review_status": "requires_human_review",
+      "content_hash": "0f1947cc27fe79e8fdc903e9c66d7ba3f497116d28f67217d29f3bab92922264"
+    }
+  },
+  {
+    "question_id": "q_dsm_19fe08ff17ce",
+    "domain": "generative_ai",
+    "skill": "classification",
+    "role_tags": [
+      "Generative AI Developer",
+      "Python Developer"
+    ],
+    "difficulty": "easy",
+    "question_type": "conceptual",
+    "question_text": "How do we evaluate classification models?",
+    "reference_answer": "Depending on the classification problem, we can use the following evaluation metrics:\n\n1. Accuracy\n2. Precision\n3. Recall\n4. F1 Score\n5. Logistic loss (also known as Cross-entropy loss)\n6. Jaccard similarity coefficient score",
+    "expected_concepts": [
+      "Depending on the classification problem, we can",
+      "Logistic loss (also known as Cross-entropy loss)",
+      "Jaccard similarity coefficient score"
+    ],
+    "follow_up_hints": [],
+    "source": {
+      "source_name": "Data Science Interviews (Theory)",
+      "source_url": "https://github.com/alexeygrigorev/data-science-interviews",
+      "license": "CC-BY-4.0",
+      "attribution": "Alexey Grigorev & contributors (CC-BY-4.0)",
+      "requires_human_review": true,
+      "review_status": "requires_human_review",
+      "content_hash": "19fe08ff17ce9909246e19c894aa38ce9c22ee5cefd8cdc08736ff116b3e9568"
+    }
+  },
+  {
+    "question_id": "q_dsm_1c0f5818ea31",
+    "domain": "generative_ai",
+    "skill": "random_forest",
+    "role_tags": [
+      "Generative AI Developer",
+      "Python Developer"
+    ],
+    "difficulty": "easy",
+    "question_type": "conceptual",
+    "question_text": "What is random forest?",
+    "reference_answer": "Random Forest is a machine learning method for regression and classification which is composed of many decision trees. Random Forest belongs to a larger class of ML algorithms called ensemble methods (in other words, it involves the combination of several models to solve a single prediction problem).",
+    "expected_concepts": [
+      "Random Forest is a machine learning method",
+      "Random Forest belongs to a larger class"
+    ],
+    "follow_up_hints": [],
+    "source": {
+      "source_name": "Data Science Interviews (Theory)",
+      "source_url": "https://github.com/alexeygrigorev/data-science-interviews",
+      "license": "CC-BY-4.0",
+      "attribution": "Alexey Grigorev & contributors (CC-BY-4.0)",
+      "requires_human_review": true,
+      "review_status": "requires_human_review",
+      "content_hash": "1c0f5818ea31c070e41784ba7ffc3b0aeac240cac8a3fc6b3ff475899d6714fc"
+    }
+  },
+  {
+    "question_id": "q_dsm_2050fcd675c2",
+    "domain": "generative_ai",
+    "skill": "neural_networks_for_computer_vision",
+    "role_tags": [
+      "Generative AI Developer",
+      "Python Developer"
+    ],
+    "difficulty": "easy",
+    "question_type": "conceptual",
+    "question_text": "What are augmentations? Why do we need them?",
+    "reference_answer": "Augmentations are an artifical way of expanding the existing datasets by performing some transformations, color shifts or many other things on the data. It helps in diversifying the data and even increasing the data when there is scarcity of data for a model to train on.",
+    "expected_concepts": [
+      "Augmentations are an artifical way of expanding",
+      "It helps in diversifying the data and"
+    ],
+    "follow_up_hints": [],
+    "source": {
+      "source_name": "Data Science Interviews (Theory)",
+      "source_url": "https://github.com/alexeygrigorev/data-science-interviews",
+      "license": "CC-BY-4.0",
+      "attribution": "Alexey Grigorev & contributors (CC-BY-4.0)",
+      "requires_human_review": true,
+      "review_status": "requires_human_review",
+      "content_hash": "2050fcd675c2e1f273e52743d392cf63cdecb7655ec3072d825125721b9cb160"
+    }
+  },
+  {
+    "question_id": "q_dsm_20f931f3a75b",
+    "domain": "generative_ai",
+    "skill": "classification",
+    "role_tags": [
+      "Generative AI Developer",
+      "Python Developer"
+    ],
+    "difficulty": "easy",
+    "question_type": "conceptual",
+    "question_text": "Is accuracy always a good metric?",
+    "reference_answer": "Accuracy is not a good performance metric when there is imbalance in the dataset. For example, in binary classification with 95% of A class and 5% of B class, a constant prediction of A class would have an accuracy of 95%. In case of imbalance dataset, we need to choose Precision, recall, or F1 Score depending on the problem we are trying to solve.",
+    "expected_concepts": [
+      "Accuracy is not a good performance metric",
+      "For example, in binary classification with 95%",
+      "In case of imbalance dataset, we need"
+    ],
+    "follow_up_hints": [],
+    "source": {
+      "source_name": "Data Science Interviews (Theory)",
+      "source_url": "https://github.com/alexeygrigorev/data-science-interviews",
+      "license": "CC-BY-4.0",
+      "attribution": "Alexey Grigorev & contributors (CC-BY-4.0)",
+      "requires_human_review": true,
+      "review_status": "requires_human_review",
+      "content_hash": "20f931f3a75b6fbfaa2b9ef33f3c1905ca731490d383b008231cbad389079380"
+    }
+  },
+  {
+    "question_id": "q_dsm_2ad561f62666",
+    "domain": "generative_ai",
+    "skill": "classification",
+    "role_tags": [
+      "Generative AI Developer",
+      "Python Developer"
+    ],
+    "difficulty": "easy",
+    "question_type": "conceptual",
+    "question_text": "What are precision, recall, and F1-score?",
+    "reference_answer": "* Precision and recall are classification evaluation metrics:\n* P = TP / (TP + FP) and R = TP / (TP + FN).\n* Where TP is true positives, FP is false positives and FN is false negatives\n* In both cases the score of 1 is the best: we get no false positives or false negatives and only true positives.\n* F1 is a combination of both precision and recall in one score (harmonic mean):\n* F1 = 2 * PR / (P + R).\n* Max F score is 1 and min is 0, with 1 being the best.",
+    "expected_concepts": [
+      "Precision and recall are classification evaluation",
+      "P = TP / (TP +",
+      "Where TP is true positives, FP"
+    ],
+    "follow_up_hints": [],
+    "source": {
+      "source_name": "Data Science Interviews (Theory)",
+      "source_url": "https://github.com/alexeygrigorev/data-science-interviews",
+      "license": "CC-BY-4.0",
+      "attribution": "Alexey Grigorev & contributors (CC-BY-4.0)",
+      "requires_human_review": true,
+      "review_status": "requires_human_review",
+      "content_hash": "2ad561f6266692058b9fcd36a25bbf11920019b0013e34b4580bb2b732371a97"
+    }
+  },
+  {
+    "question_id": "q_dsm_3083ee16ba3c",
+    "domain": "generative_ai",
+    "skill": "validation",
+    "role_tags": [
+      "Generative AI Developer",
+      "Python Developer"
+    ],
+    "difficulty": "easy",
+    "question_type": "conceptual",
+    "question_text": "How to validate your models?",
+    "reference_answer": "One of the most common approaches is splitting data into train, validation and test parts.\nModels are trained on train data, hyperparameters (for example early stopping) are selected based on the validation data, the final measurement is done on test dataset.\nAnother approach is cross-validation: split dataset into K folds and each time train models on training folds and measure the performance on the validation folds.\nAlso you could combine these approaches: make a test/holdout dataset and do cross-validation on the rest of the data. The final quality is measured on test dataset.",
+    "expected_concepts": [
+      "One of the most common approaches is",
+      "Models are trained on train data, hyperparameters",
+      "Another approach is cross-validation split dataset into"
+    ],
+    "follow_up_hints": [],
+    "source": {
+      "source_name": "Data Science Interviews (Theory)",
+      "source_url": "https://github.com/alexeygrigorev/data-science-interviews",
+      "license": "CC-BY-4.0",
+      "attribution": "Alexey Grigorev & contributors (CC-BY-4.0)",
+      "requires_human_review": true,
+      "review_status": "requires_human_review",
+      "content_hash": "3083ee16ba3c0330856affbef27abfba5804e9577edd23adf5b8a055e2c95fb5"
+    }
+  },
+  {
+    "question_id": "q_dsm_336e8c6a336d",
+    "domain": "generative_ai",
+    "skill": "linear_regression",
+    "role_tags": [
+      "Generative AI Developer",
+      "Python Developer"
+    ],
+    "difficulty": "easy",
+    "question_type": "conceptual",
+    "question_text": "Which metrics for evaluating regression models do you know?",
+    "reference_answer": "1. Mean Squared Error(MSE)\n2. Root Mean Squared Error(RMSE)\n3. Mean Absolute Error(MAE)\n4. R2 or Coefficient of Determination\n5. Adjusted R2",
+    "expected_concepts": [
+      "Mean Squared Error(MSE)",
+      "Root Mean Squared Error(RMSE)",
+      "Mean Absolute Error(MAE)"
+    ],
+    "follow_up_hints": [],
+    "source": {
+      "source_name": "Data Science Interviews (Theory)",
+      "source_url": "https://github.com/alexeygrigorev/data-science-interviews",
+      "license": "CC-BY-4.0",
+      "attribution": "Alexey Grigorev & contributors (CC-BY-4.0)",
+      "requires_human_review": true,
+      "review_status": "requires_human_review",
+      "content_hash": "336e8c6a336deef0cc4c8f77e9cd63af1115f1f6bc5b68322a446c1177742944"
+    }
+  },
+  {
+    "question_id": "q_dsm_4458b05c702e",
+    "domain": "generative_ai",
+    "skill": "supervised_machine_learning",
+    "role_tags": [
+      "Generative AI Developer",
+      "Python Developer"
+    ],
+    "difficulty": "easy",
+    "question_type": "conceptual",
+    "question_text": "What is supervised machine learning?",
+    "reference_answer": "Supervised learning is a type of machine learning in which our algorithms are trained using well-labeled training data, and machines predict the output based on that data. Labeled data indicates that the input data has already been tagged with the appropriate output. Basically, it is the task of learning a function that maps the input set and returns an output. Some of its examples are: Linear Regression, Logistic Regression, KNN, etc.\n\nk-Nearest Neighbors(KNN):Looking at the k closest labeled data points",
+    "expected_concepts": [
+      "Supervised learning is a type of machine",
+      "Labeled data indicates that the input data",
+      "Basically, it is the task of learning"
+    ],
+    "follow_up_hints": [],
+    "source": {
+      "source_name": "Data Science Interviews (Theory)",
+      "source_url": "https://github.com/alexeygrigorev/data-science-interviews",
+      "license": "CC-BY-4.0",
+      "attribution": "Alexey Grigorev & contributors (CC-BY-4.0)",
+      "requires_human_review": true,
+      "review_status": "requires_human_review",
+      "content_hash": "4458b05c702ee672f826c9b9f605ccee1c0c4912ad4768b72f80477fe9f2bd9b"
+    }
+  },
+  {
+    "question_id": "q_dsm_4c7c628b1717",
+    "domain": "generative_ai",
+    "skill": "regularization",
+    "role_tags": [
+      "Generative AI Developer",
+      "Python Developer"
+    ],
+    "difficulty": "easy",
+    "question_type": "conceptual",
+    "question_text": "What is regularization? Why do we need it?",
+    "reference_answer": "Regularization is used to reduce overfitting in machine learning models. It helps the models to generalize well and make them robust to outliers and noise in the data.",
+    "expected_concepts": [
+      "Regularization is used to reduce overfitting in",
+      "It helps the models to generalize well"
+    ],
+    "follow_up_hints": [],
+    "source": {
+      "source_name": "Data Science Interviews (Theory)",
+      "source_url": "https://github.com/alexeygrigorev/data-science-interviews",
+      "license": "CC-BY-4.0",
+      "attribution": "Alexey Grigorev & contributors (CC-BY-4.0)",
+      "requires_human_review": true,
+      "review_status": "requires_human_review",
+      "content_hash": "4c7c628b171719256e236c529a4dab7224b0063219ecd8557940505bdd7f3cc3"
+    }
+  },
+  {
+    "question_id": "q_dsm_4edff233b1e0",
+    "domain": "generative_ai",
+    "skill": "time_series",
+    "role_tags": [
+      "Generative AI Developer",
+      "Python Developer"
+    ],
+    "difficulty": "easy",
+    "question_type": "conceptual",
+    "question_text": "How is time series different from the usual regression problem?",
+    "reference_answer": "The principle behind causal forecasting is that the value that has to be predicted is dependant on the input features (causal factors). In time series forecasting, the to be predicted value is expected to follow a certain pattern over time.",
+    "expected_concepts": [
+      "The principle behind causal forecasting is that",
+      "In time series forecasting, the to be"
+    ],
+    "follow_up_hints": [],
+    "source": {
+      "source_name": "Data Science Interviews (Theory)",
+      "source_url": "https://github.com/alexeygrigorev/data-science-interviews",
+      "license": "CC-BY-4.0",
+      "attribution": "Alexey Grigorev & contributors (CC-BY-4.0)",
+      "requires_human_review": true,
+      "review_status": "requires_human_review",
+      "content_hash": "4edff233b1e0fc8fbf3e4093adf58f0af0feb4575c081fe8d87ef113a531eddf"
+    }
+  },
+  {
+    "question_id": "q_dsm_518567e4e304",
+    "domain": "generative_ai",
+    "skill": "optimization_in_neural_networks",
+    "role_tags": [
+      "Generative AI Developer",
+      "Python Developer"
+    ],
+    "difficulty": "easy",
+    "question_type": "conceptual",
+    "question_text": "How do we decide when to stop training a neural net?",
+    "reference_answer": "Simply stop training when the validation error is the minimum.",
+    "expected_concepts": [
+      "Simply stop training when the validation error"
+    ],
+    "follow_up_hints": [],
+    "source": {
+      "source_name": "Data Science Interviews (Theory)",
+      "source_url": "https://github.com/alexeygrigorev/data-science-interviews",
+      "license": "CC-BY-4.0",
+      "attribution": "Alexey Grigorev & contributors (CC-BY-4.0)",
+      "requires_human_review": true,
+      "review_status": "requires_human_review",
+      "content_hash": "518567e4e304aad80cb5af6d22dac604bfa2fd31bfc72e297c0386dbf14e671a"
+    }
+  },
+  {
+    "question_id": "q_dsm_578348f59e9b",
+    "domain": "generative_ai",
+    "skill": "neural_networks",
+    "role_tags": [
+      "Generative AI Developer",
+      "Python Developer"
+    ],
+    "difficulty": "easy",
+    "question_type": "conceptual",
+    "question_text": "What kind of problems neural nets can solve?",
+    "reference_answer": "Neural nets are good at solving non-linear problems. Some good examples are problems that are relatively easy for humans (because of experience, intuition, understanding, etc), but difficult for traditional regression models: speech recognition, handwriting recognition, image identification, etc.",
+    "expected_concepts": [
+      "Neural nets are good at solving non-linear",
+      "Some good examples are problems that are"
+    ],
+    "follow_up_hints": [],
+    "source": {
+      "source_name": "Data Science Interviews (Theory)",
+      "source_url": "https://github.com/alexeygrigorev/data-science-interviews",
+      "license": "CC-BY-4.0",
+      "attribution": "Alexey Grigorev & contributors (CC-BY-4.0)",
+      "requires_human_review": true,
+      "review_status": "requires_human_review",
+      "content_hash": "578348f59e9be31e76285b163558ebe7047fe6a5a27259c860d9bf425f04b959"
+    }
+  },
+  {
+    "question_id": "q_dsm_5b5c09869ae4",
+    "domain": "generative_ai",
+    "skill": "decision_trees",
+    "role_tags": [
+      "Generative AI Developer",
+      "Python Developer"
+    ],
+    "difficulty": "easy",
+    "question_type": "conceptual",
+    "question_text": "What are the decision trees?",
+    "reference_answer": "This is a type of supervised learning algorithm that is mostly used for classification problems. Surprisingly, it works for both categorical and continuous dependent variables.\n\nIn this algorithm, we split the population into two or more homogeneous sets. This is done based on most significant attributes/ independent variables to make as distinct groups as possible.\n\nA decision tree is a flowchart-like tree structure, where each internal node (non-leaf node) denotes a test on an attribute, each branch represents an outcome of the test, and each leaf node (or terminal node) holds a value for the target variable.\n\nVarious techniques : like Gini, Information Gain, Chi-square, entropy.",
+    "expected_concepts": [
+      "This is a type of supervised learning",
+      "Surprisingly, it works for both categorical and",
+      "In this algorithm, we split the population"
+    ],
+    "follow_up_hints": [],
+    "source": {
+      "source_name": "Data Science Interviews (Theory)",
+      "source_url": "https://github.com/alexeygrigorev/data-science-interviews",
+      "license": "CC-BY-4.0",
+      "attribution": "Alexey Grigorev & contributors (CC-BY-4.0)",
+      "requires_human_review": true,
+      "review_status": "requires_human_review",
+      "content_hash": "5b5c09869ae49607febc1b8d73988d45a0d310b35e1fdd63a089fe888781c044"
+    }
+  }
+]

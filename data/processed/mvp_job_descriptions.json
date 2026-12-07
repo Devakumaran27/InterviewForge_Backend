@@ -1,0 +1,126 @@
+[
+  {
+    "job_id": "jd_genai_mid_01",
+    "job_title": "Generative AI Developer",
+    "seniority": "mid",
+    "description": "Build production RAG pipelines, LangGraph multi-step agentic workflows, and MCP tool integrations backed by FastAPI and PostgreSQL/pgvector.",
+    "required_skills": [
+      "python",
+      "generative_ai",
+      "rag",
+      "langgraph",
+      "fastapi"
+    ]
+  },
+  {
+    "job_id": "jd_genai_sr_02",
+    "job_title": "Generative AI Developer",
+    "seniority": "senior",
+    "description": "Architect enterprise LLM evaluation frameworks, persistent PostgreSQL agent memory, hybrid pgvector retrieval, and low-latency MCP tool servers.",
+    "required_skills": [
+      "generative_ai",
+      "rag",
+      "langgraph",
+      "mcp",
+      "pgvector"
+    ]
+  },
+  {
+    "job_id": "jd_python_jr_03",
+    "job_title": "Python Developer",
+    "seniority": "junior",
+    "description": "Develop asynchronous REST APIs using FastAPI, Pydantic, and PostgreSQL with clean unit testing and containerized deployment.",
+    "required_skills": [
+      "python",
+      "fastapi",
+      "sql",
+      "docker"
+    ]
+  },
+  {
+    "job_id": "jd_python_sr_04",
+    "job_title": "Python Developer",
+    "seniority": "senior",
+    "description": "Design high-throughput async Python microservices, Psycopg 3 connection pooling, SQL query optimization, and scalable backend architectures.",
+    "required_skills": [
+      "python",
+      "fastapi",
+      "sql",
+      "system_design",
+      "docker"
+    ]
+  },
+  {
+    "job_id": "jd_java_mid_05",
+    "job_title": "Java Developer",
+    "seniority": "mid",
+    "description": "Implement Spring Boot REST services, clean object-oriented domain models, and relational database persistence with automated tests.",
+    "required_skills": [
+      "java_core",
+      "spring_boot",
+      "sql",
+      "git"
+    ]
+  },
+  {
+    "job_id": "jd_java_sr_06",
+    "job_title": "Java Developer",
+    "seniority": "senior",
+    "description": "Scale Spring Boot microservices with high-concurrency Java components, ConcurrentHashMap optimizations, and resilient distributed APIs.",
+    "required_skills": [
+      "java_concurrency",
+      "spring_boot",
+      "sql",
+      "system_design"
+    ]
+  },
+  {
+    "job_id": "jd_fullstack_jr_07",
+    "job_title": "Full Stack Developer",
+    "seniority": "junior",
+    "description": "Build web interfaces and RESTful backend endpoints using clean API contracts, SQL queries, and Git branching workflows.",
+    "required_skills": [
+      "fastapi",
+      "sql",
+      "git",
+      "javascript"
+    ]
+  },
+  {
+    "job_id": "jd_fullstack_mid_08",
+    "job_title": "Full Stack Developer",
+    "seniority": "mid",
+    "description": "Deliver end-to-end web applications combining modern frontend components with FastAPI/Spring Boot APIs, PostgreSQL, and Docker.",
+    "required_skills": [
+      "react",
+      "fastapi",
+      "sql",
+      "docker"
+    ]
+  },
+  {
+    "job_id": "jd_swe_mid_09",
+    "job_title": "Software Engineer",
+    "seniority": "mid",
+    "description": "Solve algorithmic problems, optimize relational schemas, and build reliable containerized backend services with strong code quality.",
+    "required_skills": [
+      "algorithms",
+      "data_structures",
+      "sql",
+      "docker"
+    ]
+  },
+  {
+    "job_id": "jd_swe_sr_10",
+    "job_title": "Software Engineer",
+    "seniority": "senior",
+    "description": "Architect fault-tolerant distributed systems, lead technical design reviews, and mentor teams on data structures, SQL, and CI/CD.",
+    "required_skills": [
+      "system_design",
+      "algorithms",
+      "sql",
+      "docker",
+      "git"
+    ]
+  }
+]

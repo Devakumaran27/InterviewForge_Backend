@@ -1,0 +1,245 @@
+{
+  "structural_validation_note": "Structural schema validity does not imply technical correctness; community-sourced and authored records require human review.",
+  "total_audited": 440,
+  "summary": {
+    "out_of_scope_web_frontend": 160,
+    "incomplete_short_answers": 14,
+    "missing_code_context": 1,
+    "dialect_or_external_image_caveats": 8,
+    "unusable_code_or_html": 3,
+    "missing_attribution": 0,
+    "near_duplicates": 16
+  },
+  "samples": {
+    "out_of_scope": [
+      {
+        "question_id": "q_cp_ba99d4da8a13",
+        "domain": "web_frontend",
+        "skill": "javascript"
+      },
+      {
+        "question_id": "q_cp_76683e9b2fc9",
+        "domain": "web_frontend",
+        "skill": "javascript"
+      },
+      {
+        "question_id": "q_cp_e444accd7f99",
+        "domain": "web_frontend",
+        "skill": "javascript"
+      },
+      {
+        "question_id": "q_cp_2fcf450d0f20",
+        "domain": "web_frontend",
+        "skill": "javascript"
+      },
+      {
+        "question_id": "q_cp_10bccb2cd47b",
+        "domain": "web_frontend",
+        "skill": "javascript"
+      },
+      {
+        "question_id": "q_cp_5dbcbf69c07e",
+        "domain": "web_frontend",
+        "skill": "javascript"
+      },
+      {
+        "question_id": "q_cp_85aceb6f8e78",
+        "domain": "web_frontend",
+        "skill": "javascript"
+      },
+      {
+        "question_id": "q_cp_3ca6b38c1b6f",
+        "domain": "web_frontend",
+        "skill": "javascript"
+      },
+      {
+        "question_id": "q_cp_be4fac0f03e3",
+        "domain": "web_frontend",
+        "skill": "javascript"
+      },
+      {
+        "question_id": "q_cp_70323fcd172a",
+        "domain": "web_frontend",
+        "skill": "javascript"
+      }
+    ],
+    "incomplete_answers": [
+      {
+        "question_id": "q_dsm_3554b6576316",
+        "answer_len": "11",
+        "preview": "Answer here"
+      },
+      {
+        "question_id": "q_dsm_cfa6f31b154c",
+        "answer_len": "11",
+        "preview": "Answer here"
+      },
+      {
+        "question_id": "q_dsm_b273a4708e3b",
+        "answer_len": "11",
+        "preview": "Answer here"
+      },
+      {
+        "question_id": "q_dsm_2cf0ae3e3cf4",
+        "answer_len": "14",
+        "preview": "- GloVe\n- BERT"
+      },
+      {
+        "question_id": "q_dsm_bdb9d7901730",
+        "answer_len": "11",
+        "preview": "Answer here"
+      },
+      {
+        "question_id": "q_dsm_706391b8f205",
+        "answer_len": "11",
+        "preview": "Answer here"
+      },
+      {
+        "question_id": "q_dsm_8dea31a4e1a2",
+        "answer_len": "11",
+        "preview": "Answer here"
+      },
+      {
+        "question_id": "q_dsm_55f7bb1c4716",
+        "answer_len": "11",
+        "preview": "Answer here"
+      },
+      {
+        "question_id": "q_dsm_4ab5b5b3bb72",
+        "answer_len": "11",
+        "preview": "Answer here"
+      },
+      {
+        "question_id": "q_dsm_1c0c42f18e17",
+        "answer_len": "11",
+        "preview": "Answer here"
+      }
+    ],
+    "missing_context": [
+      {
+        "question_id": "q_cp_ba99d4da8a13",
+        "question_text": "This function should sum an array but returns `NaN`. Which line has the bug?"
+      }
+    ],
+    "dialect_or_link_caveats": [
+      {
+        "question_id": "q_dst_4525979e6dd7",
+        "note": "Uses T-SQL DATEADD/GETDATE syntax rather than PostgreSQL INTERVAL/NOW()"
+      },
+      {
+        "question_id": "q_dst_6e6e410b9f41",
+        "note": "Uses T-SQL DATEADD/GETDATE syntax rather than PostgreSQL INTERVAL/NOW()"
+      },
+      {
+        "question_id": "q_gai_4662f41b81fa",
+        "note": "Contains external Markdown image link"
+      },
+      {
+        "question_id": "q_gai_f6f1e7ac4b51",
+        "note": "Contains external Markdown image link"
+      },
+      {
+        "question_id": "q_gai_ae4f4d3e4515",
+        "note": "Contains external Markdown image link"
+      },
+      {
+        "question_id": "q_gai_e3def83d304f",
+        "note": "Contains external Markdown image link"
+      },
+      {
+        "question_id": "q_gai_634281adb36a",
+        "note": "Contains external Markdown image link"
+      },
+      {
+        "question_id": "q_gai_745ca86c8f79",
+        "note": "Contains external Markdown image link"
+      }
+    ],
+    "unusable_code": [
+      {
+        "question_id": "q_cp_46a5438a9564",
+        "note": "Unbalanced code fence or raw HTML img tag"
+      },
+      {
+        "question_id": "q_cp_181debb86cf3",
+        "note": "Unbalanced code fence or raw HTML img tag"
+      },
+      {
+        "question_id": "q_30s_2874edc928ae",
+        "note": "Unbalanced code fence or raw HTML img tag"
+      }
+    ],
+    "near_duplicates": [
+      {
+        "question_id_a": "q_dst_5322d0ad1242",
+        "question_id_b": "q_dst_c5c85b9b53dc",
+        "jaccard": 0.97,
+        "text_a": "The number of active ads.\n\nContext: Suppose we have the following schema with two tables: ",
+        "text_b": "The number of active campaigns.\n\nContext: Suppose we have the following schema with two ta"
+      },
+      {
+        "question_id_a": "q_dst_5322d0ad1242",
+        "question_id_b": "q_dst_377ad82fed79",
+        "jaccard": 0.865,
+        "text_a": "The number of active ads.\n\nContext: Suppose we have the following schema with two tables: ",
+        "text_b": "The number of events per each ad — broken down by event type.\n\nContext: Suppose we have th"
+      },
+      {
+        "question_id_a": "q_dst_5322d0ad1242",
+        "question_id_b": "q_dst_3534523401ad",
+        "jaccard": 0.941,
+        "text_a": "The number of active ads.\n\nContext: Suppose we have the following schema with two tables: ",
+        "text_b": "The number of events per campaign — by event type.\n\nContext: Suppose we have the following"
+      },
+      {
+        "question_id_a": "q_dst_5322d0ad1242",
+        "question_id_b": "q_dst_3b63635acb49",
+        "jaccard": 0.821,
+        "text_a": "The number of active ads.\n\nContext: Suppose we have the following schema with two tables: ",
+        "text_b": "CTR (click-through rate) for each ad. CTR = number of clicks / number of impressions.\n\nCon"
+      },
+      {
+        "question_id_a": "q_dst_5322d0ad1242",
+        "question_id_b": "q_dst_2bb0ac16bd1e",
+        "jaccard": 0.842,
+        "text_a": "The number of active ads.\n\nContext: Suppose we have the following schema with two tables: ",
+        "text_b": "CVR (conversion rate) for each ad. CVR = number of conversions / number of clicks.\n\nContex"
+      },
+      {
+        "question_id_a": "q_dst_c5c85b9b53dc",
+        "question_id_b": "q_dst_377ad82fed79",
+        "jaccard": 0.842,
+        "text_a": "The number of active campaigns.\n\nContext: Suppose we have the following schema with two ta",
+        "text_b": "The number of events per each ad — broken down by event type.\n\nContext: Suppose we have th"
+      },
+      {
+        "question_id_a": "q_dst_c5c85b9b53dc",
+        "question_id_b": "q_dst_3534523401ad",
+        "jaccard": 0.914,
+        "text_a": "The number of active campaigns.\n\nContext: Suppose we have the following schema with two ta",
+        "text_b": "The number of events per campaign — by event type.\n\nContext: Suppose we have the following"
+      },
+      {
+        "question_id_a": "q_dst_c5c85b9b53dc",
+        "question_id_b": "q_dst_2bb0ac16bd1e",
+        "jaccard": 0.821,
+        "text_a": "The number of active campaigns.\n\nContext: Suppose we have the following schema with two ta",
+        "text_b": "CVR (conversion rate) for each ad. CVR = number of conversions / number of clicks.\n\nContex"
+      },
+      {
+        "question_id_a": "q_dst_377ad82fed79",
+        "question_id_b": "q_dst_4525979e6dd7",
+        "jaccard": 0.86,
+        "text_a": "The number of events per each ad — broken down by event type.\n\nContext: Suppose we have th",
+        "text_b": "The number of events over the last week per each active ad — broken down by event type and"
+      },
+      {
+        "question_id_a": "q_dst_377ad82fed79",
+        "question_id_b": "q_dst_3534523401ad",
+        "jaccard": 0.919,
+        "text_a": "The number of events per each ad — broken down by event type.\n\nContext: Suppose we have th",
+        "text_b": "The number of events per campaign — by event type.\n\nContext: Suppose we have the following"
+      }
+    ]
+  }
+}
