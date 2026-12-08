@@ -1,0 +1,12 @@
+{
+  "is_valid": true,
+  "schema_version": "1.0.0",
+  "question_documents_count": 100,
+  "resource_documents_count": 30,
+  "total_documents_count": 130,
+  "duplicate_id_count": 0,
+  "duplicate_hash_count": 0,
+  "evaluation_documents_count": 0,
+  "error_count": 0,
+  "errors": []
+}

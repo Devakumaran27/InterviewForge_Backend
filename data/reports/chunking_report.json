@@ -1,0 +1,44 @@
+{
+  "is_valid": true,
+  "validation_status": "passed",
+  "total_input_documents": 130,
+  "question_documents_count": 100,
+  "resource_documents_count": 30,
+  "total_generated_chunks": 130,
+  "question_chunks_count": 100,
+  "resource_chunks_count": 30,
+  "atomic_chunk_count": 130,
+  "split_document_count": 0,
+  "oversized_document_count": 0,
+  "oversized_document_ids": [],
+  "provisional_config": {
+    "target_chunk_tokens": 512,
+    "soft_max_chunk_tokens": 1024,
+    "atomic_chunk_overlap": 0,
+    "fallback_overlap_tokens": 64,
+    "note": "Provisional heuristic limits; not exact embedding model limits."
+  },
+  "token_stats_content": {
+    "min_tokens": 130,
+    "max_tokens": 970,
+    "avg_tokens": 427.35,
+    "total_tokens": 55556,
+    "token_count_method": "heuristic_subword_bpe_regex_v1",
+    "is_exact_api_count": false
+  },
+  "token_stats_embedding_text": {
+    "min_tokens": 46,
+    "max_tokens": 154,
+    "avg_tokens": 85.59,
+    "total_tokens": 11127
+  },
+  "duplicate_chunk_count": 0,
+  "visibility_distribution": {
+    "internal_assessment_only": 100,
+    "candidate_safe": 30
+  },
+  "error_count": 0,
+  "warning_count": 0,
+  "errors": [],
+  "warnings": []
+}

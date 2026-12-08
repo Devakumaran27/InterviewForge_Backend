@@ -1,0 +1,94 @@
+{
+  "phase": "4.10",
+  "status": "completed_offline_and_audited",
+  "active_branch": "feature/rag-pipeline",
+  "base_main_commit": "f4b1fe3",
+  "python_version": "3.13.13",
+  "architecture_audit": {
+    "modules_audited": [
+      "app/ai/rag/data_loader.py",
+      "app/ai/rag/data_preprocessor.py",
+      "app/ai/rag/data_validator.py",
+      "app/ai/rag/document_generator.py",
+      "app/ai/rag/chunking.py",
+      "app/ai/rag/token_counter.py",
+      "app/ai/rag/embeddings/embedding_service.py",
+      "app/ai/rag/embeddings/batch_processor.py",
+      "app/ai/rag/embeddings/quota_manager.py",
+      "app/ai/rag/embeddings/checkpoint_manager.py",
+      "app/database/connection.py",
+      "app/database/vector_store.py",
+      "app/database/repositories.py",
+      "app/ai/rag/rag_ingestion.py",
+      "app/services/ingestion_service.py",
+      "app/ai/rag/query_builder.py",
+      "app/ai/rag/query_cache.py",
+      "app/ai/rag/retriever.py",
+      "app/ai/rag/context_builder.py",
+      "app/services/retrieval_service.py",
+      "app/ai/rag/evaluation/metrics.py",
+      "app/ai/rag/evaluation/threshold_calibrator.py",
+      "app/ai/rag/evaluation/evaluator.py"
+    ],
+    "async_and_lifecycle_verified": true,
+    "windows_selector_event_loop_preserved": true
+  },
+  "configuration": {
+    "embedding_provider": "gemini",
+    "embedding_model": "gemini-embedding-001",
+    "embedding_dimensions": 768,
+    "document_task_type": "RETRIEVAL_DOCUMENT",
+    "query_task_type": "RETRIEVAL_QUERY",
+    "retrieval_top_k_default": 5,
+    "retrieval_max_top_k": 20,
+    "retrieval_min_similarity_default": null,
+    "proposed_candidate_question_top_k_optimization": 3,
+    "context_token_budget": 2048
+  },
+  "evaluation_metric_audit": {
+    "dev_live_metrics_verified_exact": true,
+    "held_out_live_metrics_verified_exact": true,
+    "frozen_dev_calibration_used_for_held_out": true,
+    "benchmark_fingerprint": "3b39b0a9cfe2688f396537a141d8c22c7644a892dbf34e443af7a8497a0403a6",
+    "review_status": "provisional_requires_human_review",
+    "api_error_reconciliation": "All 44 Phase 4.7-4.9 live Gemini embedding requests (9 ingestion + 5 retrieval + 30 benchmark) succeeded with 0 failed requests and 0 retries; any external TCP stream-reading error in Antigravity IDE logs cannot be traced to a failed Gemini embedding call."
+  },
+  "security_audit": {
+    "env_tracked_by_git": false,
+    "raw_vectors_tracked_by_git": false,
+    "real_secrets_in_tracked_or_untracked_code": false,
+    "candidate_safe_projection_enforced": true,
+    "deployment_blocker": "Database runtime uses postgres role with BYPASSRLS; least-privilege runtime role required before public endpoints."
+  },
+  "dataset_licensing_status": {
+    "sources_audited": "data/sources.md",
+    "licenses": ["CC-BY-4.0 (CodePrep, Data Science Interviews)", "MIT (30 Seconds of Interviews, Awesome GenAI Guide)"],
+    "pending_human_review": {
+      "question_chunks_requires_human_review": 54,
+      "retrieval_benchmark_cases_provisional": 30
+    }
+  },
+  "database_integrity": {
+    "pgvector_version": "0.8.2",
+    "total_knowledge_records": 630,
+    "job_descriptions": 10,
+    "question_bank": 100,
+    "evaluation_rubrics": 100,
+    "learning_resources": 30,
+    "rag_documents": 130,
+    "rag_chunks": 130,
+    "rag_embeddings": 130,
+    "orphaned_records": 0,
+    "stale_embeddings": 0,
+    "invalid_visibility_count": 0,
+    "evaluation_leak_count": 0,
+    "explain_plan_cost_130_rows": "12.07..12.08 (HNSW not required at 130 rows)"
+  },
+  "external_api_consumption_summary": {
+    "phase_4_7_live_ingestion": 9,
+    "phase_4_8_live_retrieval": 5,
+    "phase_4_9_live_evaluation": 30,
+    "phase_4_10_live_calls": 0,
+    "total_cumulative_live_calls": 44
+  }
+}

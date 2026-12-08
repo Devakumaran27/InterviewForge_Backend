@@ -1,0 +1,54 @@
+{
+  "selected_provider": "gemini",
+  "selected_model": "gemini-embedding-001",
+  "sdk": "google-genai==3.7.0",
+  "output_dimensions": 768,
+  "max_input_tokens": 2048,
+  "curated_max_embedding_text_tokens_estimated": 154,
+  "requires_manual_l2_normalization_for_768d": true,
+  "task_types": {
+    "document": "RETRIEVAL_DOCUMENT",
+    "query": "RETRIEVAL_QUERY"
+  },
+  "free_tier_limits_typical": {
+    "billing_required": false,
+    "rpm": 100,
+    "rpd": 1000,
+    "tpm": 30000
+  },
+  "token_counting": {
+    "method": "heuristic_subword_bpe_regex_v1",
+    "is_exact_api_count": false,
+    "note": "Offline heuristic estimator used; no external count_tokens API calls made."
+  },
+  "local_alternatives_evaluated": [
+    {
+      "model": "BAAI/bge-base-en-v1.5",
+      "dimensions": 768,
+      "license": "MIT"
+    },
+    {
+      "model": "sentence-transformers/all-mpnet-base-v2",
+      "dimensions": 768,
+      "license": "Apache-2.0"
+    }
+  ],
+  "privacy_guardrails": [
+    "Only chunk.embedding_text is sent to the embedding provider.",
+    "Reference answers, rubrics, evaluation tests, candidate PII, DB credentials, and API keys are never embedded."
+  ],
+  "live_smoke_test_verification": {
+    "status": "passed",
+    "verification_date": "2026-12-07",
+    "api_request_count": 4,
+    "actual_dimensions": 768,
+    "all_vectors_finite_and_l2_normalized": true,
+    "total_latency_ms": 2529.6,
+    "estimated_input_tokens": 85,
+    "provider_reported_tokens": null,
+    "cosine_similarity_query_vs_primary": 0.8192,
+    "cosine_similarity_query_vs_related": 0.7780,
+    "cosine_similarity_query_vs_unrelated": 0.5081,
+    "note": "4-input synthetic smoke test only; does not measure full-corpus retrieval accuracy."
+  }
+}

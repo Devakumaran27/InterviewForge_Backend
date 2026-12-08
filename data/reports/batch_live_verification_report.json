@@ -1,0 +1,48 @@
+{
+  "execution_mode": "live",
+  "is_valid": true,
+  "total_input_chunks": 8,
+  "unique_embedding_inputs": 8,
+  "reused_embedding_inputs": 0,
+  "total_planned_batches": 2,
+  "completed_batches": 2,
+  "failed_batches": 0,
+  "successful_embeddings": 8,
+  "failed_embeddings": 0,
+  "skipped_records": 0,
+  "retry_attempts": 0,
+  "actual_api_request_count": 2,
+  "mock_provider_request_count": 0,
+  "total_provider_invocation_count": 2,
+  "estimated_input_tokens": 356,
+  "provider_reported_tokens": null,
+  "total_processing_time_ms": 1274.85,
+  "individual_batch_latencies_ms": [
+    1273.38,
+    829.74
+  ],
+  "average_request_latency_ms": 1051.56,
+  "embeddings_per_second": 6.28,
+  "max_observed_concurrency": 2,
+  "embedding_model": "gemini-embedding-001",
+  "embedding_dimensions": 768,
+  "aborted_due_to_quota_or_billing": false,
+  "errors": [],
+  "warnings": [],
+  "vector_validation": {
+    "returned_vectors": 8,
+    "dimensions_per_vector": 768,
+    "all_finite_and_l2_normalized": true,
+    "l2_norms": [
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0
+    ],
+    "deterministic_chunk_ordering_verified": true
+  }
+}

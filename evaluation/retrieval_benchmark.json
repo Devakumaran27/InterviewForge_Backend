@@ -1,0 +1,494 @@
+{
+  "benchmark_version": "1.0.0",
+  "review_status": "provisional_requires_human_review",
+  "cases": [
+    {
+      "evaluation_id": "rbench_01",
+      "query_text": "Why do chat interfaces stream LLM tokens incrementally instead of waiting for the full response?",
+      "retrieval_purpose": "candidate_question",
+      "query_category": "genai_llm",
+      "expected_relevant_ids": ["q_cp_30f052b01ab6"],
+      "graded_relevance": {"q_cp_30f052b01ab6": 2},
+      "metadata_filters": {"domain": "Generative AI", "top_k": 10},
+      "excluded_source_ids": [],
+      "expected_empty_result": false,
+      "split": "dev",
+      "review_status": "provisional_requires_human_review",
+      "relevance_justification": {
+        "q_cp_30f052b01ab6": "Directly addresses token streaming in production chat UIs and perceived latency."
+      }
+    },
+    {
+      "evaluation_id": "rbench_02",
+      "query_text": "What does a language model actually emit during tool or function calling?",
+      "retrieval_purpose": "internal_assessment",
+      "query_category": "genai_llm",
+      "expected_relevant_ids": ["q_cp_d1e0e8123039"],
+      "graded_relevance": {"q_cp_d1e0e8123039": 2},
+      "metadata_filters": {"skill": "generative_ai", "top_k": 10},
+      "excluded_source_ids": [],
+      "expected_empty_result": false,
+      "split": "dev",
+      "review_status": "provisional_requires_human_review",
+      "relevance_justification": {
+        "q_cp_d1e0e8123039": "Directly tests what an LLM outputs when invoking a tool/function call."
+      }
+    },
+    {
+      "evaluation_id": "rbench_03",
+      "query_text": "How should prompts be structured to take advantage of LLM prompt caching?",
+      "retrieval_purpose": "internal_assessment",
+      "query_category": "genai_llm",
+      "expected_relevant_ids": ["q_cp_dad0909287cd"],
+      "graded_relevance": {"q_cp_dad0909287cd": 2},
+      "metadata_filters": {"difficulty": "medium", "top_k": 10},
+      "excluded_source_ids": [],
+      "expected_empty_result": false,
+      "split": "dev",
+      "review_status": "provisional_requires_human_review",
+      "relevance_justification": {
+        "q_cp_dad0909287cd": "Directly covers prompt caching and static prefix prompt structure."
+      }
+    },
+    {
+      "evaluation_id": "rbench_04",
+      "query_text": "What happens to token sampling determinism when decoding temperature is set to zero?",
+      "retrieval_purpose": "candidate_question",
+      "query_category": "genai_llm",
+      "expected_relevant_ids": ["q_cp_ca1707c757f3"],
+      "graded_relevance": {"q_cp_ca1707c757f3": 2},
+      "metadata_filters": {"top_k": 10},
+      "excluded_source_ids": [],
+      "expected_empty_result": false,
+      "split": "dev",
+      "review_status": "provisional_requires_human_review",
+      "relevance_justification": {
+        "q_cp_ca1707c757f3": "Directly asks about greedy decoding behavior at temperature = 0."
+      }
+    },
+    {
+      "evaluation_id": "rbench_05",
+      "query_text": "How does TF-IDF represent term importance for text classification tasks?",
+      "retrieval_purpose": "internal_assessment",
+      "query_category": "genai_llm",
+      "expected_relevant_ids": ["q_dsm_0383a37c909e", "q_dsm_09f1ebce6c46"],
+      "graded_relevance": {"q_dsm_0383a37c909e": 2, "q_dsm_09f1ebce6c46": 1},
+      "metadata_filters": {"domain": "generative_ai", "top_k": 10},
+      "excluded_source_ids": [],
+      "expected_empty_result": false,
+      "split": "held_out",
+      "review_status": "provisional_requires_human_review",
+      "relevance_justification": {
+        "q_dsm_0383a37c909e": "Directly explains TF-IDF and its role in text classification.",
+        "q_dsm_09f1ebce6c46": "Partially relevant classification evaluation concept (PR curve)."
+      }
+    },
+    {
+      "evaluation_id": "rbench_06",
+      "query_text": "Compare HNSW and IVFFlat approximate nearest neighbor indexes in PostgreSQL pgvector.",
+      "retrieval_purpose": "internal_assessment",
+      "query_category": "rag_vector_db",
+      "expected_relevant_ids": ["q_cur_4bd0f6ca8769"],
+      "graded_relevance": {"q_cur_4bd0f6ca8769": 2},
+      "metadata_filters": {"domain": "rag_vector_db", "top_k": 10},
+      "excluded_source_ids": [],
+      "expected_empty_result": false,
+      "split": "dev",
+      "review_status": "provisional_requires_human_review",
+      "relevance_justification": {
+        "q_cur_4bd0f6ca8769": "Directly compares HNSW and IVFFlat indexes in pgvector."
+      }
+    },
+    {
+      "evaluation_id": "rbench_07",
+      "query_text": "Why do RAG chunking pipelines include overlapping tokens between consecutive chunks?",
+      "retrieval_purpose": "candidate_question",
+      "query_category": "rag_vector_db",
+      "expected_relevant_ids": ["q_cur_61769102cfa6"],
+      "graded_relevance": {"q_cur_61769102cfa6": 2},
+      "metadata_filters": {"role_tags": ["Generative AI Developer"], "top_k": 10},
+      "excluded_source_ids": [],
+      "expected_empty_result": false,
+      "split": "dev",
+      "review_status": "provisional_requires_human_review",
+      "relevance_justification": {
+        "q_cur_61769102cfa6": "Directly explains chunk overlap when splitting long documents for RAG."
+      }
+    },
+    {
+      "evaluation_id": "rbench_08",
+      "query_text": "How can vector quantization reduce embedding memory footprint while keeping retrieval quality?",
+      "retrieval_purpose": "internal_assessment",
+      "query_category": "rag_vector_db",
+      "expected_relevant_ids": ["q_gai_08f9b9162a06", "q_gai_75f79b95e316"],
+      "graded_relevance": {"q_gai_08f9b9162a06": 2, "q_gai_75f79b95e316": 1},
+      "metadata_filters": {"skill": "embeddings", "top_k": 10},
+      "excluded_source_ids": [],
+      "expected_empty_result": false,
+      "split": "dev",
+      "review_status": "provisional_requires_human_review",
+      "relevance_justification": {
+        "q_gai_08f9b9162a06": "Directly covers embedding quantization and memory footprint reduction.",
+        "q_gai_75f79b95e316": "Partially relevant large-scale nearest neighbor search efficiency."
+      }
+    },
+    {
+      "evaluation_id": "rbench_09",
+      "query_text": "How do transformer embedding models handle out-of-vocabulary words during inference?",
+      "retrieval_purpose": "candidate_question",
+      "query_category": "rag_vector_db",
+      "expected_relevant_ids": ["q_gai_7b336938a16f"],
+      "graded_relevance": {"q_gai_7b336938a16f": 2},
+      "metadata_filters": {"skill": "embeddings", "top_k": 10},
+      "excluded_source_ids": [],
+      "expected_empty_result": false,
+      "split": "held_out",
+      "review_status": "provisional_requires_human_review",
+      "relevance_justification": {
+        "q_gai_7b336938a16f": "Directly asks how LLMs handle out-of-vocabulary words in embeddings."
+      }
+    },
+    {
+      "evaluation_id": "rbench_10",
+      "query_text": "What are the differences between word-level and sentence-level embeddings in search?",
+      "retrieval_purpose": "internal_assessment",
+      "query_category": "rag_vector_db",
+      "expected_relevant_ids": ["q_gai_e1c655d52cc8", "q_gai_e795cbf1286d"],
+      "graded_relevance": {"q_gai_e1c655d52cc8": 2, "q_gai_e795cbf1286d": 1},
+      "metadata_filters": {"top_k": 10},
+      "excluded_source_ids": [],
+      "expected_empty_result": false,
+      "split": "held_out",
+      "review_status": "provisional_requires_human_review",
+      "relevance_justification": {
+        "q_gai_e1c655d52cc8": "Directly compares word embeddings and sentence embeddings.",
+        "q_gai_e795cbf1286d": "Partially relevant contextual embeddings explanation."
+      }
+    },
+    {
+      "evaluation_id": "rbench_11",
+      "query_text": "Does a standard Python dictionary preserve key insertion order when iterating?",
+      "retrieval_purpose": "candidate_question",
+      "query_category": "python",
+      "expected_relevant_ids": ["q_cp_200dd4b0a59d"],
+      "graded_relevance": {"q_cp_200dd4b0a59d": 2},
+      "metadata_filters": {"domain": "python", "top_k": 10},
+      "excluded_source_ids": [],
+      "expected_empty_result": false,
+      "split": "dev",
+      "review_status": "provisional_requires_human_review",
+      "relevance_justification": {
+        "q_cp_200dd4b0a59d": "Directly tests Python 3.7+ dict insertion order guarantee."
+      }
+    },
+    {
+      "evaluation_id": "rbench_12",
+      "query_text": "Explain the difference between @classmethod and @staticmethod decorators in Python.",
+      "retrieval_purpose": "internal_assessment",
+      "query_category": "python",
+      "expected_relevant_ids": ["q_cp_27f5eb95647d"],
+      "graded_relevance": {"q_cp_27f5eb95647d": 2},
+      "metadata_filters": {"skill": "python", "difficulty": "medium", "top_k": 10},
+      "excluded_source_ids": [],
+      "expected_empty_result": false,
+      "split": "dev",
+      "review_status": "provisional_requires_human_review",
+      "relevance_justification": {
+        "q_cp_27f5eb95647d": "Directly contrasts @classmethod and @staticmethod in Python."
+      }
+    },
+    {
+      "evaluation_id": "rbench_13",
+      "query_text": "How does Python's Global Interpreter Lock affect CPU-bound versus I/O-bound multithreading?",
+      "retrieval_purpose": "internal_assessment",
+      "query_category": "python",
+      "expected_relevant_ids": ["q_cp_bde04e48a52e"],
+      "graded_relevance": {"q_cp_bde04e48a52e": 2},
+      "metadata_filters": {"skill": "python", "top_k": 10},
+      "excluded_source_ids": [],
+      "expected_empty_result": false,
+      "split": "dev",
+      "review_status": "provisional_requires_human_review",
+      "relevance_justification": {
+        "q_cp_bde04e48a52e": "Directly covers the GIL impact on CPU-bound vs I/O-bound threads."
+      }
+    },
+    {
+      "evaluation_id": "rbench_14",
+      "query_text": "How does Python resolve method lookup order in diamond multiple inheritance?",
+      "retrieval_purpose": "candidate_question",
+      "query_category": "python",
+      "expected_relevant_ids": ["q_cp_f9b155fe0087"],
+      "graded_relevance": {"q_cp_f9b155fe0087": 2},
+      "metadata_filters": {"skill": "python", "difficulty": "hard", "top_k": 10},
+      "excluded_source_ids": [],
+      "expected_empty_result": false,
+      "split": "held_out",
+      "review_status": "provisional_requires_human_review",
+      "relevance_justification": {
+        "q_cp_f9b155fe0087": "Directly tests C3 linearization MRO in diamond inheritance."
+      }
+    },
+    {
+      "evaluation_id": "rbench_15",
+      "query_text": "How do conditional edges route execution dynamically inside a LangGraph StateGraph?",
+      "retrieval_purpose": "internal_assessment",
+      "query_category": "langchain_langgraph_mcp",
+      "expected_relevant_ids": ["q_cur_d6cf60dd7026", "q_cur_3dbfd46cd25c"],
+      "graded_relevance": {"q_cur_d6cf60dd7026": 2, "q_cur_3dbfd46cd25c": 1},
+      "metadata_filters": {"domain": "langchain_langgraph_mcp", "top_k": 10},
+      "excluded_source_ids": [],
+      "expected_empty_result": false,
+      "split": "dev",
+      "review_status": "provisional_requires_human_review",
+      "relevance_justification": {
+        "q_cur_d6cf60dd7026": "Directly explains conditional edges in LangGraph StateGraph.",
+        "q_cur_3dbfd46cd25c": "Partially relevant LangGraph multi-turn workflow persistence."
+      }
+    },
+    {
+      "evaluation_id": "rbench_16",
+      "query_text": "Why use a PostgreSQL checkpointer for persistent multi-turn LangGraph agent state?",
+      "retrieval_purpose": "candidate_question",
+      "query_category": "langchain_langgraph_mcp",
+      "expected_relevant_ids": ["q_cur_3dbfd46cd25c"],
+      "graded_relevance": {"q_cur_3dbfd46cd25c": 2},
+      "metadata_filters": {"skill": "langgraph", "top_k": 10},
+      "excluded_source_ids": ["q_cur_d6cf60dd7026"],
+      "expected_empty_result": false,
+      "split": "dev",
+      "review_status": "provisional_requires_human_review",
+      "relevance_justification": {
+        "q_cur_3dbfd46cd25c": "Directly asks about PostgreSQL checkpointer in LangGraph interviews."
+      }
+    },
+    {
+      "evaluation_id": "rbench_17",
+      "query_text": "What is FastMCP and how does the Model Context Protocol expose assessment tools?",
+      "retrieval_purpose": "internal_assessment",
+      "query_category": "langchain_langgraph_mcp",
+      "expected_relevant_ids": ["q_cur_ad623c6c795a"],
+      "graded_relevance": {"q_cur_ad623c6c795a": 2},
+      "metadata_filters": {"top_k": 10},
+      "excluded_source_ids": [],
+      "expected_empty_result": false,
+      "split": "dev",
+      "review_status": "provisional_requires_human_review",
+      "relevance_justification": {
+        "q_cur_ad623c6c795a": "Directly explains MCP and FastMCP for assessment tools."
+      }
+    },
+    {
+      "evaluation_id": "rbench_18",
+      "query_text": "What benefits does composing runnables with the pipe operator in LCEL provide?",
+      "retrieval_purpose": "candidate_question",
+      "query_category": "langchain_langgraph_mcp",
+      "expected_relevant_ids": ["q_cur_bf68b44ef6b0"],
+      "graded_relevance": {"q_cur_bf68b44ef6b0": 2},
+      "metadata_filters": {"top_k": 10},
+      "excluded_source_ids": [],
+      "expected_empty_result": false,
+      "split": "held_out",
+      "review_status": "provisional_requires_human_review",
+      "relevance_justification": {
+        "q_cur_bf68b44ef6b0": "Directly covers LCEL and pipe operator composition advantages."
+      }
+    },
+    {
+      "evaluation_id": "rbench_19",
+      "query_text": "How does FastAPI manage resource cleanup for async generator dependencies using yield?",
+      "retrieval_purpose": "internal_assessment",
+      "query_category": "fastapi_rest_apis",
+      "expected_relevant_ids": ["q_cur_88b76f072136", "q_cur_2071953a288c"],
+      "graded_relevance": {"q_cur_88b76f072136": 2, "q_cur_2071953a288c": 1},
+      "metadata_filters": {"domain": "rest_apis_fastapi", "top_k": 10},
+      "excluded_source_ids": [],
+      "expected_empty_result": false,
+      "split": "dev",
+      "review_status": "provisional_requires_human_review",
+      "relevance_justification": {
+        "q_cur_88b76f072136": "Directly addresses FastAPI Depends() async generators with yield.",
+        "q_cur_2071953a288c": "Partially relevant FastAPI async resource lifecycle management."
+      }
+    },
+    {
+      "evaluation_id": "rbench_20",
+      "query_text": "Why should FastAPI applications prefer lifespan context managers over on_event hooks?",
+      "retrieval_purpose": "candidate_question",
+      "query_category": "fastapi_rest_apis",
+      "expected_relevant_ids": ["q_cur_2071953a288c"],
+      "graded_relevance": {"q_cur_2071953a288c": 2},
+      "metadata_filters": {"skill": "fastapi", "top_k": 10},
+      "excluded_source_ids": [],
+      "expected_empty_result": false,
+      "split": "dev",
+      "review_status": "provisional_requires_human_review",
+      "relevance_justification": {
+        "q_cur_2071953a288c": "Directly explains FastAPI lifespan async context manager vs on_event."
+      }
+    },
+    {
+      "evaluation_id": "rbench_21",
+      "query_text": "How do HTTP Cache-Control max-age and ETag headers coordinate browser revalidation?",
+      "retrieval_purpose": "candidate_question",
+      "query_category": "fastapi_rest_apis",
+      "expected_relevant_ids": ["q_cp_63f0240c48f3", "q_cp_f67a41ab7a0f"],
+      "graded_relevance": {"q_cp_63f0240c48f3": 2, "q_cp_f67a41ab7a0f": 1},
+      "metadata_filters": {"domain": "rest_apis_fastapi", "top_k": 10},
+      "excluded_source_ids": [],
+      "expected_empty_result": false,
+      "split": "held_out",
+      "review_status": "provisional_requires_human_review",
+      "relevance_justification": {
+        "q_cp_63f0240c48f3": "Directly explains Cache-Control max-age and ETag revalidation.",
+        "q_cp_f67a41ab7a0f": "Partially relevant HTTP Cache-Control directives."
+      }
+    },
+    {
+      "evaluation_id": "rbench_22",
+      "query_text": "When is a Java interface preferable to an abstract class in object-oriented design?",
+      "retrieval_purpose": "internal_assessment",
+      "query_category": "java_oop",
+      "expected_relevant_ids": ["q_cur_c87c0538ae16"],
+      "graded_relevance": {"q_cur_c87c0538ae16": 2},
+      "metadata_filters": {"domain": "java_oop", "top_k": 10},
+      "excluded_source_ids": [],
+      "expected_empty_result": false,
+      "split": "dev",
+      "review_status": "provisional_requires_human_review",
+      "relevance_justification": {
+        "q_cur_c87c0538ae16": "Directly compares Java interfaces and abstract classes."
+      }
+    },
+    {
+      "evaluation_id": "rbench_23",
+      "query_text": "How does ConcurrentHashMap allow concurrent reads without locking the entire table in Java?",
+      "retrieval_purpose": "candidate_question",
+      "query_category": "java_oop",
+      "expected_relevant_ids": ["q_cur_4b00e0c163c7"],
+      "graded_relevance": {"q_cur_4b00e0c163c7": 2},
+      "metadata_filters": {"role_tags": ["Java Developer"], "top_k": 10},
+      "excluded_source_ids": [],
+      "expected_empty_result": false,
+      "split": "held_out",
+      "review_status": "provisional_requires_human_review",
+      "relevance_justification": {
+        "q_cur_4b00e0c163c7": "Directly explains ConcurrentHashMap lock-free read concurrency."
+      }
+    },
+    {
+      "evaluation_id": "rbench_24",
+      "query_text": "Which SQL transaction isolation level is the lowest one that prevents phantom reads?",
+      "retrieval_purpose": "internal_assessment",
+      "query_category": "sql_databases",
+      "expected_relevant_ids": ["q_cp_795896537362"],
+      "graded_relevance": {"q_cp_795896537362": 2},
+      "metadata_filters": {"domain": "sql_postgresql", "top_k": 10},
+      "excluded_source_ids": [],
+      "expected_empty_result": false,
+      "split": "dev",
+      "review_status": "provisional_requires_human_review",
+      "relevance_justification": {
+        "q_cp_795896537362": "Directly asks about SQL standard isolation level preventing phantom reads."
+      }
+    },
+    {
+      "evaluation_id": "rbench_25",
+      "query_text": "What causes N+1 query slowdowns when rendering parent lists with child author records?",
+      "retrieval_purpose": "candidate_question",
+      "query_category": "sql_databases",
+      "expected_relevant_ids": ["q_cp_e200cc204942", "q_cp_3aa33bbf0ce2"],
+      "graded_relevance": {"q_cp_e200cc204942": 2, "q_cp_3aa33bbf0ce2": 1},
+      "metadata_filters": {"skill": "sql", "top_k": 10},
+      "excluded_source_ids": [],
+      "expected_empty_result": false,
+      "split": "held_out",
+      "review_status": "provisional_requires_human_review",
+      "relevance_justification": {
+        "q_cp_e200cc204942": "Directly diagnoses N+1 query latency on lists with author lookups.",
+        "q_cp_3aa33bbf0ce2": "Partially relevant database connection overhead per request."
+      }
+    },
+    {
+      "evaluation_id": "rbench_26",
+      "query_text": "Find official Python documentation on asyncio asynchronous I/O and the data model.",
+      "retrieval_purpose": "candidate_resource",
+      "query_category": "learning_resources",
+      "expected_relevant_ids": ["res_02", "res_03", "res_01"],
+      "graded_relevance": {"res_02": 2, "res_03": 1, "res_01": 1},
+      "metadata_filters": {"skill": "python", "top_k": 10},
+      "excluded_source_ids": [],
+      "expected_empty_result": false,
+      "split": "dev",
+      "review_status": "provisional_requires_human_review",
+      "relevance_justification": {
+        "res_02": "Directly matches Python asyncio official documentation.",
+        "res_03": "Matches Python Data Model & Descriptors reference.",
+        "res_01": "General Python official tutorial."
+      }
+    },
+    {
+      "evaluation_id": "rbench_27",
+      "query_text": "Recommend study guides for LangGraph StateGraph workflows and persistence checkpointers.",
+      "retrieval_purpose": "candidate_resource",
+      "query_category": "learning_resources",
+      "expected_relevant_ids": ["res_11", "res_12"],
+      "graded_relevance": {"res_11": 2, "res_12": 2},
+      "metadata_filters": {"skill": "langgraph", "top_k": 10},
+      "excluded_source_ids": [],
+      "expected_empty_result": false,
+      "split": "dev",
+      "review_status": "provisional_requires_human_review",
+      "relevance_justification": {
+        "res_11": "Directly covers LangGraph Conceptual & StateGraph Guide.",
+        "res_12": "Directly covers LangGraph Persistence & Checkpointers."
+      }
+    },
+    {
+      "evaluation_id": "rbench_28",
+      "query_text": "Suggest PostgreSQL indexing documentation and Psycopg 3 async connection pooling guides.",
+      "retrieval_purpose": "candidate_resource",
+      "query_category": "learning_resources",
+      "expected_relevant_ids": ["res_17", "res_18", "res_16"],
+      "graded_relevance": {"res_17": 2, "res_18": 2, "res_16": 1},
+      "metadata_filters": {"skill": "sql", "top_k": 10},
+      "excluded_source_ids": [],
+      "expected_empty_result": false,
+      "split": "held_out",
+      "review_status": "provisional_requires_human_review",
+      "relevance_justification": {
+        "res_17": "Directly covers PostgreSQL Indexes & Query Planning Docs.",
+        "res_18": "Directly covers Psycopg 3 Async & Connection Pool Docs.",
+        "res_16": "General PostgreSQL tutorial basics."
+      }
+    },
+    {
+      "evaluation_id": "rbench_29",
+      "query_text": "How do Kubernetes Helm chart RBAC templates enforce namespace isolation?",
+      "retrieval_purpose": "candidate_question",
+      "query_category": "out_of_domain",
+      "expected_relevant_ids": [],
+      "graded_relevance": {},
+      "metadata_filters": {"domain": "kubernetes_ops", "top_k": 10},
+      "excluded_source_ids": [],
+      "expected_empty_result": true,
+      "split": "dev",
+      "review_status": "provisional_requires_human_review",
+      "relevance_justification": {}
+    },
+    {
+      "evaluation_id": "rbench_30",
+      "query_text": "Explain how Rust lifetime elision interacts with mutable borrow checker rules.",
+      "retrieval_purpose": "candidate_question",
+      "query_category": "out_of_domain",
+      "expected_relevant_ids": [],
+      "graded_relevance": {},
+      "metadata_filters": {"skill": "rust", "top_k": 10},
+      "excluded_source_ids": [],
+      "expected_empty_result": true,
+      "split": "held_out",
+      "review_status": "provisional_requires_human_review",
+      "relevance_justification": {}
+    }
+  ]
+}

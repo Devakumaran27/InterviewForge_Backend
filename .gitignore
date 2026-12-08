@@ -4,3 +4,11 @@ __pycache__/
 *.pyc
 .pytest_cache/
 *.log
+*.lock
+*.tmp
+*.bak
+data/embeddings/**/*.json
+data/embeddings/**/*.lock
+data/embeddings/**/*.tmp
+data/embeddings/**/*.bak
+data/embeddings/**/*.npy

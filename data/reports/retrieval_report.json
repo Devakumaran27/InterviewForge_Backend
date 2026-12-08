@@ -1,0 +1,64 @@
+{
+  "execution_mode": "offline_mocked",
+  "note": "Offline simulation using deterministic mocked embeddings and repository rows; mocked similarity scores do not represent live Gemini retrieval quality.",
+  "all_scenarios_passed": true,
+  "scenario_count": 12,
+  "scenarios": {
+    "A_general_question_retrieval": {
+      "status": "completed",
+      "count": 5
+    },
+    "B_skill_filtered": {
+      "status": "completed",
+      "count": 5
+    },
+    "C_difficulty_filtered": {
+      "status": "completed",
+      "count": 5
+    },
+    "D_role_filtered": {
+      "status": "completed",
+      "count": 5
+    },
+    "E_excluded_questions": {
+      "status": "completed",
+      "excluded": [
+        "q_cp_cdc58754ce89",
+        "q_cp_46bcf17cb403"
+      ],
+      "returned_count": 5
+    },
+    "F_candidate_resource_retrieval": {
+      "status": "completed",
+      "count": 3
+    },
+    "G_empty_results": {
+      "status": "empty",
+      "count": 0
+    },
+    "H_query_cache_reuse": {
+      "cache_hit": true,
+      "new_provider_calls": 0
+    },
+    "I_invalid_vector_rejected": {
+      "status": "failed",
+      "error": "InvalidRequestError: Expected 768 embedding dimensions, got 2."
+    },
+    "J_stale_embedding_excluded": {
+      "excluded_chunk_id": "doc_q_30s_67adbfa9abbb_c000",
+      "returned_count": 20
+    },
+    "K_leakage_prevention": {
+      "candidate_questions": 3,
+      "internal_questions": 0
+    },
+    "L_context_token_budget": {
+      "estimated_tokens": 0,
+      "token_budget": 250,
+      "included": 0,
+      "dropped": 5,
+      "is_empty": true,
+      "budget_exhaustion_reason": "token_budget_exceeded_for_all_records"
+    }
+  }
+}
