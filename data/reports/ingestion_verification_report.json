@@ -1,0 +1,38 @@
+{
+  "is_valid": true,
+  "table_counts": {
+    "job_descriptions": 10,
+    "question_bank": 100,
+    "evaluation_rubrics": 100,
+    "learning_resources": 30,
+    "rag_documents": 130,
+    "rag_chunks": 130,
+    "rag_embeddings": 130
+  },
+  "expected_counts": {
+    "job_descriptions": 10,
+    "question_bank": 100,
+    "evaluation_rubrics": 100,
+    "learning_resources": 30,
+    "rag_documents": 130,
+    "rag_chunks": 130,
+    "rag_embeddings": 130
+  },
+  "total_knowledge_records": 630,
+  "expected_total_knowledge_records": 630,
+  "orphaned_documents": 0,
+  "orphaned_chunks": 0,
+  "orphaned_embeddings": 0,
+  "stale_embeddings": 0,
+  "invalid_visibility_count": 0,
+  "evaluation_leak_count": 0,
+  "schema_migrations_count": 3,
+  "ingestion_runs_count": 3,
+  "invalid_vector_dims_count": 0,
+  "non_unit_norm_count": 0,
+  "missing_source_ids_count": 0,
+  "unexpected_source_ids_count": 0,
+  "model_metadata_mismatch_count": 0,
+  "errors": [],
+  "warnings": []
+}

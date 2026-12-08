@@ -1,0 +1,125 @@
+{
+  "applied_migrations": [
+    {
+      "version": "001",
+      "filename": "001_interview_catalog.sql",
+      "checksum": "46a02cc129fe5bd3229bab1ca9e22ca74b913fcce063789ec19ab0a44e32a6d8"
+    },
+    {
+      "version": "002",
+      "filename": "002_rag_storage.sql",
+      "checksum": "88d61da10744185641afb5c9374ae86545f128ac7f589fe3a7af674baa3a08bd"
+    },
+    {
+      "version": "003",
+      "filename": "003_indexes_and_security.sql",
+      "checksum": "a0ed15f5d3a5ae712d542dc2d735485d3cf3483bcc490e2abe63b7d64dafa5a9"
+    }
+  ],
+  "effective_privileges": {
+    "anon": {
+      "schema_usage": false,
+      "tables": {
+        "question_bank": {
+          "SELECT": false,
+          "INSERT": false,
+          "UPDATE": false,
+          "DELETE": false
+        },
+        "evaluation_rubrics": {
+          "SELECT": false,
+          "INSERT": false,
+          "UPDATE": false,
+          "DELETE": false
+        },
+        "rag_documents": {
+          "SELECT": false,
+          "INSERT": false,
+          "UPDATE": false,
+          "DELETE": false
+        },
+        "rag_chunks": {
+          "SELECT": false,
+          "INSERT": false,
+          "UPDATE": false,
+          "DELETE": false
+        },
+        "rag_embeddings": {
+          "SELECT": false,
+          "INSERT": false,
+          "UPDATE": false,
+          "DELETE": false
+        }
+      }
+    },
+    "authenticated": {
+      "schema_usage": false,
+      "tables": {
+        "question_bank": {
+          "SELECT": false,
+          "INSERT": false,
+          "UPDATE": false,
+          "DELETE": false
+        },
+        "evaluation_rubrics": {
+          "SELECT": false,
+          "INSERT": false,
+          "UPDATE": false,
+          "DELETE": false
+        },
+        "rag_documents": {
+          "SELECT": false,
+          "INSERT": false,
+          "UPDATE": false,
+          "DELETE": false
+        },
+        "rag_chunks": {
+          "SELECT": false,
+          "INSERT": false,
+          "UPDATE": false,
+          "DELETE": false
+        },
+        "rag_embeddings": {
+          "SELECT": false,
+          "INSERT": false,
+          "UPDATE": false,
+          "DELETE": false
+        }
+      }
+    }
+  },
+  "rls_policy_count": 18,
+  "pgvector_integration": {
+    "insert_id": "ced25092-bb90-4f15-a500-2d13c0a76a39",
+    "upsert_id_same": true,
+    "exists": true,
+    "fetched_count": 1,
+    "count_in_tx": 1,
+    "fk_enforced": true,
+    "stale_detected": true,
+    "cosine_identical_dist": 0.0,
+    "cosine_identical_sim": 1.0,
+    "cosine_orthogonal_dist": 1.0,
+    "cosine_orthogonal_sim": 0.0,
+    "cosine_opposite_dist": 2.0,
+    "cosine_opposite_sim": -1.0
+  },
+  "transaction_rolled_back": true,
+  "pool_multi_conn_cosine": [
+    0.0,
+    0.0,
+    0.0,
+    0.0
+  ],
+  "final_row_counts": {
+    "schema_migrations": 3,
+    "job_descriptions": 0,
+    "question_bank": 0,
+    "evaluation_rubrics": 0,
+    "learning_resources": 0,
+    "rag_documents": 0,
+    "rag_chunks": 0,
+    "rag_embeddings": 0,
+    "ingestion_runs": 0
+  }
+}

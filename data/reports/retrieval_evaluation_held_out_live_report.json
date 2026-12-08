@@ -1,0 +1,2097 @@
+{
+  "execution_mode": "live",
+  "note": "Exploratory live Gemini query-embedding evaluation against Supabase pgvector; benchmark labels remain provisional until human review.",
+  "dataset_fingerprint": "2c88811ae53ae0e82196b201c5a42e8bfb575e2349ae4359d9c7e0e6c97a658b",
+  "benchmark_fingerprint": "3b39b0a9cfe2688f396537a141d8c22c7644a892dbf34e443af7a8497a0403a6",
+  "benchmark_version": "1.0.0",
+  "review_status": "provisional_requires_human_review",
+  "split_counts": {
+    "dev": 0,
+    "held_out": 10,
+    "total": 10
+  },
+  "incomplete_evaluation": false,
+  "configuration": {
+    "top_k_values": [
+      1,
+      3,
+      5,
+      10
+    ],
+    "max_k": 10,
+    "thresholds": [
+      null,
+      0.5,
+      0.55,
+      0.6,
+      0.65,
+      0.7,
+      0.75,
+      0.8,
+      0.85
+    ],
+    "execution_mode": "live",
+    "max_external_api_requests": 10,
+    "seed": 42
+  },
+  "top_k_comparison": {
+    "1": {
+      "k": 1,
+      "query_count": 10,
+      "evaluable_query_count": 9,
+      "failed_query_count": 0,
+      "precision_at_k": 1.0,
+      "precision_over_returned": 1.0,
+      "recall_at_k": 0.703704,
+      "max_achievable_recall_at_k": 0.703704,
+      "f1_at_k": 0.796296,
+      "mrr": 1.0,
+      "hit_rate_at_k": 1.0,
+      "ndcg_at_k": 1.0,
+      "empty_result_rate": 0.1,
+      "correct_abstention_rate": 1.0,
+      "incorrect_abstention_rate": 0.0,
+      "filter_compliance_rate": 1.0,
+      "duplicate_result_rate": 0.0,
+      "restricted_data_leakage_rate": 0.0
+    },
+    "3": {
+      "k": 3,
+      "query_count": 10,
+      "evaluable_query_count": 9,
+      "failed_query_count": 0,
+      "precision_at_k": 0.518518,
+      "precision_over_returned": 0.518518,
+      "recall_at_k": 0.944444,
+      "max_achievable_recall_at_k": 1.0,
+      "f1_at_k": 0.644444,
+      "mrr": 1.0,
+      "hit_rate_at_k": 1.0,
+      "ndcg_at_k": 0.980693,
+      "empty_result_rate": 0.1,
+      "correct_abstention_rate": 1.0,
+      "incorrect_abstention_rate": 0.0,
+      "filter_compliance_rate": 1.0,
+      "duplicate_result_rate": 0.0,
+      "restricted_data_leakage_rate": 0.0
+    },
+    "5": {
+      "k": 5,
+      "query_count": 10,
+      "evaluable_query_count": 9,
+      "failed_query_count": 0,
+      "precision_at_k": 0.311111,
+      "precision_over_returned": 0.361111,
+      "recall_at_k": 0.944444,
+      "max_achievable_recall_at_k": 1.0,
+      "f1_at_k": 0.453704,
+      "mrr": 1.0,
+      "hit_rate_at_k": 1.0,
+      "ndcg_at_k": 0.980693,
+      "empty_result_rate": 0.1,
+      "correct_abstention_rate": 1.0,
+      "incorrect_abstention_rate": 0.0,
+      "filter_compliance_rate": 1.0,
+      "duplicate_result_rate": 0.0,
+      "restricted_data_leakage_rate": 0.0
+    },
+    "10": {
+      "k": 10,
+      "query_count": 10,
+      "evaluable_query_count": 9,
+      "failed_query_count": 0,
+      "precision_at_k": 0.166667,
+      "precision_over_returned": 0.262346,
+      "recall_at_k": 1.0,
+      "max_achievable_recall_at_k": 1.0,
+      "f1_at_k": 0.280238,
+      "mrr": 1.0,
+      "hit_rate_at_k": 1.0,
+      "ndcg_at_k": 0.990346,
+      "empty_result_rate": 0.1,
+      "correct_abstention_rate": 1.0,
+      "incorrect_abstention_rate": 0.0,
+      "filter_compliance_rate": 1.0,
+      "duplicate_result_rate": 0.0,
+      "restricted_data_leakage_rate": 0.0
+    }
+  },
+  "dev_metrics_at_5": null,
+  "held_out_metrics_at_5": {
+    "k": 5,
+    "query_count": 10,
+    "evaluable_query_count": 9,
+    "failed_query_count": 0,
+    "precision_at_k": 0.311111,
+    "precision_over_returned": 0.361111,
+    "recall_at_k": 0.944444,
+    "max_achievable_recall_at_k": 1.0,
+    "f1_at_k": 0.453704,
+    "mrr": 1.0,
+    "hit_rate_at_k": 1.0,
+    "ndcg_at_k": 0.980693,
+    "empty_result_rate": 0.1,
+    "correct_abstention_rate": 1.0,
+    "incorrect_abstention_rate": 0.0,
+    "filter_compliance_rate": 1.0,
+    "duplicate_result_rate": 0.0,
+    "restricted_data_leakage_rate": 0.0
+  },
+  "category_metrics_at_5": {
+    "fastapi_rest_apis": {
+      "k": 5,
+      "query_count": 1,
+      "evaluable_query_count": 1,
+      "failed_query_count": 0,
+      "precision_at_k": 0.4,
+      "precision_over_returned": 0.4,
+      "recall_at_k": 1.0,
+      "max_achievable_recall_at_k": 1.0,
+      "f1_at_k": 0.571429,
+      "mrr": 1.0,
+      "hit_rate_at_k": 1.0,
+      "ndcg_at_k": 1.0,
+      "empty_result_rate": 0.0,
+      "correct_abstention_rate": null,
+      "incorrect_abstention_rate": 0.0,
+      "filter_compliance_rate": 1.0,
+      "duplicate_result_rate": 0.0,
+      "restricted_data_leakage_rate": 0.0
+    },
+    "genai_llm": {
+      "k": 5,
+      "query_count": 1,
+      "evaluable_query_count": 1,
+      "failed_query_count": 0,
+      "precision_at_k": 0.2,
+      "precision_over_returned": 0.2,
+      "recall_at_k": 0.5,
+      "max_achievable_recall_at_k": 1.0,
+      "f1_at_k": 0.285714,
+      "mrr": 1.0,
+      "hit_rate_at_k": 1.0,
+      "ndcg_at_k": 0.826235,
+      "empty_result_rate": 0.0,
+      "correct_abstention_rate": null,
+      "incorrect_abstention_rate": 0.0,
+      "filter_compliance_rate": 1.0,
+      "duplicate_result_rate": 0.0,
+      "restricted_data_leakage_rate": 0.0
+    },
+    "java_oop": {
+      "k": 5,
+      "query_count": 1,
+      "evaluable_query_count": 1,
+      "failed_query_count": 0,
+      "precision_at_k": 0.2,
+      "precision_over_returned": 0.2,
+      "recall_at_k": 1.0,
+      "max_achievable_recall_at_k": 1.0,
+      "f1_at_k": 0.333333,
+      "mrr": 1.0,
+      "hit_rate_at_k": 1.0,
+      "ndcg_at_k": 1.0,
+      "empty_result_rate": 0.0,
+      "correct_abstention_rate": null,
+      "incorrect_abstention_rate": 0.0,
+      "filter_compliance_rate": 1.0,
+      "duplicate_result_rate": 0.0,
+      "restricted_data_leakage_rate": 0.0
+    },
+    "langchain_langgraph_mcp": {
+      "k": 5,
+      "query_count": 1,
+      "evaluable_query_count": 1,
+      "failed_query_count": 0,
+      "precision_at_k": 0.2,
+      "precision_over_returned": 0.2,
+      "recall_at_k": 1.0,
+      "max_achievable_recall_at_k": 1.0,
+      "f1_at_k": 0.333333,
+      "mrr": 1.0,
+      "hit_rate_at_k": 1.0,
+      "ndcg_at_k": 1.0,
+      "empty_result_rate": 0.0,
+      "correct_abstention_rate": null,
+      "incorrect_abstention_rate": 0.0,
+      "filter_compliance_rate": 1.0,
+      "duplicate_result_rate": 0.0,
+      "restricted_data_leakage_rate": 0.0
+    },
+    "learning_resources": {
+      "k": 5,
+      "query_count": 1,
+      "evaluable_query_count": 1,
+      "failed_query_count": 0,
+      "precision_at_k": 0.6,
+      "precision_over_returned": 1.0,
+      "recall_at_k": 1.0,
+      "max_achievable_recall_at_k": 1.0,
+      "f1_at_k": 0.75,
+      "mrr": 1.0,
+      "hit_rate_at_k": 1.0,
+      "ndcg_at_k": 1.0,
+      "empty_result_rate": 0.0,
+      "correct_abstention_rate": null,
+      "incorrect_abstention_rate": 0.0,
+      "filter_compliance_rate": 1.0,
+      "duplicate_result_rate": 0.0,
+      "restricted_data_leakage_rate": 0.0
+    },
+    "out_of_domain": {
+      "k": 5,
+      "query_count": 1,
+      "evaluable_query_count": 0,
+      "failed_query_count": 0,
+      "precision_at_k": 0.0,
+      "precision_over_returned": 0.0,
+      "recall_at_k": 0.0,
+      "max_achievable_recall_at_k": 0.0,
+      "f1_at_k": 0.0,
+      "mrr": 0.0,
+      "hit_rate_at_k": 0.0,
+      "ndcg_at_k": 0.0,
+      "empty_result_rate": 1.0,
+      "correct_abstention_rate": 1.0,
+      "incorrect_abstention_rate": 0.0,
+      "filter_compliance_rate": 1.0,
+      "duplicate_result_rate": 0.0,
+      "restricted_data_leakage_rate": 0.0
+    },
+    "python": {
+      "k": 5,
+      "query_count": 1,
+      "evaluable_query_count": 1,
+      "failed_query_count": 0,
+      "precision_at_k": 0.2,
+      "precision_over_returned": 0.25,
+      "recall_at_k": 1.0,
+      "max_achievable_recall_at_k": 1.0,
+      "f1_at_k": 0.333333,
+      "mrr": 1.0,
+      "hit_rate_at_k": 1.0,
+      "ndcg_at_k": 1.0,
+      "empty_result_rate": 0.0,
+      "correct_abstention_rate": null,
+      "incorrect_abstention_rate": 0.0,
+      "filter_compliance_rate": 1.0,
+      "duplicate_result_rate": 0.0,
+      "restricted_data_leakage_rate": 0.0
+    },
+    "rag_vector_db": {
+      "k": 5,
+      "query_count": 2,
+      "evaluable_query_count": 2,
+      "failed_query_count": 0,
+      "precision_at_k": 0.3,
+      "precision_over_returned": 0.3,
+      "recall_at_k": 1.0,
+      "max_achievable_recall_at_k": 1.0,
+      "f1_at_k": 0.452381,
+      "mrr": 1.0,
+      "hit_rate_at_k": 1.0,
+      "ndcg_at_k": 1.0,
+      "empty_result_rate": 0.0,
+      "correct_abstention_rate": null,
+      "incorrect_abstention_rate": 0.0,
+      "filter_compliance_rate": 1.0,
+      "duplicate_result_rate": 0.0,
+      "restricted_data_leakage_rate": 0.0
+    },
+    "sql_databases": {
+      "k": 5,
+      "query_count": 1,
+      "evaluable_query_count": 1,
+      "failed_query_count": 0,
+      "precision_at_k": 0.4,
+      "precision_over_returned": 0.4,
+      "recall_at_k": 1.0,
+      "max_achievable_recall_at_k": 1.0,
+      "f1_at_k": 0.571429,
+      "mrr": 1.0,
+      "hit_rate_at_k": 1.0,
+      "ndcg_at_k": 1.0,
+      "empty_result_rate": 0.0,
+      "correct_abstention_rate": null,
+      "incorrect_abstention_rate": 0.0,
+      "filter_compliance_rate": 1.0,
+      "duplicate_result_rate": 0.0,
+      "restricted_data_leakage_rate": 0.0
+    }
+  },
+  "threshold_sweep_dev": [],
+  "selected_dev_threshold": null,
+  "held_out_at_selected_threshold": {
+    "min_similarity": null,
+    "k": 5,
+    "split": "held_out",
+    "precision_at_k": 0.311111,
+    "recall_at_k": 0.944444,
+    "f1_at_k": 0.453704,
+    "mrr": 1.0,
+    "ndcg_at_k": 0.980693,
+    "hit_rate_at_k": 1.0,
+    "empty_result_rate": 0.1,
+    "correct_abstention_count": 1,
+    "incorrect_abstention_count": 0
+  },
+  "latency_summary": {
+    "percentile_method": "linear_interpolation_sorted_index",
+    "is_live_measurement": true,
+    "mean_total_ms": 6351.62,
+    "median_total_ms": 1095.78,
+    "p95_total_ms": 29305.78,
+    "max_total_ms": 51156.01,
+    "cold_cache_count": 10,
+    "warm_cache_count": 0,
+    "cold_cache_mean_ms": 6351.62,
+    "warm_cache_mean_ms": 0.0,
+    "cache_hit_rate": 0.0
+  },
+  "security_summary": {
+    "filter_compliance_rate": 1.0,
+    "restricted_data_leakage_rate": 0.0,
+    "postgres_bypassrls_limitation_documented": true
+  },
+  "error_analysis": [
+    {
+      "evaluation_id": "rbench_05",
+      "error_category": "missing_relevant_records_at_5",
+      "root_cause_type": "embedding_relevance_problem",
+      "details": "Recall@5 (0.500) < ceiling (1.000)."
+    }
+  ],
+  "per_query_results": [
+    {
+      "evaluation_id": "rbench_05",
+      "split": "held_out",
+      "query_category": "genai_llm",
+      "retrieval_purpose": "internal_assessment",
+      "expected_empty_result": false,
+      "returned_count": 10,
+      "relevant_count": 2,
+      "correct_abstention": null,
+      "incorrect_abstention": false,
+      "retrieval_failed": false,
+      "error_message": null,
+      "filter_compliant": true,
+      "duplicate_count": 0,
+      "leakage_detected": false,
+      "query_embedding_duration_ms": 1685.39,
+      "db_search_duration_ms": 893.4,
+      "context_build_duration_ms": 20.26,
+      "total_duration_ms": 2599.94,
+      "cache_hit": false,
+      "external_api_requests": 1,
+      "ranked_items": [
+        {
+          "rank": 1,
+          "source_id": "q_dsm_0383a37c909e",
+          "similarity": 0.769751,
+          "skill": "text_classification",
+          "domain": "generative_ai",
+          "difficulty": "medium",
+          "role_tags": [
+            "Generative AI Developer",
+            "Python Developer"
+          ],
+          "relevance_grade": 2
+        },
+        {
+          "rank": 2,
+          "source_id": "q_dsm_19fe08ff17ce",
+          "similarity": 0.602463,
+          "skill": "classification",
+          "domain": "generative_ai",
+          "difficulty": "easy",
+          "role_tags": [
+            "Generative AI Developer",
+            "Python Developer"
+          ],
+          "relevance_grade": 0
+        },
+        {
+          "rank": 3,
+          "source_id": "q_dsm_2ad561f62666",
+          "similarity": 0.596442,
+          "skill": "classification",
+          "domain": "generative_ai",
+          "difficulty": "easy",
+          "role_tags": [
+            "Generative AI Developer",
+            "Python Developer"
+          ],
+          "relevance_grade": 0
+        },
+        {
+          "rank": 4,
+          "source_id": "q_dsm_03fdad4e7456",
+          "similarity": 0.590774,
+          "skill": "feature_selection",
+          "domain": "generative_ai",
+          "difficulty": "medium",
+          "role_tags": [
+            "Generative AI Developer",
+            "Python Developer"
+          ],
+          "relevance_grade": 0
+        },
+        {
+          "rank": 5,
+          "source_id": "q_dsm_20f931f3a75b",
+          "similarity": 0.588475,
+          "skill": "classification",
+          "domain": "generative_ai",
+          "difficulty": "easy",
+          "role_tags": [
+            "Generative AI Developer",
+            "Python Developer"
+          ],
+          "relevance_grade": 0
+        },
+        {
+          "rank": 6,
+          "source_id": "q_dsm_06d016726c52",
+          "similarity": 0.57526,
+          "skill": "classification",
+          "domain": "generative_ai",
+          "difficulty": "easy",
+          "role_tags": [
+            "Generative AI Developer",
+            "Python Developer"
+          ],
+          "relevance_grade": 0
+        },
+        {
+          "rank": 7,
+          "source_id": "q_dsm_03dd27dae2c2",
+          "similarity": 0.570535,
+          "skill": "recommender_systems",
+          "domain": "generative_ai",
+          "difficulty": "medium",
+          "role_tags": [
+            "Generative AI Developer",
+            "Python Developer"
+          ],
+          "relevance_grade": 0
+        },
+        {
+          "rank": 8,
+          "source_id": "q_dsm_09f1ebce6c46",
+          "similarity": 0.567808,
+          "skill": "classification",
+          "domain": "generative_ai",
+          "difficulty": "medium",
+          "role_tags": [
+            "Generative AI Developer",
+            "Python Developer"
+          ],
+          "relevance_grade": 1
+        },
+        {
+          "rank": 9,
+          "source_id": "q_dsm_5b5c09869ae4",
+          "similarity": 0.563554,
+          "skill": "decision_trees",
+          "domain": "generative_ai",
+          "difficulty": "easy",
+          "role_tags": [
+            "Generative AI Developer",
+            "Python Developer"
+          ],
+          "relevance_grade": 0
+        },
+        {
+          "rank": 10,
+          "source_id": "q_dsm_017e2fc050fc",
+          "similarity": 0.561008,
+          "skill": "feature_selection",
+          "domain": "generative_ai",
+          "difficulty": "medium",
+          "role_tags": [
+            "Generative AI Developer",
+            "Python Developer"
+          ],
+          "relevance_grade": 0
+        }
+      ],
+      "metrics_by_k": {
+        "1": {
+          "precision_at_k": 1.0,
+          "precision_over_returned": 1.0,
+          "recall_at_k": 0.5,
+          "max_achievable_recall_at_k": 0.5,
+          "f1_at_k": 0.666667,
+          "reciprocal_rank": 1.0,
+          "hit_rate_at_k": 1.0,
+          "dcg_at_k": 3.0,
+          "ndcg_at_k": 1.0
+        },
+        "3": {
+          "precision_at_k": 0.333333,
+          "precision_over_returned": 0.333333,
+          "recall_at_k": 0.5,
+          "max_achievable_recall_at_k": 1.0,
+          "f1_at_k": 0.4,
+          "reciprocal_rank": 1.0,
+          "hit_rate_at_k": 1.0,
+          "dcg_at_k": 3.0,
+          "ndcg_at_k": 0.826235
+        },
+        "5": {
+          "precision_at_k": 0.2,
+          "precision_over_returned": 0.2,
+          "recall_at_k": 0.5,
+          "max_achievable_recall_at_k": 1.0,
+          "f1_at_k": 0.285714,
+          "reciprocal_rank": 1.0,
+          "hit_rate_at_k": 1.0,
+          "dcg_at_k": 3.0,
+          "ndcg_at_k": 0.826235
+        },
+        "10": {
+          "precision_at_k": 0.2,
+          "precision_over_returned": 0.2,
+          "recall_at_k": 1.0,
+          "max_achievable_recall_at_k": 1.0,
+          "f1_at_k": 0.333333,
+          "reciprocal_rank": 1.0,
+          "hit_rate_at_k": 1.0,
+          "dcg_at_k": 3.315465,
+          "ndcg_at_k": 0.913117
+        }
+      }
+    },
+    {
+      "evaluation_id": "rbench_09",
+      "split": "held_out",
+      "query_category": "rag_vector_db",
+      "retrieval_purpose": "candidate_question",
+      "expected_empty_result": false,
+      "returned_count": 10,
+      "relevant_count": 1,
+      "correct_abstention": null,
+      "incorrect_abstention": false,
+      "retrieval_failed": false,
+      "error_message": null,
+      "filter_compliant": true,
+      "duplicate_count": 0,
+      "leakage_detected": false,
+      "query_embedding_duration_ms": 584.27,
+      "db_search_duration_ms": 624.73,
+      "context_build_duration_ms": 9.0,
+      "total_duration_ms": 1218.24,
+      "cache_hit": false,
+      "external_api_requests": 1,
+      "ranked_items": [
+        {
+          "rank": 1,
+          "source_id": "q_gai_7b336938a16f",
+          "similarity": 0.768632,
+          "skill": "embeddings",
+          "domain": "rag_vector_db",
+          "difficulty": "medium",
+          "role_tags": [
+            "Generative AI Developer",
+            "Python Developer"
+          ],
+          "relevance_grade": 2
+        },
+        {
+          "rank": 2,
+          "source_id": "q_gai_e795cbf1286d",
+          "similarity": 0.677999,
+          "skill": "embeddings",
+          "domain": "rag_vector_db",
+          "difficulty": "medium",
+          "role_tags": [
+            "Generative AI Developer",
+            "Python Developer"
+          ],
+          "relevance_grade": 0
+        },
+        {
+          "rank": 3,
+          "source_id": "q_gai_f087c51484cc",
+          "similarity": 0.676477,
+          "skill": "embeddings",
+          "domain": "rag_vector_db",
+          "difficulty": "medium",
+          "role_tags": [
+            "Generative AI Developer",
+            "Python Developer"
+          ],
+          "relevance_grade": 0
+        },
+        {
+          "rank": 4,
+          "source_id": "q_gai_e1c655d52cc8",
+          "similarity": 0.665217,
+          "skill": "embeddings",
+          "domain": "rag_vector_db",
+          "difficulty": "medium",
+          "role_tags": [
+            "Generative AI Developer",
+            "Python Developer"
+          ],
+          "relevance_grade": 0
+        },
+        {
+          "rank": 5,
+          "source_id": "q_gai_00005d8f11df",
+          "similarity": 0.658863,
+          "skill": "embeddings",
+          "domain": "rag_vector_db",
+          "difficulty": "medium",
+          "role_tags": [
+            "Generative AI Developer",
+            "Python Developer"
+          ],
+          "relevance_grade": 0
+        },
+        {
+          "rank": 6,
+          "source_id": "q_gai_08f9b9162a06",
+          "similarity": 0.658054,
+          "skill": "embeddings",
+          "domain": "rag_vector_db",
+          "difficulty": "medium",
+          "role_tags": [
+            "Generative AI Developer",
+            "Python Developer"
+          ],
+          "relevance_grade": 0
+        },
+        {
+          "rank": 7,
+          "source_id": "q_gai_7738ed488d89",
+          "similarity": 0.654626,
+          "skill": "embeddings",
+          "domain": "rag_vector_db",
+          "difficulty": "medium",
+          "role_tags": [
+            "Generative AI Developer",
+            "Python Developer"
+          ],
+          "relevance_grade": 0
+        },
+        {
+          "rank": 8,
+          "source_id": "q_gai_d3cdb36cf1b8",
+          "similarity": 0.646478,
+          "skill": "embeddings",
+          "domain": "rag_vector_db",
+          "difficulty": "medium",
+          "role_tags": [
+            "Generative AI Developer",
+            "Python Developer"
+          ],
+          "relevance_grade": 0
+        },
+        {
+          "rank": 9,
+          "source_id": "q_gai_ee924bc21d2c",
+          "similarity": 0.641628,
+          "skill": "embeddings",
+          "domain": "rag_vector_db",
+          "difficulty": "medium",
+          "role_tags": [
+            "Generative AI Developer",
+            "Python Developer"
+          ],
+          "relevance_grade": 0
+        },
+        {
+          "rank": 10,
+          "source_id": "q_gai_75f79b95e316",
+          "similarity": 0.639382,
+          "skill": "embeddings",
+          "domain": "rag_vector_db",
+          "difficulty": "medium",
+          "role_tags": [
+            "Generative AI Developer",
+            "Python Developer"
+          ],
+          "relevance_grade": 0
+        }
+      ],
+      "metrics_by_k": {
+        "1": {
+          "precision_at_k": 1.0,
+          "precision_over_returned": 1.0,
+          "recall_at_k": 1.0,
+          "max_achievable_recall_at_k": 1.0,
+          "f1_at_k": 1.0,
+          "reciprocal_rank": 1.0,
+          "hit_rate_at_k": 1.0,
+          "dcg_at_k": 3.0,
+          "ndcg_at_k": 1.0
+        },
+        "3": {
+          "precision_at_k": 0.333333,
+          "precision_over_returned": 0.333333,
+          "recall_at_k": 1.0,
+          "max_achievable_recall_at_k": 1.0,
+          "f1_at_k": 0.5,
+          "reciprocal_rank": 1.0,
+          "hit_rate_at_k": 1.0,
+          "dcg_at_k": 3.0,
+          "ndcg_at_k": 1.0
+        },
+        "5": {
+          "precision_at_k": 0.2,
+          "precision_over_returned": 0.2,
+          "recall_at_k": 1.0,
+          "max_achievable_recall_at_k": 1.0,
+          "f1_at_k": 0.333333,
+          "reciprocal_rank": 1.0,
+          "hit_rate_at_k": 1.0,
+          "dcg_at_k": 3.0,
+          "ndcg_at_k": 1.0
+        },
+        "10": {
+          "precision_at_k": 0.1,
+          "precision_over_returned": 0.1,
+          "recall_at_k": 1.0,
+          "max_achievable_recall_at_k": 1.0,
+          "f1_at_k": 0.181818,
+          "reciprocal_rank": 1.0,
+          "hit_rate_at_k": 1.0,
+          "dcg_at_k": 3.0,
+          "ndcg_at_k": 1.0
+        }
+      }
+    },
+    {
+      "evaluation_id": "rbench_10",
+      "split": "held_out",
+      "query_category": "rag_vector_db",
+      "retrieval_purpose": "internal_assessment",
+      "expected_empty_result": false,
+      "returned_count": 10,
+      "relevant_count": 2,
+      "correct_abstention": null,
+      "incorrect_abstention": false,
+      "retrieval_failed": false,
+      "error_message": null,
+      "filter_compliant": true,
+      "duplicate_count": 0,
+      "leakage_detected": false,
+      "query_embedding_duration_ms": 389.51,
+      "db_search_duration_ms": 653.02,
+      "context_build_duration_ms": 15.98,
+      "total_duration_ms": 1058.7,
+      "cache_hit": false,
+      "external_api_requests": 1,
+      "ranked_items": [
+        {
+          "rank": 1,
+          "source_id": "q_gai_e1c655d52cc8",
+          "similarity": 0.780177,
+          "skill": "embeddings",
+          "domain": "rag_vector_db",
+          "difficulty": "medium",
+          "role_tags": [
+            "Generative AI Developer",
+            "Python Developer"
+          ],
+          "relevance_grade": 2
+        },
+        {
+          "rank": 2,
+          "source_id": "q_gai_e795cbf1286d",
+          "similarity": 0.728051,
+          "skill": "embeddings",
+          "domain": "rag_vector_db",
+          "difficulty": "medium",
+          "role_tags": [
+            "Generative AI Developer",
+            "Python Developer"
+          ],
+          "relevance_grade": 1
+        },
+        {
+          "rank": 3,
+          "source_id": "q_gai_7b336938a16f",
+          "similarity": 0.677703,
+          "skill": "embeddings",
+          "domain": "rag_vector_db",
+          "difficulty": "medium",
+          "role_tags": [
+            "Generative AI Developer",
+            "Python Developer"
+          ],
+          "relevance_grade": 0
+        },
+        {
+          "rank": 4,
+          "source_id": "q_gai_ee924bc21d2c",
+          "similarity": 0.676035,
+          "skill": "embeddings",
+          "domain": "rag_vector_db",
+          "difficulty": "medium",
+          "role_tags": [
+            "Generative AI Developer",
+            "Python Developer"
+          ],
+          "relevance_grade": 0
+        },
+        {
+          "rank": 5,
+          "source_id": "q_gai_08f9b9162a06",
+          "similarity": 0.675898,
+          "skill": "embeddings",
+          "domain": "rag_vector_db",
+          "difficulty": "medium",
+          "role_tags": [
+            "Generative AI Developer",
+            "Python Developer"
+          ],
+          "relevance_grade": 0
+        },
+        {
+          "rank": 6,
+          "source_id": "q_gai_f087c51484cc",
+          "similarity": 0.675772,
+          "skill": "embeddings",
+          "domain": "rag_vector_db",
+          "difficulty": "medium",
+          "role_tags": [
+            "Generative AI Developer",
+            "Python Developer"
+          ],
+          "relevance_grade": 0
+        },
+        {
+          "rank": 7,
+          "source_id": "q_gai_c5c4e9e093ce",
+          "similarity": 0.673768,
+          "skill": "embeddings",
+          "domain": "rag_vector_db",
+          "difficulty": "medium",
+          "role_tags": [
+            "Generative AI Developer",
+            "Python Developer"
+          ],
+          "relevance_grade": 0
+        },
+        {
+          "rank": 8,
+          "source_id": "q_gai_75f79b95e316",
+          "similarity": 0.665609,
+          "skill": "embeddings",
+          "domain": "rag_vector_db",
+          "difficulty": "medium",
+          "role_tags": [
+            "Generative AI Developer",
+            "Python Developer"
+          ],
+          "relevance_grade": 0
+        },
+        {
+          "rank": 9,
+          "source_id": "q_gai_00005d8f11df",
+          "similarity": 0.658744,
+          "skill": "embeddings",
+          "domain": "rag_vector_db",
+          "difficulty": "medium",
+          "role_tags": [
+            "Generative AI Developer",
+            "Python Developer"
+          ],
+          "relevance_grade": 0
+        },
+        {
+          "rank": 10,
+          "source_id": "q_gai_7738ed488d89",
+          "similarity": 0.657996,
+          "skill": "embeddings",
+          "domain": "rag_vector_db",
+          "difficulty": "medium",
+          "role_tags": [
+            "Generative AI Developer",
+            "Python Developer"
+          ],
+          "relevance_grade": 0
+        }
+      ],
+      "metrics_by_k": {
+        "1": {
+          "precision_at_k": 1.0,
+          "precision_over_returned": 1.0,
+          "recall_at_k": 0.5,
+          "max_achievable_recall_at_k": 0.5,
+          "f1_at_k": 0.666667,
+          "reciprocal_rank": 1.0,
+          "hit_rate_at_k": 1.0,
+          "dcg_at_k": 3.0,
+          "ndcg_at_k": 1.0
+        },
+        "3": {
+          "precision_at_k": 0.666667,
+          "precision_over_returned": 0.666667,
+          "recall_at_k": 1.0,
+          "max_achievable_recall_at_k": 1.0,
+          "f1_at_k": 0.8,
+          "reciprocal_rank": 1.0,
+          "hit_rate_at_k": 1.0,
+          "dcg_at_k": 3.63093,
+          "ndcg_at_k": 1.0
+        },
+        "5": {
+          "precision_at_k": 0.4,
+          "precision_over_returned": 0.4,
+          "recall_at_k": 1.0,
+          "max_achievable_recall_at_k": 1.0,
+          "f1_at_k": 0.571429,
+          "reciprocal_rank": 1.0,
+          "hit_rate_at_k": 1.0,
+          "dcg_at_k": 3.63093,
+          "ndcg_at_k": 1.0
+        },
+        "10": {
+          "precision_at_k": 0.2,
+          "precision_over_returned": 0.2,
+          "recall_at_k": 1.0,
+          "max_achievable_recall_at_k": 1.0,
+          "f1_at_k": 0.333333,
+          "reciprocal_rank": 1.0,
+          "hit_rate_at_k": 1.0,
+          "dcg_at_k": 3.63093,
+          "ndcg_at_k": 1.0
+        }
+      }
+    },
+    {
+      "evaluation_id": "rbench_14",
+      "split": "held_out",
+      "query_category": "python",
+      "retrieval_purpose": "candidate_question",
+      "expected_empty_result": false,
+      "returned_count": 4,
+      "relevant_count": 1,
+      "correct_abstention": null,
+      "incorrect_abstention": false,
+      "retrieval_failed": false,
+      "error_message": null,
+      "filter_compliant": true,
+      "duplicate_count": 0,
+      "leakage_detected": false,
+      "query_embedding_duration_ms": 378.71,
+      "db_search_duration_ms": 631.96,
+      "context_build_duration_ms": 1.27,
+      "total_duration_ms": 1012.09,
+      "cache_hit": false,
+      "external_api_requests": 1,
+      "ranked_items": [
+        {
+          "rank": 1,
+          "source_id": "q_cp_f9b155fe0087",
+          "similarity": 0.753944,
+          "skill": "python",
+          "domain": "python",
+          "difficulty": "hard",
+          "role_tags": [
+            "Python Developer",
+            "Generative AI Developer",
+            "Software Engineer"
+          ],
+          "relevance_grade": 2
+        },
+        {
+          "rank": 2,
+          "source_id": "q_cp_35777ae7f207",
+          "similarity": 0.588607,
+          "skill": "python",
+          "domain": "python",
+          "difficulty": "hard",
+          "role_tags": [
+            "Python Developer",
+            "Generative AI Developer",
+            "Software Engineer"
+          ],
+          "relevance_grade": 0
+        },
+        {
+          "rank": 3,
+          "source_id": "q_cp_83250af16317",
+          "similarity": 0.576119,
+          "skill": "python",
+          "domain": "python",
+          "difficulty": "hard",
+          "role_tags": [
+            "Python Developer",
+            "Generative AI Developer",
+            "Software Engineer"
+          ],
+          "relevance_grade": 0
+        },
+        {
+          "rank": 4,
+          "source_id": "q_cp_bde04e48a52e",
+          "similarity": 0.534443,
+          "skill": "python",
+          "domain": "python",
+          "difficulty": "hard",
+          "role_tags": [
+            "Python Developer",
+            "Generative AI Developer",
+            "Software Engineer"
+          ],
+          "relevance_grade": 0
+        }
+      ],
+      "metrics_by_k": {
+        "1": {
+          "precision_at_k": 1.0,
+          "precision_over_returned": 1.0,
+          "recall_at_k": 1.0,
+          "max_achievable_recall_at_k": 1.0,
+          "f1_at_k": 1.0,
+          "reciprocal_rank": 1.0,
+          "hit_rate_at_k": 1.0,
+          "dcg_at_k": 3.0,
+          "ndcg_at_k": 1.0
+        },
+        "3": {
+          "precision_at_k": 0.333333,
+          "precision_over_returned": 0.333333,
+          "recall_at_k": 1.0,
+          "max_achievable_recall_at_k": 1.0,
+          "f1_at_k": 0.5,
+          "reciprocal_rank": 1.0,
+          "hit_rate_at_k": 1.0,
+          "dcg_at_k": 3.0,
+          "ndcg_at_k": 1.0
+        },
+        "5": {
+          "precision_at_k": 0.2,
+          "precision_over_returned": 0.25,
+          "recall_at_k": 1.0,
+          "max_achievable_recall_at_k": 1.0,
+          "f1_at_k": 0.333333,
+          "reciprocal_rank": 1.0,
+          "hit_rate_at_k": 1.0,
+          "dcg_at_k": 3.0,
+          "ndcg_at_k": 1.0
+        },
+        "10": {
+          "precision_at_k": 0.1,
+          "precision_over_returned": 0.25,
+          "recall_at_k": 1.0,
+          "max_achievable_recall_at_k": 1.0,
+          "f1_at_k": 0.181818,
+          "reciprocal_rank": 1.0,
+          "hit_rate_at_k": 1.0,
+          "dcg_at_k": 3.0,
+          "ndcg_at_k": 1.0
+        }
+      }
+    },
+    {
+      "evaluation_id": "rbench_18",
+      "split": "held_out",
+      "query_category": "langchain_langgraph_mcp",
+      "retrieval_purpose": "candidate_question",
+      "expected_empty_result": false,
+      "returned_count": 10,
+      "relevant_count": 1,
+      "correct_abstention": null,
+      "incorrect_abstention": false,
+      "retrieval_failed": false,
+      "error_message": null,
+      "filter_compliant": true,
+      "duplicate_count": 0,
+      "leakage_detected": false,
+      "query_embedding_duration_ms": 400.4,
+      "db_search_duration_ms": 612.41,
+      "context_build_duration_ms": 5.46,
+      "total_duration_ms": 1018.42,
+      "cache_hit": false,
+      "external_api_requests": 1,
+      "ranked_items": [
+        {
+          "rank": 1,
+          "source_id": "q_cur_bf68b44ef6b0",
+          "similarity": 0.808168,
+          "skill": "langchain",
+          "domain": "langchain_langgraph_mcp",
+          "difficulty": "easy",
+          "role_tags": [
+            "Generative AI Developer",
+            "Python Developer"
+          ],
+          "relevance_grade": 2
+        },
+        {
+          "rank": 2,
+          "source_id": "q_cur_ad623c6c795a",
+          "similarity": 0.618443,
+          "skill": "mcp",
+          "domain": "langchain_langgraph_mcp",
+          "difficulty": "medium",
+          "role_tags": [
+            "Generative AI Developer",
+            "Software Engineer"
+          ],
+          "relevance_grade": 0
+        },
+        {
+          "rank": 3,
+          "source_id": "q_cur_d6cf60dd7026",
+          "similarity": 0.614833,
+          "skill": "langgraph",
+          "domain": "langchain_langgraph_mcp",
+          "difficulty": "medium",
+          "role_tags": [
+            "Generative AI Developer",
+            "Python Developer"
+          ],
+          "relevance_grade": 0
+        },
+        {
+          "rank": 4,
+          "source_id": "q_cp_d1e0e8123039",
+          "similarity": 0.59545,
+          "skill": "generative_ai",
+          "domain": "generative_ai",
+          "difficulty": "medium",
+          "role_tags": [
+            "Generative AI Developer",
+            "Software Engineer"
+          ],
+          "relevance_grade": 0
+        },
+        {
+          "rank": 5,
+          "source_id": "q_cp_30f052b01ab6",
+          "similarity": 0.592345,
+          "skill": "generative_ai",
+          "domain": "generative_ai",
+          "difficulty": "easy",
+          "role_tags": [
+            "Generative AI Developer",
+            "Software Engineer"
+          ],
+          "relevance_grade": 0
+        },
+        {
+          "rank": 6,
+          "source_id": "q_cp_35777ae7f207",
+          "similarity": 0.588345,
+          "skill": "python",
+          "domain": "python",
+          "difficulty": "hard",
+          "role_tags": [
+            "Python Developer",
+            "Generative AI Developer",
+            "Software Engineer"
+          ],
+          "relevance_grade": 0
+        },
+        {
+          "rank": 7,
+          "source_id": "q_cur_3dbfd46cd25c",
+          "similarity": 0.587707,
+          "skill": "langgraph",
+          "domain": "langchain_langgraph_mcp",
+          "difficulty": "hard",
+          "role_tags": [
+            "Generative AI Developer"
+          ],
+          "relevance_grade": 0
+        },
+        {
+          "rank": 8,
+          "source_id": "q_cur_2071953a288c",
+          "similarity": 0.573861,
+          "skill": "fastapi",
+          "domain": "rest_apis_fastapi",
+          "difficulty": "easy",
+          "role_tags": [
+            "Python Developer",
+            "Full Stack Developer",
+            "Software Engineer"
+          ],
+          "relevance_grade": 0
+        },
+        {
+          "rank": 9,
+          "source_id": "q_cur_497aa100222e",
+          "similarity": 0.57229,
+          "skill": "docker",
+          "domain": "git_docker_deployment",
+          "difficulty": "medium",
+          "role_tags": [
+            "Software Engineer",
+            "Python Developer",
+            "Java Developer"
+          ],
+          "relevance_grade": 0
+        },
+        {
+          "rank": 10,
+          "source_id": "q_cp_83250af16317",
+          "similarity": 0.570991,
+          "skill": "python",
+          "domain": "python",
+          "difficulty": "hard",
+          "role_tags": [
+            "Python Developer",
+            "Generative AI Developer",
+            "Software Engineer"
+          ],
+          "relevance_grade": 0
+        }
+      ],
+      "metrics_by_k": {
+        "1": {
+          "precision_at_k": 1.0,
+          "precision_over_returned": 1.0,
+          "recall_at_k": 1.0,
+          "max_achievable_recall_at_k": 1.0,
+          "f1_at_k": 1.0,
+          "reciprocal_rank": 1.0,
+          "hit_rate_at_k": 1.0,
+          "dcg_at_k": 3.0,
+          "ndcg_at_k": 1.0
+        },
+        "3": {
+          "precision_at_k": 0.333333,
+          "precision_over_returned": 0.333333,
+          "recall_at_k": 1.0,
+          "max_achievable_recall_at_k": 1.0,
+          "f1_at_k": 0.5,
+          "reciprocal_rank": 1.0,
+          "hit_rate_at_k": 1.0,
+          "dcg_at_k": 3.0,
+          "ndcg_at_k": 1.0
+        },
+        "5": {
+          "precision_at_k": 0.2,
+          "precision_over_returned": 0.2,
+          "recall_at_k": 1.0,
+          "max_achievable_recall_at_k": 1.0,
+          "f1_at_k": 0.333333,
+          "reciprocal_rank": 1.0,
+          "hit_rate_at_k": 1.0,
+          "dcg_at_k": 3.0,
+          "ndcg_at_k": 1.0
+        },
+        "10": {
+          "precision_at_k": 0.1,
+          "precision_over_returned": 0.1,
+          "recall_at_k": 1.0,
+          "max_achievable_recall_at_k": 1.0,
+          "f1_at_k": 0.181818,
+          "reciprocal_rank": 1.0,
+          "hit_rate_at_k": 1.0,
+          "dcg_at_k": 3.0,
+          "ndcg_at_k": 1.0
+        }
+      }
+    },
+    {
+      "evaluation_id": "rbench_21",
+      "split": "held_out",
+      "query_category": "fastapi_rest_apis",
+      "retrieval_purpose": "candidate_question",
+      "expected_empty_result": false,
+      "returned_count": 10,
+      "relevant_count": 2,
+      "correct_abstention": null,
+      "incorrect_abstention": false,
+      "retrieval_failed": false,
+      "error_message": null,
+      "filter_compliant": true,
+      "duplicate_count": 0,
+      "leakage_detected": false,
+      "query_embedding_duration_ms": 402.95,
+      "db_search_duration_ms": 548.07,
+      "context_build_duration_ms": 6.15,
+      "total_duration_ms": 957.32,
+      "cache_hit": false,
+      "external_api_requests": 1,
+      "ranked_items": [
+        {
+          "rank": 1,
+          "source_id": "q_cp_63f0240c48f3",
+          "similarity": 0.722789,
+          "skill": "rest_apis",
+          "domain": "rest_apis_fastapi",
+          "difficulty": "hard",
+          "role_tags": [
+            "Python Developer",
+            "Full Stack Developer",
+            "Software Engineer"
+          ],
+          "relevance_grade": 2
+        },
+        {
+          "rank": 2,
+          "source_id": "q_cp_f67a41ab7a0f",
+          "similarity": 0.589802,
+          "skill": "rest_apis",
+          "domain": "rest_apis_fastapi",
+          "difficulty": "hard",
+          "role_tags": [
+            "Python Developer",
+            "Full Stack Developer",
+            "Software Engineer"
+          ],
+          "relevance_grade": 1
+        },
+        {
+          "rank": 3,
+          "source_id": "q_cp_e374a01b604b",
+          "similarity": 0.524104,
+          "skill": "rest_apis",
+          "domain": "rest_apis_fastapi",
+          "difficulty": "easy",
+          "role_tags": [
+            "Python Developer",
+            "Full Stack Developer",
+            "Software Engineer"
+          ],
+          "relevance_grade": 0
+        },
+        {
+          "rank": 4,
+          "source_id": "q_cp_dcc547974c7a",
+          "similarity": 0.522989,
+          "skill": "rest_apis",
+          "domain": "rest_apis_fastapi",
+          "difficulty": "hard",
+          "role_tags": [
+            "Python Developer",
+            "Full Stack Developer",
+            "Software Engineer"
+          ],
+          "relevance_grade": 0
+        },
+        {
+          "rank": 5,
+          "source_id": "q_cp_734601b536c5",
+          "similarity": 0.515758,
+          "skill": "rest_apis",
+          "domain": "rest_apis_fastapi",
+          "difficulty": "easy",
+          "role_tags": [
+            "Python Developer",
+            "Full Stack Developer",
+            "Software Engineer"
+          ],
+          "relevance_grade": 0
+        },
+        {
+          "rank": 6,
+          "source_id": "q_cp_b49ea84e9162",
+          "similarity": 0.513204,
+          "skill": "rest_apis",
+          "domain": "rest_apis_fastapi",
+          "difficulty": "medium",
+          "role_tags": [
+            "Python Developer",
+            "Full Stack Developer",
+            "Software Engineer"
+          ],
+          "relevance_grade": 0
+        },
+        {
+          "rank": 7,
+          "source_id": "q_cp_c474d391e1e6",
+          "similarity": 0.512501,
+          "skill": "rest_apis",
+          "domain": "rest_apis_fastapi",
+          "difficulty": "easy",
+          "role_tags": [
+            "Python Developer",
+            "Full Stack Developer",
+            "Software Engineer"
+          ],
+          "relevance_grade": 0
+        },
+        {
+          "rank": 8,
+          "source_id": "q_cp_6387e92fdb4f",
+          "similarity": 0.509676,
+          "skill": "rest_apis",
+          "domain": "rest_apis_fastapi",
+          "difficulty": "medium",
+          "role_tags": [
+            "Python Developer",
+            "Full Stack Developer",
+            "Software Engineer"
+          ],
+          "relevance_grade": 0
+        },
+        {
+          "rank": 9,
+          "source_id": "q_cp_6742ae3e3f51",
+          "similarity": 0.505017,
+          "skill": "rest_apis",
+          "domain": "rest_apis_fastapi",
+          "difficulty": "easy",
+          "role_tags": [
+            "Python Developer",
+            "Full Stack Developer",
+            "Software Engineer"
+          ],
+          "relevance_grade": 0
+        },
+        {
+          "rank": 10,
+          "source_id": "q_cur_2071953a288c",
+          "similarity": 0.483283,
+          "skill": "fastapi",
+          "domain": "rest_apis_fastapi",
+          "difficulty": "easy",
+          "role_tags": [
+            "Python Developer",
+            "Full Stack Developer",
+            "Software Engineer"
+          ],
+          "relevance_grade": 0
+        }
+      ],
+      "metrics_by_k": {
+        "1": {
+          "precision_at_k": 1.0,
+          "precision_over_returned": 1.0,
+          "recall_at_k": 0.5,
+          "max_achievable_recall_at_k": 0.5,
+          "f1_at_k": 0.666667,
+          "reciprocal_rank": 1.0,
+          "hit_rate_at_k": 1.0,
+          "dcg_at_k": 3.0,
+          "ndcg_at_k": 1.0
+        },
+        "3": {
+          "precision_at_k": 0.666667,
+          "precision_over_returned": 0.666667,
+          "recall_at_k": 1.0,
+          "max_achievable_recall_at_k": 1.0,
+          "f1_at_k": 0.8,
+          "reciprocal_rank": 1.0,
+          "hit_rate_at_k": 1.0,
+          "dcg_at_k": 3.63093,
+          "ndcg_at_k": 1.0
+        },
+        "5": {
+          "precision_at_k": 0.4,
+          "precision_over_returned": 0.4,
+          "recall_at_k": 1.0,
+          "max_achievable_recall_at_k": 1.0,
+          "f1_at_k": 0.571429,
+          "reciprocal_rank": 1.0,
+          "hit_rate_at_k": 1.0,
+          "dcg_at_k": 3.63093,
+          "ndcg_at_k": 1.0
+        },
+        "10": {
+          "precision_at_k": 0.2,
+          "precision_over_returned": 0.2,
+          "recall_at_k": 1.0,
+          "max_achievable_recall_at_k": 1.0,
+          "f1_at_k": 0.333333,
+          "reciprocal_rank": 1.0,
+          "hit_rate_at_k": 1.0,
+          "dcg_at_k": 3.63093,
+          "ndcg_at_k": 1.0
+        }
+      }
+    },
+    {
+      "evaluation_id": "rbench_23",
+      "split": "held_out",
+      "query_category": "java_oop",
+      "retrieval_purpose": "candidate_question",
+      "expected_empty_result": false,
+      "returned_count": 9,
+      "relevant_count": 1,
+      "correct_abstention": null,
+      "incorrect_abstention": false,
+      "retrieval_failed": false,
+      "error_message": null,
+      "filter_compliant": true,
+      "duplicate_count": 0,
+      "leakage_detected": false,
+      "query_embedding_duration_ms": 389.88,
+      "db_search_duration_ms": 564.7,
+      "context_build_duration_ms": 4.53,
+      "total_duration_ms": 959.26,
+      "cache_hit": false,
+      "external_api_requests": 1,
+      "ranked_items": [
+        {
+          "rank": 1,
+          "source_id": "q_cur_4b00e0c163c7",
+          "similarity": 0.783348,
+          "skill": "java_concurrency",
+          "domain": "java_oop",
+          "difficulty": "hard",
+          "role_tags": [
+            "Java Developer",
+            "Software Engineer"
+          ],
+          "relevance_grade": 2
+        },
+        {
+          "rank": 2,
+          "source_id": "q_cur_164f94506d4e",
+          "similarity": 0.635654,
+          "skill": "data_structures",
+          "domain": "dsa",
+          "difficulty": "easy",
+          "role_tags": [
+            "Software Engineer",
+            "Python Developer",
+            "Java Developer"
+          ],
+          "relevance_grade": 0
+        },
+        {
+          "rank": 3,
+          "source_id": "q_cur_dfcd210d3816",
+          "similarity": 0.597066,
+          "skill": "java_core",
+          "domain": "java_oop",
+          "difficulty": "medium",
+          "role_tags": [
+            "Java Developer",
+            "Software Engineer"
+          ],
+          "relevance_grade": 0
+        },
+        {
+          "rank": 4,
+          "source_id": "q_cur_c87c0538ae16",
+          "similarity": 0.529359,
+          "skill": "java_core",
+          "domain": "java_oop",
+          "difficulty": "easy",
+          "role_tags": [
+            "Java Developer",
+            "Software Engineer"
+          ],
+          "relevance_grade": 0
+        },
+        {
+          "rank": 5,
+          "source_id": "q_cur_eb69379e1a20",
+          "similarity": 0.524895,
+          "skill": "algorithms",
+          "domain": "dsa",
+          "difficulty": "hard",
+          "role_tags": [
+            "Software Engineer",
+            "Python Developer",
+            "Java Developer"
+          ],
+          "relevance_grade": 0
+        },
+        {
+          "rank": 6,
+          "source_id": "q_cur_60f7543d233d",
+          "similarity": 0.524043,
+          "skill": "algorithms",
+          "domain": "dsa",
+          "difficulty": "medium",
+          "role_tags": [
+            "Software Engineer",
+            "Python Developer",
+            "Java Developer"
+          ],
+          "relevance_grade": 0
+        },
+        {
+          "rank": 7,
+          "source_id": "q_cur_365579fd765f",
+          "similarity": 0.49666,
+          "skill": "spring_boot",
+          "domain": "spring_boot",
+          "difficulty": "medium",
+          "role_tags": [
+            "Java Developer",
+            "Full Stack Developer"
+          ],
+          "relevance_grade": 0
+        },
+        {
+          "rank": 8,
+          "source_id": "q_cur_ce2c84707b17",
+          "similarity": 0.467843,
+          "skill": "spring_boot",
+          "domain": "spring_boot",
+          "difficulty": "easy",
+          "role_tags": [
+            "Java Developer",
+            "Software Engineer"
+          ],
+          "relevance_grade": 0
+        },
+        {
+          "rank": 9,
+          "source_id": "q_cur_497aa100222e",
+          "similarity": 0.455224,
+          "skill": "docker",
+          "domain": "git_docker_deployment",
+          "difficulty": "medium",
+          "role_tags": [
+            "Software Engineer",
+            "Python Developer",
+            "Java Developer"
+          ],
+          "relevance_grade": 0
+        }
+      ],
+      "metrics_by_k": {
+        "1": {
+          "precision_at_k": 1.0,
+          "precision_over_returned": 1.0,
+          "recall_at_k": 1.0,
+          "max_achievable_recall_at_k": 1.0,
+          "f1_at_k": 1.0,
+          "reciprocal_rank": 1.0,
+          "hit_rate_at_k": 1.0,
+          "dcg_at_k": 3.0,
+          "ndcg_at_k": 1.0
+        },
+        "3": {
+          "precision_at_k": 0.333333,
+          "precision_over_returned": 0.333333,
+          "recall_at_k": 1.0,
+          "max_achievable_recall_at_k": 1.0,
+          "f1_at_k": 0.5,
+          "reciprocal_rank": 1.0,
+          "hit_rate_at_k": 1.0,
+          "dcg_at_k": 3.0,
+          "ndcg_at_k": 1.0
+        },
+        "5": {
+          "precision_at_k": 0.2,
+          "precision_over_returned": 0.2,
+          "recall_at_k": 1.0,
+          "max_achievable_recall_at_k": 1.0,
+          "f1_at_k": 0.333333,
+          "reciprocal_rank": 1.0,
+          "hit_rate_at_k": 1.0,
+          "dcg_at_k": 3.0,
+          "ndcg_at_k": 1.0
+        },
+        "10": {
+          "precision_at_k": 0.1,
+          "precision_over_returned": 0.111111,
+          "recall_at_k": 1.0,
+          "max_achievable_recall_at_k": 1.0,
+          "f1_at_k": 0.181818,
+          "reciprocal_rank": 1.0,
+          "hit_rate_at_k": 1.0,
+          "dcg_at_k": 3.0,
+          "ndcg_at_k": 1.0
+        }
+      }
+    },
+    {
+      "evaluation_id": "rbench_25",
+      "split": "held_out",
+      "query_category": "sql_databases",
+      "retrieval_purpose": "candidate_question",
+      "expected_empty_result": false,
+      "returned_count": 10,
+      "relevant_count": 2,
+      "correct_abstention": null,
+      "incorrect_abstention": false,
+      "retrieval_failed": false,
+      "error_message": null,
+      "filter_compliant": true,
+      "duplicate_count": 0,
+      "leakage_detected": false,
+      "query_embedding_duration_ms": 428.45,
+      "db_search_duration_ms": 692.65,
+      "context_build_duration_ms": 11.61,
+      "total_duration_ms": 1132.87,
+      "cache_hit": false,
+      "external_api_requests": 1,
+      "ranked_items": [
+        {
+          "rank": 1,
+          "source_id": "q_cp_e200cc204942",
+          "similarity": 0.747326,
+          "skill": "sql",
+          "domain": "sql_postgresql",
+          "difficulty": "medium",
+          "role_tags": [
+            "Python Developer",
+            "Full Stack Developer",
+            "Software Engineer"
+          ],
+          "relevance_grade": 2
+        },
+        {
+          "rank": 2,
+          "source_id": "q_cp_3aa33bbf0ce2",
+          "similarity": 0.600945,
+          "skill": "sql",
+          "domain": "sql_postgresql",
+          "difficulty": "hard",
+          "role_tags": [
+            "Python Developer",
+            "Full Stack Developer",
+            "Software Engineer"
+          ],
+          "relevance_grade": 1
+        },
+        {
+          "rank": 3,
+          "source_id": "q_cp_e81e2bd5c446",
+          "similarity": 0.583745,
+          "skill": "sql",
+          "domain": "sql_postgresql",
+          "difficulty": "medium",
+          "role_tags": [
+            "Python Developer",
+            "Full Stack Developer",
+            "Software Engineer"
+          ],
+          "relevance_grade": 0
+        },
+        {
+          "rank": 4,
+          "source_id": "q_cp_12235d81c4e6",
+          "similarity": 0.572585,
+          "skill": "sql",
+          "domain": "sql_postgresql",
+          "difficulty": "easy",
+          "role_tags": [
+            "Python Developer",
+            "Full Stack Developer",
+            "Software Engineer"
+          ],
+          "relevance_grade": 0
+        },
+        {
+          "rank": 5,
+          "source_id": "q_cp_1bd3cf2fed5d",
+          "similarity": 0.562689,
+          "skill": "sql",
+          "domain": "sql_postgresql",
+          "difficulty": "easy",
+          "role_tags": [
+            "Python Developer",
+            "Full Stack Developer",
+            "Software Engineer"
+          ],
+          "relevance_grade": 0
+        },
+        {
+          "rank": 6,
+          "source_id": "q_cp_fa1422199228",
+          "similarity": 0.558674,
+          "skill": "sql",
+          "domain": "sql_postgresql",
+          "difficulty": "hard",
+          "role_tags": [
+            "Python Developer",
+            "Full Stack Developer",
+            "Software Engineer"
+          ],
+          "relevance_grade": 0
+        },
+        {
+          "rank": 7,
+          "source_id": "q_cp_6a1dcaadde13",
+          "similarity": 0.557118,
+          "skill": "sql",
+          "domain": "sql_postgresql",
+          "difficulty": "easy",
+          "role_tags": [
+            "Python Developer",
+            "Full Stack Developer",
+            "Software Engineer"
+          ],
+          "relevance_grade": 0
+        },
+        {
+          "rank": 8,
+          "source_id": "q_cp_795896537362",
+          "similarity": 0.527765,
+          "skill": "sql",
+          "domain": "sql_postgresql",
+          "difficulty": "hard",
+          "role_tags": [
+            "Python Developer",
+            "Full Stack Developer",
+            "Software Engineer"
+          ],
+          "relevance_grade": 0
+        },
+        {
+          "rank": 9,
+          "source_id": "q_cp_46bcf17cb403",
+          "similarity": 0.52164,
+          "skill": "sql",
+          "domain": "sql_postgresql",
+          "difficulty": "hard",
+          "role_tags": [
+            "Python Developer",
+            "Full Stack Developer",
+            "Software Engineer"
+          ],
+          "relevance_grade": 0
+        },
+        {
+          "rank": 10,
+          "source_id": "q_cp_d4bdc7638701",
+          "similarity": 0.516861,
+          "skill": "sql",
+          "domain": "sql_postgresql",
+          "difficulty": "easy",
+          "role_tags": [
+            "Python Developer",
+            "Full Stack Developer",
+            "Software Engineer"
+          ],
+          "relevance_grade": 0
+        }
+      ],
+      "metrics_by_k": {
+        "1": {
+          "precision_at_k": 1.0,
+          "precision_over_returned": 1.0,
+          "recall_at_k": 0.5,
+          "max_achievable_recall_at_k": 0.5,
+          "f1_at_k": 0.666667,
+          "reciprocal_rank": 1.0,
+          "hit_rate_at_k": 1.0,
+          "dcg_at_k": 3.0,
+          "ndcg_at_k": 1.0
+        },
+        "3": {
+          "precision_at_k": 0.666667,
+          "precision_over_returned": 0.666667,
+          "recall_at_k": 1.0,
+          "max_achievable_recall_at_k": 1.0,
+          "f1_at_k": 0.8,
+          "reciprocal_rank": 1.0,
+          "hit_rate_at_k": 1.0,
+          "dcg_at_k": 3.63093,
+          "ndcg_at_k": 1.0
+        },
+        "5": {
+          "precision_at_k": 0.4,
+          "precision_over_returned": 0.4,
+          "recall_at_k": 1.0,
+          "max_achievable_recall_at_k": 1.0,
+          "f1_at_k": 0.571429,
+          "reciprocal_rank": 1.0,
+          "hit_rate_at_k": 1.0,
+          "dcg_at_k": 3.63093,
+          "ndcg_at_k": 1.0
+        },
+        "10": {
+          "precision_at_k": 0.2,
+          "precision_over_returned": 0.2,
+          "recall_at_k": 1.0,
+          "max_achievable_recall_at_k": 1.0,
+          "f1_at_k": 0.333333,
+          "reciprocal_rank": 1.0,
+          "hit_rate_at_k": 1.0,
+          "dcg_at_k": 3.63093,
+          "ndcg_at_k": 1.0
+        }
+      }
+    },
+    {
+      "evaluation_id": "rbench_28",
+      "split": "held_out",
+      "query_category": "learning_resources",
+      "retrieval_purpose": "candidate_resource",
+      "expected_empty_result": false,
+      "returned_count": 3,
+      "relevant_count": 3,
+      "correct_abstention": null,
+      "incorrect_abstention": false,
+      "retrieval_failed": false,
+      "error_message": null,
+      "filter_compliant": true,
+      "duplicate_count": 0,
+      "leakage_detected": false,
+      "query_embedding_duration_ms": 50609.44,
+      "db_search_duration_ms": 543.35,
+      "context_build_duration_ms": 3.01,
+      "total_duration_ms": 51156.01,
+      "cache_hit": false,
+      "external_api_requests": 1,
+      "ranked_items": [
+        {
+          "rank": 1,
+          "source_id": "res_18",
+          "similarity": 0.757595,
+          "skill": "sql",
+          "domain": "sql_postgresql",
+          "difficulty": "hard",
+          "role_tags": [
+            "Python Developer",
+            "Full Stack Developer",
+            "Software Engineer"
+          ],
+          "relevance_grade": 2
+        },
+        {
+          "rank": 2,
+          "source_id": "res_17",
+          "similarity": 0.733327,
+          "skill": "sql",
+          "domain": "sql_postgresql",
+          "difficulty": "medium",
+          "role_tags": [
+            "Python Developer",
+            "Full Stack Developer",
+            "Software Engineer"
+          ],
+          "relevance_grade": 2
+        },
+        {
+          "rank": 3,
+          "source_id": "res_16",
+          "similarity": 0.64491,
+          "skill": "sql",
+          "domain": "sql_postgresql",
+          "difficulty": "easy",
+          "role_tags": [
+            "Python Developer",
+            "Full Stack Developer",
+            "Software Engineer"
+          ],
+          "relevance_grade": 1
+        }
+      ],
+      "metrics_by_k": {
+        "1": {
+          "precision_at_k": 1.0,
+          "precision_over_returned": 1.0,
+          "recall_at_k": 0.333333,
+          "max_achievable_recall_at_k": 0.333333,
+          "f1_at_k": 0.5,
+          "reciprocal_rank": 1.0,
+          "hit_rate_at_k": 1.0,
+          "dcg_at_k": 3.0,
+          "ndcg_at_k": 1.0
+        },
+        "3": {
+          "precision_at_k": 1.0,
+          "precision_over_returned": 1.0,
+          "recall_at_k": 1.0,
+          "max_achievable_recall_at_k": 1.0,
+          "f1_at_k": 1.0,
+          "reciprocal_rank": 1.0,
+          "hit_rate_at_k": 1.0,
+          "dcg_at_k": 5.392789,
+          "ndcg_at_k": 1.0
+        },
+        "5": {
+          "precision_at_k": 0.6,
+          "precision_over_returned": 1.0,
+          "recall_at_k": 1.0,
+          "max_achievable_recall_at_k": 1.0,
+          "f1_at_k": 0.75,
+          "reciprocal_rank": 1.0,
+          "hit_rate_at_k": 1.0,
+          "dcg_at_k": 5.392789,
+          "ndcg_at_k": 1.0
+        },
+        "10": {
+          "precision_at_k": 0.3,
+          "precision_over_returned": 1.0,
+          "recall_at_k": 1.0,
+          "max_achievable_recall_at_k": 1.0,
+          "f1_at_k": 0.461538,
+          "reciprocal_rank": 1.0,
+          "hit_rate_at_k": 1.0,
+          "dcg_at_k": 5.392789,
+          "ndcg_at_k": 1.0
+        }
+      }
+    },
+    {
+      "evaluation_id": "rbench_30",
+      "split": "held_out",
+      "query_category": "out_of_domain",
+      "retrieval_purpose": "candidate_question",
+      "expected_empty_result": true,
+      "returned_count": 0,
+      "relevant_count": 0,
+      "correct_abstention": true,
+      "incorrect_abstention": false,
+      "retrieval_failed": false,
+      "error_message": null,
+      "filter_compliant": true,
+      "duplicate_count": 0,
+      "leakage_detected": false,
+      "query_embedding_duration_ms": 1898.31,
+      "db_search_duration_ms": 504.65,
+      "context_build_duration_ms": 0.07,
+      "total_duration_ms": 2403.38,
+      "cache_hit": false,
+      "external_api_requests": 1,
+      "ranked_items": [],
+      "metrics_by_k": {
+        "1": {
+          "precision_at_k": 0.0,
+          "precision_over_returned": 0.0,
+          "recall_at_k": 0.0,
+          "max_achievable_recall_at_k": 0.0,
+          "f1_at_k": 0.0,
+          "reciprocal_rank": 0.0,
+          "hit_rate_at_k": 0.0,
+          "dcg_at_k": 0.0,
+          "ndcg_at_k": 0.0
+        },
+        "3": {
+          "precision_at_k": 0.0,
+          "precision_over_returned": 0.0,
+          "recall_at_k": 0.0,
+          "max_achievable_recall_at_k": 0.0,
+          "f1_at_k": 0.0,
+          "reciprocal_rank": 0.0,
+          "hit_rate_at_k": 0.0,
+          "dcg_at_k": 0.0,
+          "ndcg_at_k": 0.0
+        },
+        "5": {
+          "precision_at_k": 0.0,
+          "precision_over_returned": 0.0,
+          "recall_at_k": 0.0,
+          "max_achievable_recall_at_k": 0.0,
+          "f1_at_k": 0.0,
+          "reciprocal_rank": 0.0,
+          "hit_rate_at_k": 0.0,
+          "dcg_at_k": 0.0,
+          "ndcg_at_k": 0.0
+        },
+        "10": {
+          "precision_at_k": 0.0,
+          "precision_over_returned": 0.0,
+          "recall_at_k": 0.0,
+          "max_achievable_recall_at_k": 0.0,
+          "f1_at_k": 0.0,
+          "reciprocal_rank": 0.0,
+          "hit_rate_at_k": 0.0,
+          "dcg_at_k": 0.0,
+          "ndcg_at_k": 0.0
+        }
+      }
+    }
+  ],
+  "external_api_requests": 10,
+  "api_requests_avoided": 0,
+  "quota_wait_duration_ms": 51513.0,
+  "total_benchmark_duration_ms": 63540.83,
+  "limitations": [
+    "Small benchmark sample size (20 dev + 10 held_out queries).",
+    "Relevance labels are provisional and require human review prior to production threshold freeze.",
+    "Some corpus skills (e.g. pgvector, chunking, langchain, mcp) have only 1 question record, capping max Recall@K.",
+    "Database runtime uses postgres role (BYPASSRLS); least-privilege runtime role planned."
+  ]
+}

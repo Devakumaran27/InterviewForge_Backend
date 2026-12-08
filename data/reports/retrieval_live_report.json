@@ -1,0 +1,660 @@
+{
+  "execution_mode": "live",
+  "embedding_provider": "gemini",
+  "embedding_model": "gemini-embedding-001",
+  "embedding_dimensions": 768,
+  "query_task_type": "RETRIEVAL_QUERY",
+  "document_task_type": "RETRIEVAL_DOCUMENT",
+  "max_authorized_requests": 5,
+  "actual_external_api_requests": 5,
+  "cache_hits": 10,
+  "cache_misses": 5,
+  "additional_requests_avoided_via_cache": 10,
+  "aggregate_metrics": {
+    "mean_query_embedding_duration_ms": 656.12,
+    "mean_db_search_duration_ms": 657.8,
+    "mean_total_duration_ms": 1316.31
+  },
+  "note": "Cosine similarity scores reflect vector similarity only; formal Recall@K, Precision@K, and MRR evaluation is deferred to Phase 4.9.",
+  "live_queries": [
+    {
+      "label": "Q1_embeddings_rag",
+      "purpose": "candidate_question",
+      "status": "completed",
+      "metrics": {
+        "query_embedding_duration_ms": 1613.58,
+        "cache_hit": false,
+        "external_api_requests": 1,
+        "db_search_duration_ms": 676.29,
+        "context_build_duration_ms": 1.52,
+        "total_duration_ms": 2291.6,
+        "requested_top_k": 5,
+        "returned_count": 5,
+        "applied_filters": {
+          "domain": null,
+          "skill": null,
+          "difficulty": null,
+          "role_tags": [],
+          "document_type": null,
+          "review_status": null,
+          "excluded_question_count": 0,
+          "min_similarity": null
+        },
+        "min_similarity_score": 0.761756,
+        "max_similarity_score": 0.786444,
+        "mean_similarity_score": 0.773614,
+        "excluded_duplicate_count": 0,
+        "estimated_context_tokens": 650
+      },
+      "context": {
+        "included_count": 5,
+        "dropped_count": 0,
+        "estimated_tokens": 650,
+        "token_budget": 2048,
+        "is_empty": false,
+        "budget_exhaustion_reason": null
+      },
+      "results": [
+        {
+          "id": "q_gai_08f9b9162a06",
+          "title": "[rag_vector_db/embeddings] What is quantization in the context of embeddings, and how does it contribute to",
+          "prompt": "What is quantization in the context of embeddings, and how does it contribute to reducing the memory footprint of models while preserving re",
+          "skill": "embeddings",
+          "difficulty": "medium",
+          "similarity": 0.786444
+        },
+        {
+          "id": "q_gai_7738ed488d89",
+          "title": "[rag_vector_db/embeddings] Explain the concept of triplet loss in the context of embedding learning.",
+          "prompt": "Explain the concept of triplet loss in the context of embedding learning.",
+          "skill": "embeddings",
+          "difficulty": "medium",
+          "similarity": 0.777286
+        },
+        {
+          "id": "q_gai_e795cbf1286d",
+          "title": "[rag_vector_db/embeddings] Explain the concept of contextual embeddings. How do models like BERT generate c",
+          "prompt": "Explain the concept of contextual embeddings. How do models like BERT generate contextual embeddings, and in what scenarios are they advanta",
+          "skill": "embeddings",
+          "difficulty": "medium",
+          "similarity": 0.775093
+        },
+        {
+          "id": "q_gai_f087c51484cc",
+          "title": "[rag_vector_db/embeddings] When dealing with high-cardinality categorical features in tabular data, how wou",
+          "prompt": "When dealing with high-cardinality categorical features in tabular data, how would you efficiently implement and train embeddings using a ne",
+          "skill": "embeddings",
+          "difficulty": "medium",
+          "similarity": 0.76749
+        },
+        {
+          "id": "q_gai_e1c655d52cc8",
+          "title": "[rag_vector_db/embeddings] Compare and contrast word embeddings and sentence embeddings. How do their appli",
+          "prompt": "Compare and contrast word embeddings and sentence embeddings. How do their applications differ, and what considerations come into play when ",
+          "skill": "embeddings",
+          "difficulty": "medium",
+          "similarity": 0.761756
+        }
+      ]
+    },
+    {
+      "label": "Q2_cosine_similarity",
+      "purpose": "candidate_question",
+      "status": "completed",
+      "metrics": {
+        "query_embedding_duration_ms": 405.2,
+        "cache_hit": false,
+        "external_api_requests": 1,
+        "db_search_duration_ms": 666.73,
+        "context_build_duration_ms": 1.94,
+        "total_duration_ms": 1074.09,
+        "requested_top_k": 5,
+        "returned_count": 5,
+        "applied_filters": {
+          "domain": null,
+          "skill": null,
+          "difficulty": null,
+          "role_tags": [],
+          "document_type": null,
+          "review_status": null,
+          "excluded_question_count": 0,
+          "min_similarity": null
+        },
+        "min_similarity_score": 0.684696,
+        "max_similarity_score": 0.719054,
+        "mean_similarity_score": 0.694525,
+        "excluded_duplicate_count": 0,
+        "estimated_context_tokens": 605
+      },
+      "context": {
+        "included_count": 5,
+        "dropped_count": 0,
+        "estimated_tokens": 605,
+        "token_budget": 2048,
+        "is_empty": false,
+        "budget_exhaustion_reason": null
+      },
+      "results": [
+        {
+          "id": "q_cur_4bd0f6ca8769",
+          "title": "[rag_vector_db/pgvector] How does pgvector's HNSW index differ from IVFFlat for cosine similarity search",
+          "prompt": "How does pgvector's HNSW index differ from IVFFlat for cosine similarity search in PostgreSQL?",
+          "skill": "pgvector",
+          "difficulty": "medium",
+          "similarity": 0.719054
+        },
+        {
+          "id": "q_gai_ee924bc21d2c",
+          "title": "[rag_vector_db/embeddings] Propose metrics for quantitatively evaluating the quality of embeddings generate",
+          "prompt": "Propose metrics for quantitatively evaluating the quality of embeddings generated by an LLM. How can the effectiveness of embeddings be asse",
+          "skill": "embeddings",
+          "difficulty": "medium",
+          "similarity": 0.693291
+        },
+        {
+          "id": "q_gai_7738ed488d89",
+          "title": "[rag_vector_db/embeddings] Explain the concept of triplet loss in the context of embedding learning.",
+          "prompt": "Explain the concept of triplet loss in the context of embedding learning.",
+          "skill": "embeddings",
+          "difficulty": "medium",
+          "similarity": 0.688042
+        },
+        {
+          "id": "q_gai_d3cdb36cf1b8",
+          "title": "[rag_vector_db/embeddings] In loss functions like triplet loss or contrastive loss, what is the significanc",
+          "prompt": "In loss functions like triplet loss or contrastive loss, what is the significance of the margin parameter?",
+          "skill": "embeddings",
+          "difficulty": "medium",
+          "similarity": 0.687541
+        },
+        {
+          "id": "q_gai_08f9b9162a06",
+          "title": "[rag_vector_db/embeddings] What is quantization in the context of embeddings, and how does it contribute to",
+          "prompt": "What is quantization in the context of embeddings, and how does it contribute to reducing the memory footprint of models while preserving re",
+          "skill": "embeddings",
+          "difficulty": "medium",
+          "similarity": 0.684696
+        }
+      ]
+    },
+    {
+      "label": "Q3_langgraph_state",
+      "purpose": "candidate_question",
+      "status": "completed",
+      "metrics": {
+        "query_embedding_duration_ms": 409.62,
+        "cache_hit": false,
+        "external_api_requests": 1,
+        "db_search_duration_ms": 704.35,
+        "context_build_duration_ms": 1.74,
+        "total_duration_ms": 1115.85,
+        "requested_top_k": 5,
+        "returned_count": 5,
+        "applied_filters": {
+          "domain": null,
+          "skill": null,
+          "difficulty": null,
+          "role_tags": [],
+          "document_type": null,
+          "review_status": null,
+          "excluded_question_count": 0,
+          "min_similarity": null
+        },
+        "min_similarity_score": 0.633978,
+        "max_similarity_score": 0.808542,
+        "mean_similarity_score": 0.700153,
+        "excluded_duplicate_count": 0,
+        "estimated_context_tokens": 609
+      },
+      "context": {
+        "included_count": 5,
+        "dropped_count": 0,
+        "estimated_tokens": 609,
+        "token_budget": 2048,
+        "is_empty": false,
+        "budget_exhaustion_reason": null
+      },
+      "results": [
+        {
+          "id": "q_cur_d6cf60dd7026",
+          "title": "[langchain_langgraph_mcp/langgraph] How do conditional edges in a LangGraph StateGraph control adaptive agent workfl",
+          "prompt": "How do conditional edges in a LangGraph StateGraph control adaptive agent workflows?",
+          "skill": "langgraph",
+          "difficulty": "medium",
+          "similarity": 0.808542
+        },
+        {
+          "id": "q_cur_3dbfd46cd25c",
+          "title": "[langchain_langgraph_mcp/langgraph] What role does a PostgreSQL checkpointer play in multi-turn LangGraph interviews",
+          "prompt": "What role does a PostgreSQL checkpointer play in multi-turn LangGraph interviews?",
+          "skill": "langgraph",
+          "difficulty": "hard",
+          "similarity": 0.708168
+        },
+        {
+          "id": "q_cur_bf68b44ef6b0",
+          "title": "[langchain_langgraph_mcp/langchain] What is LCEL (LangChain Expression Language) and what advantages does the pipe o",
+          "prompt": "What is LCEL (LangChain Expression Language) and what advantages does the pipe operator provide?",
+          "skill": "langchain",
+          "difficulty": "easy",
+          "similarity": 0.68948
+        },
+        {
+          "id": "q_cur_ad623c6c795a",
+          "title": "[langchain_langgraph_mcp/mcp] What is the Model Context Protocol (MCP) and why use FastMCP for assessment tool",
+          "prompt": "What is the Model Context Protocol (MCP) and why use FastMCP for assessment tools?",
+          "skill": "mcp",
+          "difficulty": "medium",
+          "similarity": 0.660597
+        },
+        {
+          "id": "q_gai_e795cbf1286d",
+          "title": "[rag_vector_db/embeddings] Explain the concept of contextual embeddings. How do models like BERT generate c",
+          "prompt": "Explain the concept of contextual embeddings. How do models like BERT generate contextual embeddings, and in what scenarios are they advanta",
+          "skill": "embeddings",
+          "difficulty": "medium",
+          "similarity": 0.633978
+        }
+      ]
+    },
+    {
+      "label": "Q4_fastapi_di",
+      "purpose": "candidate_question",
+      "status": "completed",
+      "metrics": {
+        "query_embedding_duration_ms": 470.21,
+        "cache_hit": false,
+        "external_api_requests": 1,
+        "db_search_duration_ms": 666.39,
+        "context_build_duration_ms": 1.15,
+        "total_duration_ms": 1137.87,
+        "requested_top_k": 5,
+        "returned_count": 5,
+        "applied_filters": {
+          "domain": null,
+          "skill": null,
+          "difficulty": null,
+          "role_tags": [],
+          "document_type": null,
+          "review_status": null,
+          "excluded_question_count": 0,
+          "min_similarity": null
+        },
+        "min_similarity_score": 0.607773,
+        "max_similarity_score": 0.711348,
+        "mean_similarity_score": 0.643133,
+        "excluded_duplicate_count": 0,
+        "estimated_context_tokens": 617
+      },
+      "context": {
+        "included_count": 5,
+        "dropped_count": 0,
+        "estimated_tokens": 617,
+        "token_budget": 2048,
+        "is_empty": false,
+        "budget_exhaustion_reason": null
+      },
+      "results": [
+        {
+          "id": "q_cur_88b76f072136",
+          "title": "[rest_apis_fastapi/fastapi] How does FastAPI's Depends() dependency injection system handle async generators",
+          "prompt": "How does FastAPI's Depends() dependency injection system handle async generators with yield?",
+          "skill": "fastapi",
+          "difficulty": "hard",
+          "similarity": 0.711348
+        },
+        {
+          "id": "q_cur_2071953a288c",
+          "title": "[rest_apis_fastapi/fastapi] Why does FastAPI recommend using a lifespan async context manager instead of on_",
+          "prompt": "Why does FastAPI recommend using a lifespan async context manager instead of on_event startup/shutdown?",
+          "skill": "fastapi",
+          "difficulty": "easy",
+          "similarity": 0.658699
+        },
+        {
+          "id": "q_cp_dcc547974c7a",
+          "title": "[rest_apis_fastapi/rest_apis] How does a WebSocket connection start, and how does it differ from normal HTTP r",
+          "prompt": "How does a WebSocket connection start, and how does it differ from normal HTTP request/response?",
+          "skill": "rest_apis",
+          "difficulty": "hard",
+          "similarity": 0.62832
+        },
+        {
+          "id": "q_cp_6387e92fdb4f",
+          "title": "[rest_apis_fastapi/rest_apis] Walk through a classic cookie-based session login end to end, from the user subm",
+          "prompt": "Walk through a classic cookie-based session login end to end, from the user submitting credentials to a later authenticated request and then",
+          "skill": "rest_apis",
+          "difficulty": "medium",
+          "similarity": 0.609527
+        },
+        {
+          "id": "q_cp_c474d391e1e6",
+          "title": "[rest_apis_fastapi/rest_apis] A `GET` request is intended to retrieve data without changing server state.",
+          "prompt": "A `GET` request is intended to retrieve data without changing server state.",
+          "skill": "rest_apis",
+          "difficulty": "easy",
+          "similarity": 0.607773
+        }
+      ]
+    },
+    {
+      "label": "Q5_python_resources",
+      "purpose": "candidate_resource",
+      "status": "completed",
+      "metrics": {
+        "query_embedding_duration_ms": 382.0,
+        "cache_hit": false,
+        "external_api_requests": 1,
+        "db_search_duration_ms": 575.23,
+        "context_build_duration_ms": 4.77,
+        "total_duration_ms": 962.13,
+        "requested_top_k": 5,
+        "returned_count": 5,
+        "applied_filters": {
+          "domain": null,
+          "skill": null,
+          "difficulty": null,
+          "role_tags": [],
+          "document_type": null,
+          "review_status": null,
+          "excluded_question_count": 0,
+          "min_similarity": null
+        },
+        "min_similarity_score": 0.681351,
+        "max_similarity_score": 0.746267,
+        "mean_similarity_score": 0.706482,
+        "excluded_duplicate_count": 0,
+        "estimated_context_tokens": 1102
+      },
+      "context": {
+        "included_count": 5,
+        "dropped_count": 0,
+        "estimated_tokens": 1102,
+        "token_budget": 2048,
+        "is_empty": false,
+        "budget_exhaustion_reason": null
+      },
+      "results": [
+        {
+          "id": "res_01",
+          "title": "The Python Tutorial (Official Docs)",
+          "url": "https://docs.python.org/3/tutorial/",
+          "skill": "python",
+          "difficulty": "easy",
+          "resource_type": "documentation",
+          "cost": "free",
+          "similarity": 0.746267
+        },
+        {
+          "id": "res_02",
+          "title": "Python asyncio \u2014 Asynchronous I/O Docs",
+          "url": "https://docs.python.org/3/library/asyncio.html",
+          "skill": "python",
+          "difficulty": "medium",
+          "resource_type": "documentation",
+          "cost": "free",
+          "similarity": 0.707332
+        },
+        {
+          "id": "res_03",
+          "title": "Python Data Model & Descriptors Reference",
+          "url": "https://docs.python.org/3/reference/datamodel.html",
+          "skill": "python",
+          "difficulty": "hard",
+          "resource_type": "documentation",
+          "cost": "free",
+          "similarity": 0.702923
+        },
+        {
+          "id": "res_28",
+          "title": "Python Built-in Types (dict, set, list)",
+          "url": "https://docs.python.org/3/library/stdtypes.html",
+          "skill": "data_structures",
+          "difficulty": "easy",
+          "resource_type": "documentation",
+          "cost": "free",
+          "similarity": 0.694538
+        },
+        {
+          "id": "res_29",
+          "title": "Python collections.deque & Graph Traversal",
+          "url": "https://docs.python.org/3/library/collections.html",
+          "skill": "algorithms",
+          "difficulty": "medium",
+          "resource_type": "documentation",
+          "cost": "free",
+          "similarity": 0.681351
+        }
+      ]
+    }
+  ],
+  "cached_filter_and_budget_checks": {
+    "repeat_cache_hit": {
+      "status": "completed",
+      "cache_hit": true,
+      "external_api_requests": 0,
+      "returned_count": 5,
+      "db_search_duration_ms": 708.49,
+      "excluded_duplicate_count": 0,
+      "ids": [
+        "q_gai_08f9b9162a06",
+        "q_gai_7738ed488d89",
+        "q_gai_e795cbf1286d",
+        "q_gai_f087c51484cc",
+        "q_gai_e1c655d52cc8"
+      ],
+      "similarities": [
+        0.786444,
+        0.777286,
+        0.775093,
+        0.76749,
+        0.761756
+      ],
+      "context_included": 5,
+      "context_dropped": 0,
+      "context_is_empty": false,
+      "budget_exhaustion_reason": null
+    },
+    "skill_filter_embeddings": {
+      "status": "completed",
+      "cache_hit": true,
+      "external_api_requests": 0,
+      "returned_count": 5,
+      "db_search_duration_ms": 579.58,
+      "excluded_duplicate_count": 0,
+      "ids": [
+        "q_gai_08f9b9162a06",
+        "q_gai_7738ed488d89",
+        "q_gai_e795cbf1286d",
+        "q_gai_f087c51484cc",
+        "q_gai_e1c655d52cc8"
+      ],
+      "similarities": [
+        0.786444,
+        0.777286,
+        0.775093,
+        0.76749,
+        0.761756
+      ],
+      "context_included": 5,
+      "context_dropped": 0,
+      "context_is_empty": false,
+      "budget_exhaustion_reason": null
+    },
+    "difficulty_filter_medium": {
+      "status": "completed",
+      "cache_hit": true,
+      "external_api_requests": 0,
+      "returned_count": 5,
+      "db_search_duration_ms": 581.67,
+      "excluded_duplicate_count": 0,
+      "ids": [
+        "q_gai_08f9b9162a06",
+        "q_gai_7738ed488d89",
+        "q_gai_e795cbf1286d",
+        "q_gai_f087c51484cc",
+        "q_gai_e1c655d52cc8"
+      ],
+      "similarities": [
+        0.786444,
+        0.777286,
+        0.775093,
+        0.76749,
+        0.761756
+      ],
+      "context_included": 5,
+      "context_dropped": 0,
+      "context_is_empty": false,
+      "budget_exhaustion_reason": null
+    },
+    "domain_filter_generative_ai": {
+      "status": "empty",
+      "cache_hit": true,
+      "external_api_requests": 0,
+      "returned_count": 0,
+      "db_search_duration_ms": 576.22,
+      "excluded_duplicate_count": 0,
+      "ids": [],
+      "similarities": [],
+      "context_included": 0,
+      "context_dropped": 0,
+      "context_is_empty": true,
+      "budget_exhaustion_reason": "no_matching_records"
+    },
+    "role_filter_jsonb_genai_dev": {
+      "status": "completed",
+      "cache_hit": true,
+      "external_api_requests": 0,
+      "returned_count": 5,
+      "db_search_duration_ms": 576.66,
+      "excluded_duplicate_count": 0,
+      "ids": [
+        "q_gai_08f9b9162a06",
+        "q_gai_7738ed488d89",
+        "q_gai_e795cbf1286d",
+        "q_gai_f087c51484cc",
+        "q_gai_e1c655d52cc8"
+      ],
+      "similarities": [
+        0.786444,
+        0.777286,
+        0.775093,
+        0.76749,
+        0.761756
+      ],
+      "context_included": 5,
+      "context_dropped": 0,
+      "context_is_empty": false,
+      "budget_exhaustion_reason": null
+    },
+    "excluded_asked_questions": {
+      "status": "completed",
+      "cache_hit": true,
+      "external_api_requests": 0,
+      "returned_count": 5,
+      "db_search_duration_ms": 615.91,
+      "excluded_duplicate_count": 0,
+      "ids": [
+        "q_gai_e795cbf1286d",
+        "q_gai_f087c51484cc",
+        "q_gai_e1c655d52cc8",
+        "q_gai_00005d8f11df",
+        "q_gai_c5c4e9e093ce"
+      ],
+      "similarities": [
+        0.775093,
+        0.76749,
+        0.761756,
+        0.761285,
+        0.757854
+      ],
+      "context_included": 5,
+      "context_dropped": 0,
+      "context_is_empty": false,
+      "budget_exhaustion_reason": null
+    },
+    "resource_skill_python": {
+      "status": "completed",
+      "cache_hit": true,
+      "external_api_requests": 0,
+      "returned_count": 3,
+      "db_search_duration_ms": 651.64,
+      "excluded_duplicate_count": 0,
+      "ids": [
+        "res_01",
+        "res_02",
+        "res_03"
+      ],
+      "similarities": [
+        0.746267,
+        0.707332,
+        0.702923
+      ],
+      "context_included": 3,
+      "context_dropped": 0,
+      "context_is_empty": false,
+      "budget_exhaustion_reason": null
+    },
+    "empty_nonexistent_domain": {
+      "status": "empty",
+      "cache_hit": true,
+      "external_api_requests": 0,
+      "returned_count": 0,
+      "db_search_duration_ms": 583.28,
+      "excluded_duplicate_count": 0,
+      "ids": [],
+      "similarities": [],
+      "context_included": 0,
+      "context_dropped": 0,
+      "context_is_empty": true,
+      "budget_exhaustion_reason": "no_matching_records"
+    },
+    "min_similarity_high_0_99": {
+      "status": "empty",
+      "cache_hit": true,
+      "external_api_requests": 0,
+      "returned_count": 0,
+      "db_search_duration_ms": 601.67,
+      "excluded_duplicate_count": 0,
+      "ids": [],
+      "similarities": [],
+      "context_included": 0,
+      "context_dropped": 0,
+      "context_is_empty": true,
+      "budget_exhaustion_reason": "no_matching_records"
+    },
+    "tight_context_budget_250": {
+      "status": "completed",
+      "cache_hit": true,
+      "external_api_requests": 0,
+      "returned_count": 5,
+      "db_search_duration_ms": 601.7,
+      "excluded_duplicate_count": 0,
+      "ids": [
+        "q_gai_08f9b9162a06",
+        "q_gai_7738ed488d89",
+        "q_gai_e795cbf1286d",
+        "q_gai_f087c51484cc",
+        "q_gai_e1c655d52cc8"
+      ],
+      "similarities": [
+        0.786444,
+        0.777286,
+        0.775093,
+        0.76749,
+        0.761756
+      ],
+      "context_included": 0,
+      "context_dropped": 5,
+      "context_is_empty": true,
+      "budget_exhaustion_reason": "token_budget_exceeded_for_all_records"
+    }
+  },
+  "security_checks": {
+    "candidate_reference_answer_leakage": false,
+    "candidate_expected_concepts_leakage": false,
+    "raw_vector_exposure": false,
+    "eval_leakage_possible": false,
+    "postgres_bypassrls_limitation_documented": true
+  }
+}

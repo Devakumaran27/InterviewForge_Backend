@@ -1,0 +1,28 @@
+{
+  "execution_mode": "offline_mocked",
+  "total_input_chunks": 130,
+  "initial_phase": {
+    "initially_completed": 96,
+    "deferred_after_interruption": 34,
+    "mock_provider_invocations": 6,
+    "actual_external_api_requests": 0,
+    "quota_reservations": 6
+  },
+  "resumed_phase": {
+    "recovered_records": 0,
+    "cache_hits": 96,
+    "cache_misses": 34,
+    "newly_generated_mocked_embeddings": 34,
+    "avoided_embedding_inputs": 96,
+    "avoided_batch_provider_invocations": 6,
+    "actual_external_api_requests": 0,
+    "mock_provider_invocations": 3,
+    "retry_attempts": 0,
+    "quota_reservations": 3,
+    "deferred_records": 0,
+    "quarantined_records": 0,
+    "checkpoint_integrity_status": "valid",
+    "final_completed_records": 130,
+    "final_completion_status": "completed"
+  }
+}

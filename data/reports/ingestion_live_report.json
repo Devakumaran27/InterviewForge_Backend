@@ -1,0 +1,80 @@
+{
+  "execution_mode": "live",
+  "status": "completed",
+  "ingestion_run_id": "10e7c5f4-a5cc-4566-a30c-facd8bfb3919",
+  "dataset_fingerprint": {
+    "fingerprint_sha256": "08f11ec958889c5c30a584e344770fef9b017038632b7ab964fcd5ce1e230523",
+    "file_hashes": {
+      "mvp_job_descriptions.json": "58ccf0b8fa45cf268500dff28be03aa7f64f1250734fe8dd0861ac93ba35b44b",
+      "mvp_learning_resources.json": "3e627bc9d7c9aa054b3bc9cc84179b6f177138d3598cd44cec713316f22483d4",
+      "mvp_questions.json": "6c82366d0eccd421417d652049c9af1d42a876d834c8a690778d918cf277ad38",
+      "mvp_rubrics.json": "7f00b832c63fb3149e3e81d48deb75417ca866accc99c0cda8f385c30470af2f",
+      "question_chunks.json": "162d445d580759ab47b78c7e0f89adecfb240b7506614c172651d8ff10d3acfd",
+      "question_documents.json": "40eb02c5edaddf6cf8841f1c033c58547331239dc6203aa549a72571a4cae7a1",
+      "resource_chunks.json": "0221f620fe4a42ae23e29e93871b7c28925aa79cb34c65cdeb3e6a22786c20bf",
+      "resource_documents.json": "c24e46696d0709778632cf9356c86eafe8071e15ca6f0c4a48518c7a8bd3ba3c"
+    },
+    "schema_versions": {
+      "catalog": "1.0.0",
+      "document": "1.0.0",
+      "chunk": "1.0.0",
+      "embedding": "1.0.0"
+    },
+    "embedding_config_hash": "92e12e22b2014ff7261e52416673f3f1c6ea117b68c25364c70e93b6f55d0b5e"
+  },
+  "plan": {
+    "dataset_fingerprint": "08f11ec958889c5c30a584e344770fef9b017038632b7ab964fcd5ce1e230523",
+    "total_job_descriptions": 10,
+    "total_questions": 100,
+    "total_rubrics": 100,
+    "total_learning_resources": 30,
+    "total_documents": 130,
+    "total_chunks": 130,
+    "existing_db_embeddings": 0,
+    "reusable_cached_embeddings": 0,
+    "chunks_requiring_generation": 130,
+    "planned_initial_batch_requests": 9,
+    "max_permitted_retry_requests": 27,
+    "estimated_tokens_to_embed": 11127
+  },
+  "stages": [
+    {
+      "stage_name": "embedding_generation",
+      "status": "completed",
+      "expected_count": 130,
+      "processed_count": 130,
+      "failed_count": 0,
+      "skipped_count": 0,
+      "duration_ms": 63800.56
+    },
+    {
+      "stage_name": "database_ingestion",
+      "status": "completed",
+      "expected_count": 630,
+      "processed_count": 630,
+      "failed_count": 0,
+      "skipped_count": 0,
+      "duration_ms": 132590.69
+    }
+  ],
+  "failures": [],
+  "verification": null,
+  "actual_external_api_requests": 9,
+  "mock_provider_requests": 0,
+  "successful_batch_requests": 9,
+  "failed_batch_requests": 0,
+  "retry_attempts": 0,
+  "reused_cached_vectors": 0,
+  "newly_generated_vectors": 130,
+  "estimated_input_tokens": 11127,
+  "provider_reported_tokens": 0,
+  "max_observed_concurrency": 2,
+  "quota_wait_duration_ms": 111680.0,
+  "embedding_generation_duration_ms": 63800.56,
+  "database_ingestion_duration_ms": 132590.69,
+  "total_wall_clock_duration_ms": 196998.64,
+  "db_committed": true,
+  "checkpoint_reconciled": true,
+  "errors": [],
+  "warnings": []
+}

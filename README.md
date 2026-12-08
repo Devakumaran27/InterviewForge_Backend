@@ -35,21 +35,40 @@ InterviewForge AI addresses these challenges with a modular, backend-first agent
 
 ## Current Implementation Status
 
-### Implemented (Phase 1, Phase 2 & Phase 3)
+### Implemented (Phase 1, Phase 2, Phase 3 & Phase 4.1–4.7)
 - FastAPI application initialized in `app/main.py` (`InterviewForge AI`, version `1.0.0`) with lifespan-managed resources.
-- Python `3.13.13` virtual environment (`.venv`) configured with `FastAPI 0.165.2`, `Uvicorn 0.55.0`, `Pydantic 2.14.4`, `Psycopg 3.3.9` (`psycopg[binary,pool]`), `pgvector 0.5.1`, `pydantic-settings 2.16.4`, `python-dotenv 1.2.4`, and `pytest 9.2.0`.
+- Python `3.13.13` virtual environment (`.venv`) configured with `FastAPI 0.165.2`, `Uvicorn 0.55.0`, `Pydantic 2.14.4`, `Psycopg 3.3.9`, `pgvector 0.5.1`, `pydantic-settings 2.16.4`, `python-dotenv 1.2.4`, `pytest 9.2.0`, and `google-genai 3.7.0`.
 - Cross-platform server entry point (`run.py`) ensuring a Psycopg-compatible `SelectorEventLoop` on Windows in both normal and reload modes.
 - Secure environment configuration in `app/config.py` using Pydantic `SecretStr` and PostgreSQL URL validation.
 - Asynchronous Supabase PostgreSQL connection pool (`AsyncConnectionPool`) in `app/database/connection.py` sized for free-tier limits (`min_size=1`, `max_size=3`, `timeout=10.0s`).
 - Service & database verification endpoints (`GET /`, `GET /health`, `GET /health/db`), OpenAPI schema (`/openapi.json`), and Swagger UI (`/docs`).
 - **Phase 3 Dataset Pipeline (`app/schemas/`, `app/ai/rag/`, `data/`, `evaluation/`, `scripts/`, `tests/`):**
   - Strict Pydantic schemas (`QuestionRecord`, `RubricRecord`, `JobDescriptionRecord`, `EvaluationTestRecord`, `LearningResourceRecord`) and centralized taxonomy (`taxonomy.py`).
-  - Read-only `DataLoader` (JSON + Markdown Q&A adapters), deterministic `DataPreprocessor` (Unicode NFKC, deduplication, quarantine), `run_quality_audit`, and `DataValidator`.
-  - `440` normalized open-source questions and a curated `290`-record bundle (`100` questions [40 easy / 40 medium / 20 hard], `100` rubrics, `10` JDs, `50` evaluation tests, `30` free learning resources).
-  - Repeatable CLI scripts (`scripts/prepare_dataset.py`, `scripts/validate_dataset.py`) and `pytest` regression suite (`tests/test_dataset.py`).
+  - Read-only `DataLoader`, deterministic `DataPreprocessor`, `run_quality_audit`, and `DataValidator`.
+  - `440` normalized open-source questions and a curated `290`-record bundle (`100` questions, `100` rubrics, `10` JDs, `50` evaluation tests, `30` free learning resources).
+- **Phase 4.1–4.2 RAG Document Generation & Structure-Aware Chunking:**
+  - `DocumentRecord` (`app/schemas/document.py`) and `DocumentGenerator` (`app/ai/rag/document_generator.py`) generating `100` `internal_assessment_only` question documents and `30` `candidate_safe` learning resource documents (`130` total).
+  - `ChunkRecord` (`app/schemas/chunk.py`), offline `TokenCounter` (`app/ai/rag/token_counter.py`), and `DocumentChunker` (`app/ai/rag/chunking.py`) implementing record-aware atomic chunking (`130` atomic chunks, `0` split, `0` oversized) with separate retrieval-focused `embedding_text` (excluding reference answers and raw URLs).
+  - CLI scripts (`scripts/generate_documents.py`, `scripts/generate_chunks.py`) and `pytest` suites.
+- **Phase 4.3 Embedding Integration (`app/schemas/embedding.py`, `app/ai/rag/embeddings/`):**
+  - Selected `gemini-embedding-001` (`768` dimensions, `RETRIEVAL_DOCUMENT` / `RETRIEVAL_QUERY`) via `google-genai 3.7.0` with manual L2 normalization and optional `GEMINI_API_KEY` (`SecretStr`).
+  - Enforces embedding strictly on `chunk.embedding_text` (excluding reference answers, rubrics, and PII), typed retryable/permanent error handling, and offline mocked smoke test (`scripts/test_embedding_service.py`).
+- **Phase 4.4 Batch Embedding Processor (`app/schemas/batch.py`, `app/ai/rag/embeddings/batch_processor.py`):**
+  - Native multi-input `embed_documents(texts)` via `client.aio.models.embed_content`, `asyncio.Semaphore` bounded concurrency (`EMBEDDING_MAX_CONCURRENCY=2`), `EMBEDDING_BATCH_SIZE=16`, exponential backoff with jitter (`Retry-After` aware), and safe abort on daily quota/auth errors.
+  - Offline mocked batch smoke test (`scripts/test_batch_processor.py`) and `pytest` suite (`tests/test_batch_processor.py`).
+- **Phase 4.5 Quota Management, Persistent Checkpointing & Crash Recovery (`app/schemas/quota.py`, `app/schemas/checkpoint.py`, `app/ai/rag/embeddings/`):**
+  - Asynchronous `QuotaManager` enforcing conservative sliding-window RPM/TPM and persistent Pacific-timezone RPD budgets (`EMBEDDING_RPM_LIMIT=10`, `EMBEDDING_TPM_LIMIT=10000`, `EMBEDDING_RPD_LIMIT=100`, `20%` safety margin).
+  - Atomic `CheckpointManager` with single-writer lock, corrupted-checkpoint backup recovery, model-aware local embedding cache, failed-record quarantine, and offline recovery smoke test (`scripts/test_quota_checkpoint.py`).
+- **Phase 4.6 Supabase PostgreSQL & `pgvector` Schema (`migrations/`, `app/database/`):**
+  - Deployed version-controlled SQL migrations (`001_interview_catalog.sql`, `002_rag_storage.sql`, `003_indexes_and_security.sql`) to Supabase PostgreSQL `17.12` under private schema `interviewforge` (`9` tables, `18` RLS deny policies for `anon`/`authenticated`, `extensions.vector(768)`).
+  - Dry-run-by-default migration runner (`scripts/apply_migrations.py`), `VectorStore`, parameterized catalog/RAG repositories (`app/database/repositories.py`), and `DatabaseSchemaValidator` (`scripts/verify_database_schema.py`).
+  - *Runtime Role Note:* The current pool connection uses `postgres` (`BYPASSRLS`); a separate least-privilege runtime role (`interviewforge_app`) without `SUPERUSER`/`BYPASSRLS`/`CREATEROLE` is recommended for production hardening.
+- **Phase 4.7 Curated & RAG Vector Ingestion Pipeline (`app/schemas/ingestion.py`, `app/ai/rag/rag_ingestion.py`, `app/services/ingestion_service.py`):**
+  - Deterministic dataset fingerprinting across all 8 curated/document/chunk files, schemas, and embedding config.
+  - Transaction-safe `RAGIngestionPipeline` & `IngestionService` (completes external embeddings & checkpoints before opening the DB transaction), dry-run/offline/live/verify CLI (`scripts/ingest_dataset.py`), and read-only DB integrity verifier (`scripts/verify_ingestion.py`).
 
-### Planned (Phases 4–19)
-- RAG embedding generation (`pgvector` 768-dim) and retrieval pipeline.
+### Planned (Phases 4.8–19)
+- Batch embedding generation (`pgvector` 768-dim) and Supabase RAG retrieval pipeline.
 - LLM integration (Claude / Gemini with CFRSI approval) and Gemini Embeddings.
 - Core AI modules (JD analyzer, rubric evaluator, difficulty adapter, off-topic detector).
 - Custom FastMCP server and assessment tools.
@@ -282,7 +301,7 @@ Database Unavailable (`503 Service Unavailable`):
 1. **FastAPI backend initialization** *(Completed)*
 2. **Supabase PostgreSQL and `pgvector` integration** *(Completed)*
 3. **Dataset preparation** *(Completed)*
-4. RAG pipeline implementation
+4. **RAG pipeline implementation** *(Phase 4.1–4.10 Completed & Audited; Live Supabase Knowledge Base Populated; See [docs/rag_architecture.md](docs/rag_architecture.md) and [data/README.md](data/README.md))*
 5. LLM integration
 6. Core AI modules
 7. Custom MCP server and tools

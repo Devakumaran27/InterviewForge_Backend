@@ -1,0 +1,48 @@
+{
+  "schema_status": "deployed",
+  "target_database": "Supabase PostgreSQL 17.12 (postgres)",
+  "pgvector_extension": {
+    "installed": true,
+    "version": "0.8.2",
+    "namespace": "extensions"
+  },
+  "private_schema": "interviewforge",
+  "proposed_tables": [
+    "interviewforge.schema_migrations",
+    "interviewforge.job_descriptions",
+    "interviewforge.question_bank",
+    "interviewforge.evaluation_rubrics",
+    "interviewforge.learning_resources",
+    "interviewforge.rag_documents",
+    "interviewforge.rag_chunks",
+    "interviewforge.rag_embeddings",
+    "interviewforge.ingestion_runs"
+  ],
+  "deployed_app_tables_currently": [
+    "interviewforge.schema_migrations",
+    "interviewforge.job_descriptions",
+    "interviewforge.question_bank",
+    "interviewforge.evaluation_rubrics",
+    "interviewforge.learning_resources",
+    "interviewforge.rag_documents",
+    "interviewforge.rag_chunks",
+    "interviewforge.rag_embeddings",
+    "interviewforge.ingestion_runs"
+  ],
+  "vector_configuration": {
+    "column_type": "extensions.vector(768)",
+    "initial_search_strategy": "exact_cosine_distance",
+    "future_hnsw_index": "USING hnsw (embedding extensions.vector_cosine_ops) — optional for larger corpora"
+  },
+  "security_model": {
+    "exposed_via_postgrest": false,
+    "rls_enabled_on_all_tables": true,
+    "anon_and_authenticated_access": "denied",
+    "note": "postgres/service_role have BYPASSRLS; candidate access must use explicit safe projections in FastAPI."
+  },
+  "migrations": [
+    "migrations/001_interview_catalog.sql",
+    "migrations/002_rag_storage.sql",
+    "migrations/003_indexes_and_security.sql"
+  ]
+}
