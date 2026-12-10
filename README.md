@@ -302,7 +302,7 @@ Database Unavailable (`503 Service Unavailable`):
 2. **Supabase PostgreSQL and `pgvector` integration** *(Completed)*
 3. **Dataset preparation** *(Completed)*
 4. **RAG pipeline implementation** *(Phase 4.1–4.10 Completed & Audited; Live Supabase Knowledge Base Populated; See [docs/rag_architecture.md](docs/rag_architecture.md) and [data/README.md](data/README.md))*
-5. LLM integration
+5. **LLM integration** *(Phase 5.1–5.7 Complete (`feature/llm-integration`): Provider Abstraction, Gemini Live Smoke-Verified, Structured Output, Prompt Registry, Quota/Retry Reliability & Offline RAG-Grounded Generation; See [docs/llm_architecture.md](docs/llm_architecture.md), [docs/rag_generation_architecture.md](docs/rag_generation_architecture.md), and [docs/rag_generation_security.md](docs/rag_generation_security.md))*
 6. Core AI modules
 7. Custom MCP server and tools
 8. LangGraph adaptive interview workflow
@@ -317,3 +317,24 @@ Database Unavailable (`503 Service Unavailable`):
 17. Performance dashboard
 18. End-to-end testing
 19. Deployment and documentation
+
+
+## Phase 5.8 – Prompt Injection Defenses & Security Testing
+
+- Security modules: `app/ai/security/` and `app/schemas/llm_security.py`.
+- Documentation: `docs/llm_security_threat_model.md`, `docs/llm_security_architecture.md`, `docs/llm_security_testing.md`, `docs/llm_security_limitations.md`.
+- Offline benchmark: `.\.venv\Scripts\python.exe scripts/test_llm_security.py` (`evaluation/llm_security_benchmark.json` -> `data/reports/llm_security_offline_report.json`).
+
+## Phase 5.9 – LLM Evaluation & Live Preflight (Stage A)
+
+- Evaluation modules: `app/ai/evaluation/`, `app/schemas/llm_evaluation.py`, `app/services/llm_evaluation_service.py`.
+- Offline evaluation CLI: `.\.venv\Scripts\python.exe scripts/test_llm_evaluation.py --offline`.
+- Live RAG preflight: `.\.venv\Scripts\python.exe scripts/verify_rag_generation_live.py --preflight`.
+- Documentation: `docs/phase_5_8_security_evidence_audit.md`, `docs/llm_evaluation_architecture.md`, `docs/llm_evaluation_methodology.md`, `docs/llm_evaluation_results.md`, `docs/rag_live_evaluation_plan.md`, `docs/database_connectivity_troubleshooting.md`.
+
+## Phase 5.10 – Technical Closure & Deferred Live Verification
+
+- **Status:** `phase_5_10_verified_with_deferred_live_checks_awaiting_git_approval` (`production_readiness: false`).
+- **Implemented:** Provider abstraction, async `GeminiLLMProvider` (`gemini-3.5-flash-lite`), `StructuredOutputParser`, versioned `PromptRegistry`, `TokenBudgetManager` / `GenerationQuotaManager` / `RetryManager` / `PersistedCombinedRequestBudget` / `PersistedConsumedAuthorizationRegistry`, `RAGGenerationService`, `app/ai/security/`, `app/ai/evaluation/`, and `read_only_transaction` (`transaction_read_only=on`).
+- **Deferred Live Verification:** Live RAG generation (`rag-live-d1a2dcd91e`) stopped on Gemini HTTP `503`; live structured output, grounding, citation quality, and assessment scoring remain `not_evaluated`.
+- **Closure & Handoff Docs:** `docs/phase_5_completion_report.md`, `docs/phase_5_deferred_live_verification.md`, `docs/phase_5_llm_architecture.md`, `docs/phase_6_handoff.md`.

@@ -17,6 +17,7 @@ class Settings(BaseSettings):
     db_pool_min_size: int = 1
     db_pool_max_size: int = 3
     db_connect_timeout: float = 10.0
+    db_pool_init_timeout: float = Field(default=25.0, ge=5.0, le=60.0)
 
     # Optional embedding configuration (validated on invocation, not at startup)
     gemini_api_key: SecretStr | None = None
@@ -52,6 +53,65 @@ class Settings(BaseSettings):
     retrieval_context_token_budget: int = Field(default=2048, ge=128, le=32768)
     retrieval_timeout_seconds: float = Field(default=15.0, gt=0.0, le=120.0)
     retrieval_min_similarity: float | None = Field(default=None, ge=-1.0, le=1.0)
+    llm_provider: str = Field(default="gemini", min_length=1)
+    llm_model: str = Field(default="gemini-3.5-flash-lite", min_length=1)
+    llm_temperature: float = Field(default=0.2, ge=0.0, le=2.0)
+    llm_max_output_tokens: int = Field(default=2048, ge=1, le=65536)
+    llm_timeout_seconds: float = Field(default=60.0, gt=0.0, le=600.0)
+    llm_max_concurrency: int = Field(default=2, ge=1, le=32)
+    llm_max_retries: int = Field(default=2, ge=0, le=10)
+    llm_initial_retry_delay: float = Field(default=2.0, gt=0.0, le=60.0)
+    llm_max_retry_delay: float = Field(default=30.0, gt=0.0, le=300.0)
+    llm_auto_fallback_enabled: bool = False
+    llm_live_enabled: bool = False
+    llm_free_tier_only: bool = True
+    llm_free_tier_confirmed: bool = False
+    llm_generation_quota_verified: bool = False
+    llm_generation_rpm_limit: int | None = Field(default=None, ge=1)
+    llm_generation_tpm_limit: int | None = Field(default=None, ge=1)
+    llm_generation_rpd_limit: int | None = Field(default=None, ge=1)
+    llm_generation_tpd_limit: int | None = Field(default=None, ge=1)
+    llm_quota_safety_margin: float = Field(default=0.20, ge=0.0, lt=1.0)
+    llm_token_estimation_margin: float = Field(default=0.15, ge=0.0, lt=1.0)
+    llm_max_input_tokens: int = Field(default=16384, ge=64, le=128000)
+    llm_max_quota_wait_seconds: float = Field(default=30.0, ge=0.0, le=300.0)
+    llm_total_execution_timeout_seconds: float = Field(default=120.0, gt=0.0, le=600.0)
+    llm_usage_ledger_enabled: bool = True
+    llm_usage_ledger_path: str = Field(default="data/llm/usage", min_length=1)
+
+    # RAG-grounded generation (Phase 5.7+ — reuses retrieval_top_k & llm_* settings)
+    rag_generation_enabled: bool = True
+    rag_generation_require_sources: bool = True
+    rag_generation_max_source_references: int = Field(default=10, ge=1, le=20)
+    rag_generation_allow_ungrounded_fallback: bool = False
+    rag_generation_timeout_seconds: float = Field(default=90.0, gt=0.0, le=300.0)
+    rag_generation_candidate_resource_max_output_tokens: int = Field(default=1024, ge=64, le=8192)
+    rag_generation_candidate_question_max_output_tokens: int = Field(default=1024, ge=64, le=8192)
+    rag_generation_internal_assessment_max_output_tokens: int = Field(default=1024, ge=64, le=8192)
+
+    # LLM security & prompt injection defense (Phase 5.8+)
+    llm_security_enabled: bool = True
+    llm_security_max_query_length: int = Field(default=1500, ge=50, le=8000)
+    llm_security_max_filter_length: int = Field(default=100, ge=16, le=500)
+    llm_security_max_context_block_chars: int = Field(default=4000, ge=256, le=20000)
+    llm_security_block_threshold: float = Field(default=0.70, ge=0.10, le=1.00)
+    llm_security_warn_threshold: float = Field(default=0.35, ge=0.05, le=0.95)
+    llm_security_scan_retrieved_context: bool = True
+    llm_security_exclude_suspicious_context_blocks: bool = True
+    llm_security_validate_output: bool = True
+    llm_security_require_https_resource_urls: bool = True
+    llm_security_reject_private_network_urls: bool = True
+    llm_security_log_sanitized_events: bool = True
+
+    # LLM evaluation framework (Phase 5.9+ — Stage A offline by default)
+    llm_evaluation_enabled: bool = True
+    llm_evaluation_default_mode: str = Field(default="offline", min_length=1)
+    llm_evaluation_max_cases: int = Field(default=100, ge=1, le=500)
+    llm_evaluation_max_concurrency: int = Field(default=1, ge=1, le=5)
+    llm_evaluation_case_timeout_seconds: float = Field(default=90.0, gt=0.0, le=300.0)
+    llm_evaluation_allow_external_judge: bool = False
+    llm_evaluation_store_raw_responses: bool = False
+    llm_evaluation_live_enabled: bool = False
 
     @field_validator("database_url")
     @classmethod
@@ -76,6 +136,24 @@ class Settings(BaseSettings):
             raise ValueError(
                 "RETRIEVAL_TOP_K must be <= RETRIEVAL_MAX_TOP_K."
             )
+        if self.llm_max_retry_delay < self.llm_initial_retry_delay:
+            raise ValueError(
+                "LLM_MAX_RETRY_DELAY must be >= LLM_INITIAL_RETRY_DELAY."
+            )
+        if self.llm_total_execution_timeout_seconds < self.llm_timeout_seconds:
+            raise ValueError(
+                "LLM_TOTAL_EXECUTION_TIMEOUT_SECONDS must be >= LLM_TIMEOUT_SECONDS."
+            )
+        if self.llm_security_warn_threshold >= self.llm_security_block_threshold:
+            raise ValueError(
+                "LLM_SECURITY_WARN_THRESHOLD must be < LLM_SECURITY_BLOCK_THRESHOLD."
+            )
+        self.llm_provider = self.llm_provider.strip().lower()
+        self.llm_model = self.llm_model.strip()
+        if not self.llm_provider:
+            raise ValueError("LLM_PROVIDER must not be blank.")
+        if not self.llm_model:
+            raise ValueError("LLM_MODEL must not be blank.")
         return self
 
     def require_gemini_api_key(self) -> str:

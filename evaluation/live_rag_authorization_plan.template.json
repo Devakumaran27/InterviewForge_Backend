@@ -1,0 +1,57 @@
+{
+  "_template_notice": "UNAPPROVED TEMPLATE ONLY — DO NOT USE FOR LIVE EXECUTION WITHOUT EXPLICIT OPERATOR APPROVAL",
+  "plan_version": "2.0.0",
+  "plan_id": "stage-b-rag-eval-template",
+  "approved": false,
+  "approved_scenario_ids": [
+    "Scenario-A",
+    "Scenario-B",
+    "Scenario-C",
+    "Scenario-D",
+    "Scenario-E"
+  ],
+  "per_scenario_embedding_ceilings": {
+    "Scenario-A": 1,
+    "Scenario-B": 1,
+    "Scenario-C": 1,
+    "Scenario-D": 1,
+    "Scenario-E": 1
+  },
+  "per_scenario_generation_ceilings": {
+    "Scenario-A": 1,
+    "Scenario-B": 1,
+    "Scenario-C": 1,
+    "Scenario-D": 1,
+    "Scenario-E": 0
+  },
+  "approved_embedding_model": "gemini-embedding-001",
+  "approved_generation_model": "gemini-3.5-flash-lite",
+  "approved_prompt_versions": {
+    "rag.internal_assessment_context": "1.1.0",
+    "rag.candidate_question_context": "1.1.0",
+    "rag.candidate_resource_context": "1.1.0"
+  },
+  "max_embedding_attempts": 5,
+  "max_generation_attempts": 4,
+  "max_combined_attempts": 9,
+  "max_retries": 0,
+  "max_concurrency": 1,
+  "embedding_rpm_limit": 1,
+  "embedding_tpm_limit": 1,
+  "embedding_rpd_limit": 1,
+  "embedding_tpd_limit_status": "unknown",
+  "generation_rpm_limit": 1,
+  "generation_tpm_limit": 1,
+  "generation_rpd_limit": 1,
+  "generation_tpd_limit_status": "unknown",
+  "confirmed_provider_day_usage": {
+    "embedding_requests": 0,
+    "generation_requests": 0
+  },
+  "confirmed_free_tier": false,
+  "confirmed_no_paid_billing": false,
+  "confirmed_api_key_project": "UNCONFIRMED",
+  "confirmed_data_transmission": false,
+  "approved_scenario_fingerprint": "0000000000000000000000000000000000000000000000000000000000000000",
+  "authorization_expiration": "2026-12-31T23:59:59Z"
+}

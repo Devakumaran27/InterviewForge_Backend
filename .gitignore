@@ -1,14 +1,30 @@
+# Environment
 .env
 .venv/
+
+# Python cache
 __pycache__/
 *.pyc
 .pytest_cache/
+
+# Logs and temporary files
 *.log
 *.lock
 *.tmp
 *.bak
+
+# Embedding runtime artifacts
 data/embeddings/**/*.json
 data/embeddings/**/*.lock
 data/embeddings/**/*.tmp
 data/embeddings/**/*.bak
 data/embeddings/**/*.npy
+
+# LLM runtime artifacts
+/data/llm/
+
+# Generated verification reports
+/data/reports/*.json
+
+# Historical live authorization drafts
+/evaluation/*authorization_plan.draft.json

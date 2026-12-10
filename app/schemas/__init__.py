@@ -27,6 +27,19 @@ from app.schemas.quota import (
     QuotaUsage,
 )
 from app.schemas.chunk import ChunkRecord, ChunkingStrategy
+from app.schemas.llm import (
+    LLMFinishReason,
+    LLMGenerationPurpose,
+    LLMMessage,
+    LLMMessageRole,
+    LLMModelInfo,
+    LLMProviderName,
+    LLMRequest,
+    LLMResponse,
+    LLMStructuredRequest,
+    LLMStructuredResponse,
+    LLMUsage,
+)
 from app.schemas.document import (
     DocumentRecord,
     DocumentSourceMetadata,
@@ -118,4 +131,15 @@ __all__ = [
     "SourceMetadata",
     "SUPPORTED_DOMAINS",
     "SUPPORTED_ROLES",
+    "LLMFinishReason",
+    "LLMGenerationPurpose",
+    "LLMMessage",
+    "LLMMessageRole",
+    "LLMModelInfo",
+    "LLMProviderName",
+    "LLMRequest",
+    "LLMResponse",
+    "LLMStructuredRequest",
+    "LLMStructuredResponse",
+    "LLMUsage",
 ]

@@ -66,6 +66,7 @@ class GeminiEmbeddingService:
         settings: Settings | None = None,
         client: Any | None = None,
         token_counter: TokenCounter | None = None,
+        dispatch_guard: Any | None = None,
     ) -> None:
         self.settings = settings or get_settings()
         self.model_name = self.settings.embedding_model
@@ -73,6 +74,7 @@ class GeminiEmbeddingService:
         self.timeout_seconds = self.settings.embedding_timeout_seconds
         self.token_counter = token_counter or TokenCounter()
         self._client = client
+        self._dispatch_guard = dispatch_guard
 
     def _get_client(self) -> Any:
         if self._client is not None:
@@ -106,6 +108,9 @@ class GeminiEmbeddingService:
             raise InvalidRequestError(
                 f"Input estimated at {estimated_tokens} tokens exceeds {GEMINI_MAX_INPUT_TOKENS} token limit; refusing silent truncation."
             )
+
+        if self._dispatch_guard is not None:
+            self._dispatch_guard(self.model_name)
 
         client = self._get_client()
         config = types.EmbedContentConfig(
@@ -209,6 +214,9 @@ class GeminiEmbeddingService:
                 )
             cleaned_texts.append(req.text)
             token_counts.append(max(1, est))
+
+        if self._dispatch_guard is not None:
+            self._dispatch_guard(self.model_name)
 
         client = self._get_client()
         config = types.EmbedContentConfig(
