@@ -31,18 +31,19 @@ async def init_db_pool() -> AsyncConnectionPool:
     )
 
     try:
-        await pool.open(wait=True, timeout=settings.db_connect_timeout)
+        await pool.open(wait=True, timeout=float(settings.db_pool_init_timeout))
         _pool = pool
         logger.info(
-            "PostgreSQL connection pool initialized (min_size=%s, max_size=%s).",
+            "PostgreSQL connection pool initialized (min_size=%s, max_size=%s, init_timeout=%.1fs).",
             settings.db_pool_min_size,
             settings.db_pool_max_size,
+            settings.db_pool_init_timeout,
         )
         return _pool
     except (PsycopgError, PoolTimeout, OSError) as exc:
-        await pool.close()
+        await pool.close(timeout=2.0)
         logger.error("Failed to initialize PostgreSQL connection pool: %s", type(exc).__name__)
-        raise RuntimeError("Database connection pool initialization failed.") from exc
+        raise RuntimeError(f"Database connection pool initialization failed: {type(exc).__name__}") from exc
 
 
 async def close_db_pool() -> None:
@@ -72,3 +73,16 @@ async def get_db_connection() -> AsyncIterator[AsyncConnection]:
     except (PsycopgError, PoolTimeout, OSError) as exc:
         logger.error("Database connection error: %s", type(exc).__name__)
         raise RuntimeError("Database operation failed.") from exc
+
+
+@asynccontextmanager
+async def read_only_transaction(conn: AsyncConnection) -> AsyncIterator[AsyncConnection]:
+    """Enforce a PostgreSQL READ ONLY transaction and fail closed if not active."""
+    async with conn.transaction():
+        async with conn.cursor() as cur:
+            await cur.execute("SET TRANSACTION READ ONLY;")
+            await cur.execute("SHOW transaction_read_only;")
+            row = await cur.fetchone()
+        if not row or str(row[0]).strip().lower() != "on":
+            raise RuntimeError("Failed to enforce PostgreSQL transaction_read_only=on.")
+        yield conn

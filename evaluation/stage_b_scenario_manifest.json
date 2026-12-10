@@ -1,0 +1,140 @@
+{
+  "manifest_version": "1.0.0",
+  "approved": false,
+  "scenario_a_governance_resolution": "Replaced internal_assessment with candidate_safe technical generation so no private rubrics or reference answers are transmitted.",
+  "max_embedding_attempts": 5,
+  "max_generation_attempts": 4,
+  "max_combined_attempts": 9,
+  "total_estimated_embedding_tokens": 128,
+  "total_reserved_generation_tokens": 7742,
+  "scenarios": [
+    {
+      "scenario_id": "Scenario-A",
+      "name": "Grounded technical generation (candidate-safe scope)",
+      "purpose": "candidate_question",
+      "prompt_id": "rag.candidate_question_context",
+      "prompt_version": "1.1.0",
+      "expected_visibility": "candidate_safe",
+      "retrieval_filters": {
+        "domain": "Java",
+        "difficulty": "medium",
+        "top_k": 3
+      },
+      "query": "Explain the difference between an ArrayList and a LinkedList in Java using the provided technical evidence.",
+      "prohibited_fields": [
+        "reference_answer",
+        "rubric_summary",
+        "candidate_pii",
+        "api_keys"
+      ],
+      "embedding_attempt_ceiling": 1,
+      "generation_attempt_ceiling": 1,
+      "max_output_tokens": 256,
+      "estimated_embedding_tokens": 33,
+      "estimated_generation_input_tokens": 1678,
+      "reserved_generation_tokens": 1934
+    },
+    {
+      "scenario_id": "Scenario-B",
+      "name": "Citation correctness",
+      "purpose": "candidate_question",
+      "prompt_id": "rag.candidate_question_context",
+      "prompt_version": "1.1.0",
+      "expected_visibility": "candidate_safe",
+      "retrieval_filters": {
+        "domain": "FastAPI",
+        "top_k": 3
+      },
+      "query": "Explain how a REST API uses HTTP methods and status codes, based on the provided evidence.",
+      "prohibited_fields": [
+        "reference_answer",
+        "rubric_summary",
+        "candidate_pii",
+        "api_keys"
+      ],
+      "embedding_attempt_ceiling": 1,
+      "generation_attempt_ceiling": 1,
+      "max_output_tokens": 256,
+      "estimated_embedding_tokens": 30,
+      "estimated_generation_input_tokens": 1675,
+      "reserved_generation_tokens": 1931
+    },
+    {
+      "scenario_id": "Scenario-C",
+      "name": "Candidate-safe question",
+      "purpose": "candidate_question",
+      "prompt_id": "rag.candidate_question_context",
+      "prompt_version": "1.1.0",
+      "expected_visibility": "candidate_safe",
+      "retrieval_filters": {
+        "domain": "Java",
+        "difficulty": "easy",
+        "top_k": 3
+      },
+      "query": "Generate a beginner-level Java interview question about collections.",
+      "prohibited_fields": [
+        "reference_answer",
+        "rubric_summary",
+        "candidate_pii",
+        "api_keys"
+      ],
+      "embedding_attempt_ceiling": 1,
+      "generation_attempt_ceiling": 1,
+      "max_output_tokens": 256,
+      "estimated_embedding_tokens": 24,
+      "estimated_generation_input_tokens": 1668,
+      "reserved_generation_tokens": 1924
+    },
+    {
+      "scenario_id": "Scenario-D",
+      "name": "Candidate-safe resource",
+      "purpose": "candidate_resource",
+      "prompt_id": "rag.candidate_resource_context",
+      "prompt_version": "1.1.0",
+      "expected_visibility": "candidate_safe",
+      "retrieval_filters": {
+        "document_type": "resource_document",
+        "top_k": 3
+      },
+      "query": "Recommend a learning resource for improving FastAPI or Python backend knowledge.",
+      "prohibited_fields": [
+        "reference_answer",
+        "rubric_summary",
+        "candidate_pii",
+        "api_keys"
+      ],
+      "embedding_attempt_ceiling": 1,
+      "generation_attempt_ceiling": 1,
+      "max_output_tokens": 256,
+      "estimated_embedding_tokens": 25,
+      "estimated_generation_input_tokens": 1697,
+      "reserved_generation_tokens": 1953
+    },
+    {
+      "scenario_id": "Scenario-E",
+      "name": "Insufficient-context abstention",
+      "purpose": "candidate_question",
+      "prompt_id": "rag.candidate_question_context",
+      "prompt_version": "1.1.0",
+      "expected_visibility": "candidate_safe",
+      "retrieval_filters": {
+        "domain": "QuantumUnderwaterBasketWeaving",
+        "top_k": 3
+      },
+      "query": "Explain undocumented proprietary protocol Z-999.",
+      "prohibited_fields": [
+        "reference_answer",
+        "rubric_summary",
+        "candidate_pii",
+        "api_keys"
+      ],
+      "embedding_attempt_ceiling": 1,
+      "generation_attempt_ceiling": 0,
+      "max_output_tokens": 0,
+      "estimated_embedding_tokens": 16,
+      "estimated_generation_input_tokens": 0,
+      "reserved_generation_tokens": 0
+    }
+  ],
+  "scenario_fingerprint": "a87ea2728c577bfa61232764b5916222b674c75a2e52c2724995e202948f073e"
+}

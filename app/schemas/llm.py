@@ -1,0 +1,167 @@
+"""Provider-independent LLM request, response, usage, and metadata schemas."""
+
+from __future__ import annotations
+
+from enum import StrEnum
+from typing import Any, Generic, TypeVar
+
+from pydantic import BaseModel, ConfigDict, Field, field_validator
+
+ParsedModelT = TypeVar("ParsedModelT")
+
+
+class LLMProviderName(StrEnum):
+    """Supported LLM provider identifiers."""
+
+    GEMINI = "gemini"
+    OPENAI = "openai"
+    ANTHROPIC = "anthropic"
+    MOCK = "mock"
+
+
+class LLMMessageRole(StrEnum):
+    """Normalized chat message roles."""
+
+    SYSTEM = "system"
+    USER = "user"
+    ASSISTANT = "assistant"
+
+
+class LLMFinishReason(StrEnum):
+    """Normalized generation termination reasons."""
+
+    STOP = "stop"
+    MAX_TOKENS = "max_tokens"
+    SAFETY = "safety"
+    RECITATION = "recitation"
+    ERROR = "error"
+    UNKNOWN = "unknown"
+
+
+class LLMGenerationPurpose(StrEnum):
+    """InterviewForge domain purposes for LLM generation requests."""
+
+    JD_ANALYSIS = "jd_analysis"
+    COMPETENCY_EXTRACTION = "competency_extraction"
+    QUESTION_GENERATION = "question_generation"
+    FOLLOWUP_QUESTION = "followup_question"
+    ANSWER_EVALUATION = "answer_evaluation"
+    FEEDBACK_SYNTHESIS = "feedback_synthesis"
+    GENERAL = "general"
+
+
+class LLMMessage(BaseModel):
+    """Single message in an LLM conversation."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    role: LLMMessageRole
+    content: str = Field(..., min_length=1)
+
+    @field_validator("content")
+    @classmethod
+    def validate_content_not_blank(cls, value: str) -> str:
+        if not value.strip():
+            raise ValueError("LLMMessage.content must not be blank.")
+        return value
+
+
+class LLMRequest(BaseModel):
+    """Provider-independent text generation request."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    messages: list[LLMMessage] = Field(..., min_length=1)
+    system_instruction: str | None = None
+    model: str | None = None
+    temperature: float | None = Field(default=None, ge=0.0, le=2.0)
+    max_output_tokens: int | None = Field(default=None, ge=1, le=65536)
+    timeout_seconds: float | None = Field(default=None, gt=0.0, le=600.0)
+    purpose: LLMGenerationPurpose = LLMGenerationPurpose.GENERAL
+    metadata: dict[str, Any] = Field(default_factory=dict)
+
+    @field_validator("model", "system_instruction")
+    @classmethod
+    def strip_optional_non_empty(cls, value: str | None) -> str | None:
+        if value is None:
+            return None
+        stripped = value.strip()
+        return stripped if stripped else None
+
+
+class LLMStructuredRequest(LLMRequest):
+    """Provider-independent structured JSON generation request."""
+
+    response_schema: dict[str, Any] | type[BaseModel]
+    schema_name: str | None = None
+
+    @field_validator("response_schema")
+    @classmethod
+    def validate_response_schema(
+        cls, value: dict[str, Any] | type[BaseModel]
+    ) -> dict[str, Any] | type[BaseModel]:
+        if isinstance(value, dict) and not value:
+            raise ValueError("response_schema dict must not be empty.")
+        return value
+
+
+class LLMUsage(BaseModel):
+    """Normalized token usage reported by an LLM provider.
+
+    Missing token counts remain None rather than being coerced to 0 or fabricated.
+    """
+
+    model_config = ConfigDict(extra="forbid")
+
+    prompt_tokens: int | None = Field(default=None, ge=0)
+    completion_tokens: int | None = Field(default=None, ge=0)
+    total_tokens: int | None = Field(default=None, ge=0)
+    cached_input_tokens: int | None = Field(default=None, ge=0)
+    reasoning_tokens: int | None = Field(default=None, ge=0)
+
+
+class LLMResponse(BaseModel):
+    """Provider-independent text generation response."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    content: str
+    provider: LLMProviderName
+    model: str = Field(..., min_length=1)
+    requested_model: str | None = None
+    finish_reason: LLMFinishReason = LLMFinishReason.UNKNOWN
+    usage: LLMUsage = Field(default_factory=LLMUsage)
+    latency_ms: float | None = Field(default=None, ge=0.0)
+    request_id: str | None = None
+    raw_metadata: dict[str, Any] = Field(default_factory=dict)
+
+
+class LLMStructuredResponse(BaseModel, Generic[ParsedModelT]):
+    """Provider-independent structured generation response."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    parsed: ParsedModelT
+    raw_text: str | None = None
+    provider: LLMProviderName
+    model: str = Field(..., min_length=1)
+    requested_model: str | None = None
+    schema_name: str | None = None
+    finish_reason: LLMFinishReason = LLMFinishReason.UNKNOWN
+    usage: LLMUsage = Field(default_factory=LLMUsage)
+    latency_ms: float | None = Field(default=None, ge=0.0)
+    request_id: str | None = None
+    raw_metadata: dict[str, Any] = Field(default_factory=dict)
+
+
+class LLMModelInfo(BaseModel):
+    """Descriptive capabilities for a configured LLM provider and model."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    provider: LLMProviderName
+    model: str = Field(..., min_length=1)
+    supports_structured_output: bool = True
+    supports_system_instruction: bool = True
+    is_live_capable: bool = False
+    max_output_tokens: int | None = Field(default=None, ge=1)

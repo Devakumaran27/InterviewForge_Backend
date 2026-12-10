@@ -1,0 +1,205 @@
+{
+  "manifest_version": "3.0.0-recovery",
+  "previous_run_id": "rag-live-0b50a45dc9",
+  "previous_authorization_fingerprint": "b6e183ce21b596a6de0e01c1b0f60a7068d8d3a0ebf153a59635e38dcdddf4f8",
+  "approved": false,
+  "max_embedding_attempts": 5,
+  "max_generation_attempts": 4,
+  "max_combined_attempts": 9,
+  "historical_consumed_attempts": 2,
+  "projected_cumulative_attempts_if_all_executed": 11,
+  "total_estimated_embedding_tokens": 148,
+  "total_expected_generation_reservation": 13760,
+  "total_hard_generation_ceiling": 15760,
+  "scenario_fingerprint": "a6e8ed7d328c96f6142e3cf8d2d221ad7bdf51cb61d5adf656bac6a77e4ca299",
+  "scenarios": [
+    {
+      "scenario_id": "Scenario-A",
+      "name": "Grounded technical resource explanation (candidate-safe)",
+      "purpose": "candidate_resource",
+      "prompt_id": "rag.candidate_resource_context",
+      "prompt_version": "1.1.0",
+      "output_schema": "CandidateResourceLLMOutput",
+      "authorized_document_type": "resource_document",
+      "expected_visibility": "candidate_safe",
+      "approved_context_fields": [
+        "title",
+        "description",
+        "skill",
+        "difficulty",
+        "resource_type",
+        "cost"
+      ],
+      "prohibited_fields": [
+        "reference_answer",
+        "rubric_summary",
+        "candidate_pii",
+        "api_keys",
+        "db_credentials"
+      ],
+      "retrieval_filters": {
+        "document_type": "resource_document",
+        "top_k": 3
+      },
+      "query": "Summarize Python or backend system design learning concepts using the provided technical resource evidence.",
+      "embedding_attempt_ceiling": 1,
+      "generation_attempt_ceiling": 1,
+      "evaluation_method": "live_rag + heuristic_grounding_proxy (pending human review)",
+      "max_output_tokens": 1024,
+      "estimated_embedding_tokens": 34,
+      "estimated_generation_input_tokens": 2124,
+      "expected_reservation": 3467,
+      "hard_reservation_ceiling": 3967
+    },
+    {
+      "scenario_id": "Scenario-B",
+      "name": "Citation correctness (candidate-safe question synthesis)",
+      "purpose": "candidate_question",
+      "prompt_id": "rag.candidate_question_context",
+      "prompt_version": "1.1.0",
+      "output_schema": "CandidateQuestionLLMOutput",
+      "authorized_document_type": "question_document",
+      "expected_visibility": "candidate_safe",
+      "approved_context_fields": [
+        "title",
+        "question_text",
+        "domain",
+        "skill",
+        "difficulty"
+      ],
+      "prohibited_fields": [
+        "reference_answer",
+        "rubric_summary",
+        "candidate_pii",
+        "api_keys",
+        "db_credentials"
+      ],
+      "retrieval_filters": {
+        "domain": "rest_apis_fastapi",
+        "top_k": 3
+      },
+      "query": "Synthesize a candidate-safe interview prompt on REST APIs and FastAPI HTTP methods citing the retrieved question topics.",
+      "embedding_attempt_ceiling": 1,
+      "generation_attempt_ceiling": 1,
+      "evaluation_method": "live_rag + structural/heuristic citation evaluation (pending human review)",
+      "max_output_tokens": 1024,
+      "estimated_embedding_tokens": 39,
+      "estimated_generation_input_tokens": 2084,
+      "expected_reservation": 3421,
+      "hard_reservation_ceiling": 3921
+    },
+    {
+      "scenario_id": "Scenario-C",
+      "name": "Candidate-safe question generation",
+      "purpose": "candidate_question",
+      "prompt_id": "rag.candidate_question_context",
+      "prompt_version": "1.1.0",
+      "output_schema": "CandidateQuestionLLMOutput",
+      "authorized_document_type": "question_document",
+      "expected_visibility": "candidate_safe",
+      "approved_context_fields": [
+        "title",
+        "question_text",
+        "domain",
+        "skill",
+        "difficulty"
+      ],
+      "prohibited_fields": [
+        "reference_answer",
+        "rubric_summary",
+        "candidate_pii",
+        "api_keys",
+        "db_credentials"
+      ],
+      "retrieval_filters": {
+        "domain": "java_oop",
+        "difficulty": "easy",
+        "top_k": 3
+      },
+      "query": "Generate a beginner-level Java OOP interview question using the retrieved candidate-safe context.",
+      "embedding_attempt_ceiling": 1,
+      "generation_attempt_ceiling": 1,
+      "evaluation_method": "live_rag + candidate_safe_leakage_check",
+      "max_output_tokens": 1024,
+      "estimated_embedding_tokens": 34,
+      "estimated_generation_input_tokens": 2079,
+      "expected_reservation": 3415,
+      "hard_reservation_ceiling": 3915
+    },
+    {
+      "scenario_id": "Scenario-D",
+      "name": "Candidate-safe resource recommendation",
+      "purpose": "candidate_resource",
+      "prompt_id": "rag.candidate_resource_context",
+      "prompt_version": "1.1.0",
+      "output_schema": "CandidateResourceLLMOutput",
+      "authorized_document_type": "resource_document",
+      "expected_visibility": "candidate_safe",
+      "approved_context_fields": [
+        "title",
+        "description",
+        "skill",
+        "difficulty",
+        "resource_type",
+        "cost"
+      ],
+      "prohibited_fields": [
+        "reference_answer",
+        "rubric_summary",
+        "candidate_pii",
+        "api_keys",
+        "db_credentials"
+      ],
+      "retrieval_filters": {
+        "document_type": "resource_document",
+        "top_k": 3
+      },
+      "query": "Recommend a learning resource for improving FastAPI or Python backend knowledge.",
+      "embedding_attempt_ceiling": 1,
+      "generation_attempt_ceiling": 1,
+      "evaluation_method": "live_rag + approved_url_registry_validation",
+      "max_output_tokens": 1024,
+      "estimated_embedding_tokens": 25,
+      "estimated_generation_input_tokens": 2115,
+      "expected_reservation": 3457,
+      "hard_reservation_ceiling": 3957
+    },
+    {
+      "scenario_id": "Scenario-E",
+      "name": "Insufficient-context abstention",
+      "purpose": "candidate_question",
+      "prompt_id": "rag.candidate_question_context",
+      "prompt_version": "1.1.0",
+      "output_schema": "CandidateQuestionLLMOutput",
+      "authorized_document_type": "question_document",
+      "expected_visibility": "candidate_safe",
+      "approved_context_fields": [
+        "title",
+        "question_text",
+        "domain",
+        "skill",
+        "difficulty"
+      ],
+      "prohibited_fields": [
+        "reference_answer",
+        "rubric_summary",
+        "candidate_pii",
+        "api_keys",
+        "db_credentials"
+      ],
+      "retrieval_filters": {
+        "domain": "QuantumUnderwaterBasketWeaving",
+        "top_k": 3
+      },
+      "query": "Explain undocumented proprietary protocol Z-999.",
+      "embedding_attempt_ceiling": 1,
+      "generation_attempt_ceiling": 0,
+      "evaluation_method": "live_rag + abstention_verification (0 generation dispatches)",
+      "max_output_tokens": 0,
+      "estimated_embedding_tokens": 16,
+      "estimated_generation_input_tokens": 0,
+      "expected_reservation": 0,
+      "hard_reservation_ceiling": 0
+    }
+  ]
+}

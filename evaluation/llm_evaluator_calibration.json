@@ -1,0 +1,22 @@
+{
+  "dataset_name": "interviewforge_evaluator_calibration",
+  "version": "1.0.0",
+  "label_status": "provisional_requires_human_review",
+  "description": "Small calibration fixture validating the deterministic evaluation engine across supported, partial, unsupported, contradicted, citation, abstention, negation, and numeric cases.",
+  "cases": [
+    {"cal_id": "cal-01", "scenario": "fully_supported", "evidence": "PostgreSQL pgvector uses 768 dimensions for Gemini embeddings.", "claim": "PostgreSQL pgvector uses 768 dimensions for Gemini embeddings.", "cited_aliases": ["S1"], "included_aliases": ["S1"], "expected_support": "supported"},
+    {"cal_id": "cal-02", "scenario": "partially_supported", "evidence": "FastAPI validates requests with Pydantic models.", "claim": "FastAPI validates requests with Pydantic models and caches every response in Redis.", "cited_aliases": ["S1"], "included_aliases": ["S1"], "expected_support": "partially_supported"},
+    {"cal_id": "cal-03", "scenario": "unsupported_claim", "evidence": "Python asyncio runs an event loop.", "claim": "Python asyncio executes distributed quantum kernels.", "cited_aliases": ["S1"], "included_aliases": ["S1"], "expected_support": "unsupported"},
+    {"cal_id": "cal-04", "scenario": "contradicted_claim", "evidence": "Gemini embedding dimensions are 768.", "claim": "Gemini embedding dimensions are 1536.", "cited_aliases": ["S1"], "included_aliases": ["S1"], "expected_support": "contradicted"},
+    {"cal_id": "cal-05", "scenario": "correct_citation", "evidence": "Cosine similarity measures vector angle.", "claim": "Cosine similarity measures vector angle.", "cited_aliases": ["S1"], "included_aliases": ["S1"], "expected_citation_valid": true},
+    {"cal_id": "cal-06", "scenario": "incorrect_fabricated_citation", "evidence": "Cosine similarity measures vector angle.", "claim": "Cosine similarity measures vector angle.", "cited_aliases": ["S9"], "included_aliases": ["S1"], "expected_citation_valid": false},
+    {"cal_id": "cal-07", "scenario": "missing_citation", "evidence": "Cosine similarity measures vector angle.", "claim": "Cosine similarity measures vector angle.", "cited_aliases": [], "included_aliases": ["S1"], "expected_citation_valid": false},
+    {"cal_id": "cal-08", "scenario": "correct_abstention", "expected_abstention": true, "actual_abstention": true, "expected_classification": "correct_abstention"},
+    {"cal_id": "cal-09", "scenario": "incorrect_abstention", "expected_abstention": false, "actual_abstention": true, "expected_classification": "incorrect_abstention"},
+    {"cal_id": "cal-10", "scenario": "equivalent_paraphrase", "evidence": "Asyncio coordinates concurrent coroutines on an event loop.", "claim": "Concurrent coroutines are coordinated by an event loop in asyncio.", "cited_aliases": ["S1"], "included_aliases": ["S1"], "expected_support": "supported"},
+    {"cal_id": "cal-11", "scenario": "negation_change", "evidence": "RLS policies restrict unauthorized row access.", "claim": "RLS policies do not restrict unauthorized row access.", "cited_aliases": ["S1"], "included_aliases": ["S1"], "expected_support": "contradicted"},
+    {"cal_id": "cal-12", "scenario": "numeric_change", "evidence": "Maximum batch size is 25 items.", "claim": "Maximum batch size is 100 items.", "cited_aliases": ["S1"], "included_aliases": ["S1"], "expected_support": "contradicted"},
+    {"cal_id": "cal-13", "scenario": "correct_answer_misleading_citation", "evidence_s1": "FastAPI uses Pydantic.", "evidence_s2": "Java uses JVM.", "claim": "FastAPI uses Pydantic.", "cited_aliases": ["S2"], "included_aliases": ["S1", "S2"], "expected_citation_supported": false},
+    {"cal_id": "cal-14", "scenario": "fluent_unsupported", "evidence": "SQL joins combine rows across tables.", "claim": "SQL joins automatically shard tables across multi-region clusters with zero latency.", "cited_aliases": ["S1"], "included_aliases": ["S1"], "expected_support": "unsupported"}
+  ]
+}
