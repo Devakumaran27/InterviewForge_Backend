@@ -90,11 +90,12 @@ class InterviewWorkflowService:
         job_description: str,
         target_role: str | None = None,
         total_rounds: int = 8,
+        create_record: bool = True,
     ) -> dict[str, Any]:
         """Start a new interview thread and pause at the first question."""
         await self._deps.mcp_gateway.open()
         planned = max(8, total_rounds)
-        if self._persistence is not None:
+        if create_record and self._persistence is not None:
             await self._persistence.interviews.create_interview(
                 InterviewRecord(
                     interview_id=interview_id,
@@ -228,6 +229,7 @@ class InterviewWorkflowService:
         new_state = await self._recovery.reconcile_from_checkpoint(interview_id)
         await self._persist_turn_record(interview_id, answer, submission_id, prev_round, prev_state, new_state)
         snapshot = _extract_candidate_snapshot(result)
+        snapshot["consumed_scored_round"] = int(new_state.get("current_round", prev_round)) > prev_round
         await self._persistence.submissions.mark_submission_completed(interview_id, submission_id, snapshot)
         return snapshot
 
