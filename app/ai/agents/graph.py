@@ -29,10 +29,19 @@ from app.ai.agents.routing import (
 from app.ai.agents.state import InterviewState
 
 
+def _resolve_checkpointer(checkpointer: Any | None, require_persistent: bool) -> Any:
+    if checkpointer is not None:
+        return checkpointer
+    if require_persistent:
+        raise ValueError("Persistent checkpointer is required and cannot fall back to InMemorySaver.")
+    return InMemorySaver()
+
+
 def build_interview_graph(
     deps: WorkflowDependencies,
     *,
     checkpointer: Any | None = None,
+    require_persistent_checkpointer: bool = False,
 ) -> Any:
     """Build and compile the adaptive interview LangGraph StateGraph."""
     builder = StateGraph(InterviewState)
@@ -87,5 +96,4 @@ def build_interview_graph(
     builder.add_conditional_edges("generate_follow_up", route_after_follow_up)
     builder.add_edge("generate_report", END)
 
-    active_checkpointer = checkpointer if checkpointer is not None else InMemorySaver()
-    return builder.compile(checkpointer=active_checkpointer)
+    return builder.compile(checkpointer=_resolve_checkpointer(checkpointer, require_persistent_checkpointer))

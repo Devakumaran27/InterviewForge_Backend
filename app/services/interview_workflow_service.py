@@ -1,26 +1,41 @@
-"""Phase 8 Service wrapper for starting and resuming LangGraph interview sessions."""
+"""Phase 8 & Phase 9 Service wrapper for persistent LangGraph interview sessions."""
 
 from __future__ import annotations
 
+import hashlib
+import json
 from typing import Any
+from uuid import uuid4
 
 from langgraph.types import Command
 
 from app.ai.agents.graph import build_interview_graph
 from app.ai.agents.nodes import WorkflowDependencies
 from app.schemas.core_ai import UnifiedCandidateAnswer
+from app.schemas.interview import (
+    InterviewCompletedError,
+    InterviewRecord,
+    InterviewStatus,
+    InterviewSubmissionRecord,
+    InterviewTurnRecord,
+    StaleQuestionError,
+    SubmissionProcessingStatus,
+)
+from app.services.interview_recovery_service import (
+    InterviewRecoveryService,
+    PersistenceRepositories,
+)
 
 
 def _extract_candidate_snapshot(result: dict[str, Any]) -> dict[str, Any]:
     interrupts = result.get("__interrupt__")
     if interrupts:
-        prompt_payload = interrupts[0].value
         return {
             "status": "awaiting_answer",
             "interview_id": result.get("interview_id"),
             "current_round": result.get("current_round", 0),
             "total_rounds": result.get("total_rounds", 8),
-            "prompt": prompt_payload,
+            "prompt": interrupts[0].value,
             "is_completed": False,
         }
     return {
@@ -34,17 +49,35 @@ def _extract_candidate_snapshot(result: dict[str, Any]) -> dict[str, Any]:
     }
 
 
+def _compute_payload_fingerprint(answer: UnifiedCandidateAnswer) -> str:
+    payload = {
+        "question_id": answer.question_id,
+        "final_transcript_text": answer.final_transcript_text,
+        "input_mode": answer.input_mode.value,
+    }
+    encoded = json.dumps(payload, sort_keys=True, ensure_ascii=True).encode("utf-8")
+    return hashlib.sha256(encoded).hexdigest()
+
+
 class InterviewWorkflowService:
-    """Manages LangGraph interview sessions with shared dependencies and thread isolation."""
+    """Manages LangGraph interview sessions with optional PostgreSQL persistence."""
 
     def __init__(
         self,
         deps: WorkflowDependencies,
         *,
         checkpointer: Any | None = None,
+        persistence: PersistenceRepositories | None = None,
+        require_persistent_checkpointer: bool = False,
     ) -> None:
         self._deps = deps
-        self._graph = build_interview_graph(deps, checkpointer=checkpointer)
+        self._persistence = persistence
+        self._graph = build_interview_graph(
+            deps,
+            checkpointer=checkpointer,
+            require_persistent_checkpointer=require_persistent_checkpointer,
+        )
+        self._recovery = InterviewRecoveryService(self._graph, persistence) if persistence else None
 
     @property
     def graph(self) -> Any:
@@ -60,14 +93,29 @@ class InterviewWorkflowService:
     ) -> dict[str, Any]:
         """Start a new interview thread and pause at the first question."""
         await self._deps.mcp_gateway.open()
+        planned = max(8, total_rounds)
+        if self._persistence is not None:
+            await self._persistence.interviews.create_interview(
+                InterviewRecord(
+                    interview_id=interview_id,
+                    thread_id=interview_id,
+                    job_description=job_description,
+                    target_role=target_role,
+                    seniority="unknown",
+                    interview_status=InterviewStatus.CREATED,
+                    planned_rounds=planned,
+                )
+            )
         config = {"configurable": {"thread_id": interview_id}}
         initial_state = {
             "interview_id": interview_id,
             "job_description": job_description,
             "target_role": target_role,
-            "total_rounds": max(8, total_rounds),
+            "total_rounds": planned,
         }
         result = await self._graph.ainvoke(initial_state, config=config)
+        if self._recovery is not None:
+            await self._recovery.reconcile_from_checkpoint(interview_id)
         return _extract_candidate_snapshot(result)
 
     async def submit_answer(
@@ -75,17 +123,149 @@ class InterviewWorkflowService:
         *,
         interview_id: str,
         answer: UnifiedCandidateAnswer,
+        submission_id: str | None = None,
     ) -> dict[str, Any]:
-        """Resume an interrupted interview thread with a finalized candidate answer."""
+        """Resume an interrupted interview thread with durable idempotency and locking."""
         validated = (
             answer
             if isinstance(answer, UnifiedCandidateAnswer)
             else UnifiedCandidateAnswer.model_validate(answer)
         )
         await self._deps.mcp_gateway.open()
+        if self._persistence is None:
+            config = {"configurable": {"thread_id": interview_id}}
+            result = await self._graph.ainvoke(Command(resume=validated.model_dump(mode="json")), config=config)
+            return _extract_candidate_snapshot(result)
+
+        sub_id = submission_id or f"sub_{uuid4().hex}"
+        async with self._persistence.interviews.acquire_interview_lock(interview_id):
+            return await self._submit_persistent_locked(interview_id, validated, sub_id)
+
+    async def _submit_persistent_locked(
+        self,
+        interview_id: str,
+        answer: UnifiedCandidateAnswer,
+        submission_id: str,
+    ) -> dict[str, Any]:
+        assert self._persistence is not None and self._recovery is not None
+        interview = await self._persistence.interviews.get_interview(interview_id)
+        if interview is None:
+            raise KeyError(f"Interview '{interview_id}' not found.")
+        if interview.interview_status == InterviewStatus.COMPLETED:
+            raise InterviewCompletedError(f"Interview '{interview_id}' is already completed.")
+
+        fingerprint = _compute_payload_fingerprint(answer)
+        status, existing = await self._persistence.submissions.register_submission(
+            InterviewSubmissionRecord(
+                submission_id=submission_id,
+                interview_id=interview_id,
+                question_id=answer.question_id,
+                payload_fingerprint=fingerprint,
+                processing_status=SubmissionProcessingStatus.PENDING,
+            )
+        )
+        if status == "existing" and existing.processing_status == SubmissionProcessingStatus.COMPLETED:
+            if existing.candidate_safe_result is not None:
+                return existing.candidate_safe_result
+        if status == "existing":
+            reconciled = await self._reconcile_existing_submission(interview_id, submission_id)
+            if reconciled is not None:
+                return reconciled
+
+        state = await self.get_state(interview_id)
+        active_qid = (state.get("current_question") or {}).get("question_id")
+        if answer.question_id != active_qid:
+            await self._persistence.submissions.mark_submission_failed(
+                interview_id,
+                submission_id,
+                {"reason": "stale_question_id", "expected": active_qid},
+            )
+            raise StaleQuestionError("Candidate answer question_id does not match active question.")
+
+        prev_round = int(state.get("current_round", 0))
+        return await self._execute_and_persist_turn(
+            interview_id, answer, submission_id, prev_round, state
+        )
+
+    async def _reconcile_existing_submission(
+        self,
+        interview_id: str,
+        submission_id: str,
+    ) -> dict[str, Any] | None:
+        assert self._persistence is not None and self._recovery is not None
+        turns = await self._persistence.turns.get_conversation_history(interview_id)
+        if any(t.submission_id == submission_id for t in turns):
+            snapshot = await self._recovery.recover_interview(interview_id)
+            await self._persistence.submissions.mark_submission_completed(
+                interview_id, submission_id, snapshot
+            )
+            return snapshot
+        return None
+
+    async def _execute_and_persist_turn(
+        self,
+        interview_id: str,
+        answer: UnifiedCandidateAnswer,
+        submission_id: str,
+        prev_round: int,
+        prev_state: dict[str, Any],
+    ) -> dict[str, Any]:
+        assert self._persistence is not None and self._recovery is not None
         config = {"configurable": {"thread_id": interview_id}}
-        result = await self._graph.ainvoke(Command(resume=validated.model_dump(mode="json")), config=config)
-        return _extract_candidate_snapshot(result)
+        try:
+            result = await self._graph.ainvoke(
+                Command(resume=answer.model_dump(mode="json")),
+                config=config,
+            )
+        except Exception as exc:
+            await self._persistence.submissions.mark_submission_failed(
+                interview_id,
+                submission_id,
+                {"error_type": type(exc).__name__},
+            )
+            raise
+
+        new_state = await self._recovery.reconcile_from_checkpoint(interview_id)
+        await self._persist_turn_record(interview_id, answer, submission_id, prev_round, prev_state, new_state)
+        snapshot = _extract_candidate_snapshot(result)
+        await self._persistence.submissions.mark_submission_completed(interview_id, submission_id, snapshot)
+        return snapshot
+
+    async def _persist_turn_record(
+        self,
+        interview_id: str,
+        answer: UnifiedCandidateAnswer,
+        submission_id: str,
+        prev_round: int,
+        prev_state: dict[str, Any],
+        new_state: dict[str, Any],
+    ) -> None:
+        assert self._persistence is not None
+        new_round = int(new_state.get("current_round", prev_round))
+        consumed = new_round > prev_round
+        history = await self._persistence.turns.get_conversation_history(interview_id)
+        same_q_attempts = sum(1 for t in history if t.question_id == answer.question_id)
+        latest_eval = new_state.get("latest_evaluation") or {}
+        score_val = float(latest_eval["weighted_score"]) if consumed and "weighted_score" in latest_eval else None
+        turn = InterviewTurnRecord(
+            turn_id=uuid4(),
+            interview_id=interview_id,
+            question_id=answer.question_id,
+            submission_id=submission_id,
+            round_number=new_round if consumed else prev_round + 1,
+            attempt_number=same_q_attempts + 1,
+            candidate_answer=answer.final_transcript_text,
+            answer_input_mode=answer.input_mode.value,
+            difficulty=str(prev_state.get("current_difficulty") or "medium"),
+            evaluation_score=score_val,
+            adaptive_decision=str(new_state.get("next_action") or ("redirect" if not consumed else "scored")),
+            candidate_safe_explanation=str(
+                new_state.get("decision_explanation") or new_state.get("redirect_message") or ""
+            ),
+            consumed_scored_round=consumed,
+            is_off_topic=not consumed,
+        )
+        await self._persistence.turns.persist_turn(turn)
 
     async def get_state(self, interview_id: str) -> dict[str, Any]:
         """Return the current LangGraph checkpoint state for a thread."""
