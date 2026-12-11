@@ -1,0 +1,11 @@
+{
+  "phase": "Phase 9 \u2014 Persistent Interview Memory",
+  "execution_mode": "postgresql_checkpoint_with_mocked_llm",
+  "external_gemini_requests": 0,
+  "recovered_at_round": 3,
+  "total_persisted_turns": 8,
+  "final_scored_rounds": 8,
+  "overall_score": 80.0,
+  "completion_status": "completed",
+  "cleanup_executed": true
+}

@@ -385,6 +385,12 @@ Database Unavailable (`503 Service Unavailable`):
 - **Demo & Docs:** `scripts/demo_interview_workflow.py`, `docs/langgraph_workflow.md`.
 - **Verification & Report:** `tests/test_langgraph_workflow.py` (3 end-to-end LangGraph workflow tests), `data/reports/langgraph_phase_8_report.json`.
 
+## Phase 9 – Persistent Interview Memory
+
+- **Checkpointer & Repositories:** `PostgresCheckpointManager` (`langgraph-checkpoint-postgres==3.3.0`, `AsyncPostgresSaver`), `PostgresInterviewRepository`, `PostgresTurnRepository`, `PostgresAssessmentRepository`, `PostgresSubmissionRepository`, and `InterviewRecoveryService`.
+- **Migrations & Security:** `migrations/004_interview_sessions.sql`, `migrations/005_interview_persistence.sql`, `migrations/006_interview_security.sql`, `migrations/007_interview_turn_input_modes.sql` (private `interviewforge` schema, partial unique scored-round index, RLS deny policies).
+- **Verification & Docs:** `scripts/verify_interview_schema.py`, `scripts/demo_persistent_interview.py`, `tests/test_persistent_memory.py`, `docs/persistent_memory.md`.
+
 ## Coding Standards
 
 Every repository-owned Python function and method must contain no more than 60 physical source lines (target 30–60). Run `scripts/check_function_length.py` before completing every development phase.
