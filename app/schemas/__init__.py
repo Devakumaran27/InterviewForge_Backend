@@ -27,6 +27,14 @@ from app.schemas.quota import (
     QuotaUsage,
 )
 from app.schemas.chunk import ChunkRecord, ChunkingStrategy
+from app.schemas.core_ai import (
+    AnswerInputMode,
+    ExperienceRequirement,
+    JobDescriptionAnalysisRequest,
+    JobDescriptionAnalysisResult,
+    SeniorityOrUnknown,
+    UnifiedCandidateAnswer,
+)
 from app.schemas.llm import (
     LLMFinishReason,
     LLMGenerationPurpose,
@@ -78,6 +86,7 @@ from app.schemas.resource import LearningResourceRecord
 from app.schemas.rubric import RubricCriterion, RubricRecord
 
 __all__ = [
+    "AnswerInputMode",
     "BatchConfiguration",
     "BatchFailure",
     "BatchItem",
@@ -121,6 +130,9 @@ __all__ = [
     "EmbeddingResponse",
     "EmbeddingTaskType",
     "EvaluationTestRecord",
+    "ExperienceRequirement",
+    "JobDescriptionAnalysisRequest",
+    "JobDescriptionAnalysisResult",
     "JobDescriptionRecord",
     "LearningResourceRecord",
     "QuestionRecord",
@@ -128,7 +140,9 @@ __all__ = [
     "RubricRecord",
     "ScoreRange",
     "SeniorityLevel",
+    "SeniorityOrUnknown",
     "SourceMetadata",
+    "UnifiedCandidateAnswer",
     "SUPPORTED_DOMAINS",
     "SUPPORTED_ROLES",
     "LLMFinishReason",

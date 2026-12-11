@@ -216,6 +216,80 @@ class VectorStore:
             row = await cur.fetchone()
         return int(row[0]) if row else 0
 
+    @staticmethod
+    def _build_search_filters(
+        *,
+        query_vector: list[float],
+        embedding_provider: str,
+        embedding_model: str,
+        embedding_dimensions: int,
+        document_config_hash: str,
+        required_visibility: str,
+        top_k: int,
+        domain: str | None,
+        skill: str | None,
+        difficulty: str | None,
+        role_tags: list[str] | None,
+        document_type: str | None,
+        review_status: str | None,
+        excluded_question_ids: list[str] | None,
+        min_similarity: float | None,
+    ) -> tuple[list[str], dict[str, Any]]:
+        where_clauses = [
+            "e.embedding_provider = %(embedding_provider)s",
+            "e.embedding_model = %(embedding_model)s",
+            "e.embedding_dimensions = %(embedding_dimensions)s",
+            "e.embedding_config_hash = %(document_config_hash)s",
+            "extensions.vector_dims(e.embedding) = %(embedding_dimensions)s",
+            "e.embedding_text_hash = c.embedding_text_hash",
+            "c.document_id = d.document_id",
+            "c.source_record_id = d.source_record_id",
+            "c.document_type = d.document_type",
+            "c.visibility = d.visibility",
+            "c.source_record_id NOT LIKE 'eval_%%'",
+            "c.visibility = %(required_visibility)s",
+        ]
+        params: dict[str, Any] = {
+            "query_vector": query_vector,
+            "embedding_provider": embedding_provider,
+            "embedding_model": embedding_model,
+            "embedding_dimensions": embedding_dimensions,
+            "document_config_hash": document_config_hash,
+            "required_visibility": required_visibility,
+            "top_k": top_k,
+        }
+        for col, key, val in (
+            ("c.domain", "domain", domain),
+            ("c.skill", "skill", skill),
+            ("c.difficulty", "difficulty", difficulty),
+        ):
+            if val is not None and val.strip():
+                where_clauses.append(f"LOWER({col}) = LOWER(%({key})s)")
+                params[key] = val.strip()
+        if role_tags:
+            cleaned_roles = [r.strip().lower() for r in role_tags if r.strip()]
+            if cleaned_roles:
+                where_clauses.append(
+                    "EXISTS (SELECT 1 FROM jsonb_array_elements_text(c.role_tags) AS rt "
+                    "WHERE LOWER(rt) = ANY(%(role_tags_lower)s::text[]))"
+                )
+                params["role_tags_lower"] = cleaned_roles
+        if document_type is not None:
+            where_clauses.append("c.document_type = %(document_type)s")
+            params["document_type"] = document_type
+        if review_status is not None:
+            where_clauses.append("c.review_status = %(review_status)s")
+            params["review_status"] = review_status
+        if excluded_question_ids:
+            cleaned_excl = [q.strip() for q in excluded_question_ids if q.strip()]
+            if cleaned_excl:
+                where_clauses.append("(d.question_id IS NULL OR NOT (d.question_id = ANY(%(excluded_question_ids)s::text[])))")
+                params["excluded_question_ids"] = cleaned_excl
+        if min_similarity is not None:
+            where_clauses.append("(1.0 - (e.embedding <=> %(query_vector)s::extensions.vector)) >= %(min_similarity)s")
+            params["min_similarity"] = float(min_similarity)
+        return where_clauses, params
+
     @classmethod
     async def search_similar_chunks(
         cls,
@@ -242,95 +316,35 @@ class VectorStore:
             raise ValueError("top_k must be between 1 and 100.")
         if required_visibility not in ("internal_assessment_only", "candidate_safe"):
             raise ValueError("Invalid required_visibility value.")
-
         await register_pgvector_adapter(conn)
-
-        where_clauses = [
-            "e.embedding_provider = %(embedding_provider)s",
-            "e.embedding_model = %(embedding_model)s",
-            "e.embedding_dimensions = %(embedding_dimensions)s",
-            "e.embedding_config_hash = %(document_config_hash)s",
-            "extensions.vector_dims(e.embedding) = %(embedding_dimensions)s",
-            "e.embedding_text_hash = c.embedding_text_hash",
-            "c.document_id = d.document_id",
-            "c.source_record_id = d.source_record_id",
-            "c.document_type = d.document_type",
-            "c.visibility = d.visibility",
-            "c.source_record_id NOT LIKE 'eval_%%'",
-            "c.visibility = %(required_visibility)s",
-        ]
-
-        params: dict[str, Any] = {
-            "query_vector": query_vector,
-            "embedding_provider": embedding_provider,
-            "embedding_model": embedding_model,
-            "embedding_dimensions": embedding_dimensions,
-            "document_config_hash": document_config_hash,
-            "required_visibility": required_visibility,
-            "top_k": top_k,
-        }
-
-        if domain is not None and domain.strip():
-            where_clauses.append("LOWER(c.domain) = LOWER(%(domain)s)")
-            params["domain"] = domain.strip()
-        if skill is not None and skill.strip():
-            where_clauses.append("LOWER(c.skill) = LOWER(%(skill)s)")
-            params["skill"] = skill.strip()
-        if difficulty is not None and difficulty.strip():
-            where_clauses.append("LOWER(c.difficulty) = LOWER(%(difficulty)s)")
-            params["difficulty"] = difficulty.strip()
-        if role_tags:
-            cleaned_roles = [r.strip().lower() for r in role_tags if r.strip()]
-            if cleaned_roles:
-                where_clauses.append(
-                    "EXISTS (SELECT 1 FROM jsonb_array_elements_text(c.role_tags) AS rt "
-                    "WHERE LOWER(rt) = ANY(%(role_tags_lower)s::text[]))"
-                )
-                params["role_tags_lower"] = cleaned_roles
-        if document_type is not None:
-            where_clauses.append("c.document_type = %(document_type)s")
-            params["document_type"] = document_type
-        if review_status is not None:
-            where_clauses.append("c.review_status = %(review_status)s")
-            params["review_status"] = review_status
-        if excluded_question_ids:
-            cleaned_excl = [q.strip() for q in excluded_question_ids if q.strip()]
-            if cleaned_excl:
-                where_clauses.append("(d.question_id IS NULL OR NOT (d.question_id = ANY(%(excluded_question_ids)s::text[])))")
-                params["excluded_question_ids"] = cleaned_excl
-        if min_similarity is not None:
-            where_clauses.append("(1.0 - (e.embedding <=> %(query_vector)s::extensions.vector)) >= %(min_similarity)s")
-            params["min_similarity"] = float(min_similarity)
-
+        where_clauses, params = cls._build_search_filters(
+            query_vector=query_vector,
+            embedding_provider=embedding_provider,
+            embedding_model=embedding_model,
+            embedding_dimensions=embedding_dimensions,
+            document_config_hash=document_config_hash,
+            required_visibility=required_visibility,
+            top_k=top_k,
+            domain=domain,
+            skill=skill,
+            difficulty=difficulty,
+            role_tags=role_tags,
+            document_type=document_type,
+            review_status=review_status,
+            excluded_question_ids=excluded_question_ids,
+            min_similarity=min_similarity,
+        )
         sql = f"""
             SELECT
-                c.chunk_id,
-                c.document_id,
-                c.source_record_id,
-                c.document_type,
-                d.title,
-                c.content,
-                c.domain,
-                c.skill,
-                c.difficulty,
-                c.role_tags,
-                c.review_status,
-                c.visibility,
-                c.token_count,
-                e.embedding_model,
-                e.embedding_dimensions,
+                c.chunk_id, c.document_id, c.source_record_id, c.document_type, d.title,
+                c.content, c.domain, c.skill, c.difficulty, c.role_tags, c.review_status,
+                c.visibility, c.token_count, e.embedding_model, e.embedding_dimensions,
                 (e.embedding <=> %(query_vector)s::extensions.vector) AS cosine_distance,
                 (1.0 - (e.embedding <=> %(query_vector)s::extensions.vector)) AS similarity,
-                d.question_id,
-                d.resource_id,
-                q.question_text AS qb_question_text,
-                q.reference_answer AS qb_reference_answer,
-                q.expected_concepts AS qb_expected_concepts,
-                q.follow_up_hints AS qb_follow_up_hints,
-                r.title AS res_title,
-                r.url AS res_url,
-                r.resource_type AS res_resource_type,
-                r.cost AS res_cost
+                d.question_id, d.resource_id,
+                q.question_text AS qb_question_text, q.reference_answer AS qb_reference_answer,
+                q.expected_concepts AS qb_expected_concepts, q.follow_up_hints AS qb_follow_up_hints,
+                r.title AS res_title, r.url AS res_url, r.resource_type AS res_resource_type, r.cost AS res_cost
             FROM interviewforge.rag_embeddings e
             JOIN interviewforge.rag_chunks c ON c.chunk_id = e.chunk_id
             JOIN interviewforge.rag_documents d ON d.document_id = c.document_id
@@ -340,14 +354,10 @@ class VectorStore:
             ORDER BY cosine_distance ASC, c.chunk_id ASC
             LIMIT %(top_k)s;
         """
-
         async with conn.cursor(row_factory=dict_row) as cur:
             await cur.execute(sql, params)
             rows = list(await cur.fetchall())
-
         for row in rows:
-            raw_dist = max(0.0, min(2.0, float(row["cosine_distance"])))
-            raw_sim = max(-1.0, min(1.0, float(row["similarity"])))
-            row["cosine_distance"] = round(raw_dist, 6)
-            row["similarity"] = round(raw_sim, 6)
+            row["cosine_distance"] = round(max(0.0, min(2.0, float(row["cosine_distance"]))), 6)
+            row["similarity"] = round(max(-1.0, min(1.0, float(row["similarity"]))), 6)
         return rows

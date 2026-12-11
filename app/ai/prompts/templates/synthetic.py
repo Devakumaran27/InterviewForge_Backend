@@ -31,8 +31,7 @@ class SyntheticClassificationOutput(BaseModel):
     explanation: str = Field(..., min_length=1, max_length=300)
 
 
-def get_synthetic_templates() -> tuple[PromptTemplate, ...]:
-    """Build synthetic templates A–D for offline verification."""
+def _build_template_a_and_b() -> tuple[PromptTemplate, PromptTemplate]:
     template_a = PromptTemplate(
         prompt_id="synthetic.summarization",
         version="1.0.0",
@@ -66,7 +65,6 @@ def get_synthetic_templates() -> tuple[PromptTemplate, ...]:
             ),
         ),
     )
-
     template_b = PromptTemplate(
         prompt_id="synthetic.classification",
         version="1.0.0",
@@ -89,7 +87,10 @@ def get_synthetic_templates() -> tuple[PromptTemplate, ...]:
         ),
         response_schema_name=SyntheticClassificationOutput.__name__,
     )
+    return template_a, template_b
 
+
+def _build_template_c_and_versions() -> tuple[PromptTemplate, ...]:
     template_c = PromptTemplate(
         prompt_id="synthetic.context_response",
         version="1.0.0",
@@ -119,53 +120,33 @@ def get_synthetic_templates() -> tuple[PromptTemplate, ...]:
             ),
         ),
     )
-
-    template_d_v1 = PromptTemplate(
-        prompt_id="synthetic.version_demo",
-        version="1.0.0",
-        name="Synthetic Version Demo",
-        description="Version 1.0.0 for semantic version ordering verification.",
-        purpose=LLMGenerationPurpose.GENERAL,
-        system_instruction_template=f"{_UNTRUSTED_SYSTEM_GUARD} Version 1.0.0.",
-        user_message_template="Payload:\n{payload}",
-        required_variables=(
-            PromptVariableDefinition(
-                name="payload",
-                var_type=PromptVariableType.STRING,
-                trust_level=PromptVariableTrustLevel.UNTRUSTED,
-                required=True,
-            ),
+    payload_var = (
+        PromptVariableDefinition(
+            name="payload",
+            var_type=PromptVariableType.STRING,
+            trust_level=PromptVariableTrustLevel.UNTRUSTED,
+            required=True,
         ),
     )
-    template_d_v1_9 = PromptTemplate(
-        prompt_id="synthetic.version_demo",
-        version="1.9.0",
-        name="Synthetic Version Demo",
-        description="Version 1.9.0 for semantic version ordering verification.",
-        purpose=LLMGenerationPurpose.GENERAL,
-        system_instruction_template=f"{_UNTRUSTED_SYSTEM_GUARD} Version 1.9.0.",
-        user_message_template="Payload:\n{payload}",
-        required_variables=template_d_v1.required_variables,
+    versions = tuple(
+        PromptTemplate(
+            prompt_id="synthetic.version_demo",
+            version=ver,
+            name="Synthetic Version Demo",
+            description=f"Version {ver} for semantic version ordering verification.",
+            purpose=LLMGenerationPurpose.GENERAL,
+            system_instruction_template=f"{_UNTRUSTED_SYSTEM_GUARD} Version {ver}.",
+            user_message_template="Payload:\n{payload}",
+            required_variables=payload_var,
+        )
+        for ver in ("1.0.0", "1.9.0", "1.10.0")
     )
-    template_d_v1_10 = PromptTemplate(
-        prompt_id="synthetic.version_demo",
-        version="1.10.0",
-        name="Synthetic Version Demo",
-        description="Version 1.10.0 for semantic version ordering verification.",
-        purpose=LLMGenerationPurpose.GENERAL,
-        system_instruction_template=f"{_UNTRUSTED_SYSTEM_GUARD} Version 1.10.0.",
-        user_message_template="Payload:\n{payload}",
-        required_variables=template_d_v1.required_variables,
-    )
+    return (template_c, *versions)
 
-    return (
-        template_a,
-        template_b,
-        template_c,
-        template_d_v1,
-        template_d_v1_9,
-        template_d_v1_10,
-    )
+
+def get_synthetic_templates() -> tuple[PromptTemplate, ...]:
+    """Build synthetic templates A–D for offline verification."""
+    return (*_build_template_a_and_b(), *_build_template_c_and_versions())
 
 
 def register_synthetic_templates(

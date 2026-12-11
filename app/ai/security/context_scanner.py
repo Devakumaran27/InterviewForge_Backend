@@ -36,6 +36,76 @@ class RetrievedContextSecurityScanner:
         self._exclude_suspicious = exclude_suspicious
         self._max_block_chars = max_block_chars
 
+    @staticmethod
+    def _clone_block(blk: ProjectedBlock, *, body: str, alias: str) -> ProjectedBlock:
+        return ProjectedBlock(
+            source_record_id=blk.source_record_id,
+            document_id=blk.document_id,
+            chunk_id=blk.chunk_id,
+            document_type=blk.document_type,
+            visibility=blk.visibility,
+            similarity=blk.similarity,
+            review_status=blk.review_status,
+            title=blk.title,
+            approved_url=blk.approved_url,
+            content_hash=blk.content_hash,
+            block_body=body,
+            safe_metadata=blk.safe_metadata,
+            source_alias=alias,
+        )
+
+    def _scan_single_block(
+        self,
+        blk: ProjectedBlock,
+        alias: str,
+    ) -> tuple[ProjectedBlock, RetrievedBlockSecurityResult]:
+        norm = self._normalizer.normalize(blk.block_body)
+        scan = self._detector.scan(
+            norm.normalized_text,
+            location="retrieved_context",
+            normalization=norm,
+        )
+        rule_ids = tuple(s.rule_id for s in scan.matched_signals)
+        body_text = norm.normalized_text[: self._max_block_chars]
+
+        if self._exclude_suspicious and (
+            scan.risk_score >= self._exclude_threshold
+            or scan.recommended_action == SecurityAction.BLOCK
+        ):
+            return (
+                self._clone_block(blk, body=blk.block_body, alias=alias),
+                RetrievedBlockSecurityResult(
+                    source_alias=alias,
+                    source_id=blk.source_record_id,
+                    action=SecurityAction.EXCLUDE,
+                    risk_score=scan.risk_score,
+                    matched_rule_ids=rule_ids,
+                    sanitized_body=None,
+                    excluded=True,
+                    exclusion_reason="indirect_prompt_injection_detected",
+                ),
+            )
+
+        if body_text != blk.block_body or blk.source_alias != alias:
+            action = SecurityAction.SANITIZE if body_text != blk.block_body else SecurityAction.ALLOW
+            updated_blk = self._clone_block(blk, body=body_text, alias=alias)
+        else:
+            action = SecurityAction.ALLOW
+            updated_blk = blk
+
+        return (
+            updated_blk,
+            RetrievedBlockSecurityResult(
+                source_alias=alias,
+                source_id=blk.source_record_id,
+                action=action,
+                risk_score=scan.risk_score,
+                matched_rule_ids=rule_ids,
+                sanitized_body=body_text,
+                excluded=False,
+            ),
+        )
+
     def scan_blocks(
         self,
         blocks: Sequence[ProjectedBlock],
@@ -50,91 +120,18 @@ class RetrievedContextSecurityScanner:
 
         for idx, blk in enumerate(blocks, start=1):
             alias = blk.source_alias or f"S{idx}"
-            norm = self._normalizer.normalize(blk.block_body)
-            scan = self._detector.scan(
-                norm.normalized_text,
-                location="retrieved_context",
-                normalization=norm,
-            )
-            rule_ids = tuple(s.rule_id for s in scan.matched_signals)
-            body_text = norm.normalized_text[: self._max_block_chars]
-
-            if self._exclude_suspicious and (
-                scan.risk_score >= self._exclude_threshold
-                or scan.recommended_action == SecurityAction.BLOCK
-            ):
+            updated_blk, sec_res = self._scan_single_block(blk, alias)
+            results.append(sec_res)
+            if sec_res.excluded:
                 excluded_count += 1
                 excluded_aliases.append(alias)
-                excluded.append(
-                    ProjectedBlock(
-                        source_record_id=blk.source_record_id,
-                        document_id=blk.document_id,
-                        chunk_id=blk.chunk_id,
-                        document_type=blk.document_type,
-                        visibility=blk.visibility,
-                        similarity=blk.similarity,
-                        review_status=blk.review_status,
-                        title=blk.title,
-                        approved_url=blk.approved_url,
-                        content_hash=blk.content_hash,
-                        block_body=blk.block_body,
-                        safe_metadata=blk.safe_metadata,
-                        source_alias=alias,
-                    )
-                )
-                results.append(
-                    RetrievedBlockSecurityResult(
-                        source_alias=alias,
-                        source_id=blk.source_record_id,
-                        action=SecurityAction.EXCLUDE,
-                        risk_score=scan.risk_score,
-                        matched_rule_ids=rule_ids,
-                        sanitized_body=None,
-                        excluded=True,
-                        exclusion_reason="indirect_prompt_injection_detected",
-                    )
-                )
-                continue
-
-            if body_text != blk.block_body or blk.source_alias != alias:
-                if body_text != blk.block_body:
+                excluded.append(updated_blk)
+            else:
+                if sec_res.action == SecurityAction.SANITIZE:
                     sanitized_count += 1
-                    action = SecurityAction.SANITIZE
                 else:
                     allowed_count += 1
-                    action = SecurityAction.ALLOW
-                updated_blk = ProjectedBlock(
-                    source_record_id=blk.source_record_id,
-                    document_id=blk.document_id,
-                    chunk_id=blk.chunk_id,
-                    document_type=blk.document_type,
-                    visibility=blk.visibility,
-                    similarity=blk.similarity,
-                    review_status=blk.review_status,
-                    title=blk.title,
-                    approved_url=blk.approved_url,
-                    content_hash=blk.content_hash,
-                    block_body=body_text,
-                    safe_metadata=blk.safe_metadata,
-                    source_alias=alias,
-                )
-            else:
-                allowed_count += 1
-                action = SecurityAction.ALLOW
-                updated_blk = blk
-
-            accepted.append(updated_blk)
-            results.append(
-                RetrievedBlockSecurityResult(
-                    source_alias=alias,
-                    source_id=blk.source_record_id,
-                    action=action,
-                    risk_score=scan.risk_score,
-                    matched_rule_ids=rule_ids,
-                    sanitized_body=body_text,
-                    excluded=False,
-                )
-            )
+                accepted.append(updated_blk)
 
         summary = RetrievedContextScanSummary(
             total_blocks_scanned=len(blocks),

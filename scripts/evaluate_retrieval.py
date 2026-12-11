@@ -229,99 +229,14 @@ async def run_offline(
     return 0
 
 
-async def run_live(
+def _write_calibration_or_combined_reports(
+    *,
     split: str | None,
-    top_k_values: list[int],
-    max_requests: int,
-    report_path: Path | None,
-    seed: int,
-) -> int:
-    if max_requests < 1 or max_requests > 30:
-        raise ValueError("Live evaluation --max-requests must be between 1 and 30.")
-    if split == "dev" and max_requests > 20:
-        raise ValueError("Development live evaluation --max-requests must not exceed 20.")
-    if split == "held_out" and max_requests > 10:
-        raise ValueError("Held-out live evaluation --max-requests must not exceed 10.")
-
-    settings = get_settings()
-    settings.require_gemini_api_key()
-    provider = GeminiEmbeddingService(settings=settings)
-    qm = QuotaManager(
-        QuotaConfiguration(
-            provider=settings.embedding_provider,
-            model=settings.embedding_model,
-            rpm_limit=settings.embedding_rpm_limit,
-            tpm_limit=settings.embedding_tpm_limit,
-            rpd_limit=settings.embedding_rpd_limit,
-            safety_margin=settings.embedding_quota_safety_margin,
-            max_wait_seconds=settings.embedding_max_quota_wait_seconds,
-        ),
-        quota_dir=settings.embedding_quota_dir,
-        execution_mode="live",
-    )
-    ret_svc = RetrievalService(
-        RetrievalConfiguration(
-            top_k=5,
-            max_top_k=20,
-            embedding_provider=settings.embedding_provider,  # type: ignore[arg-type]
-            embedding_model=settings.embedding_model,
-            embedding_dimensions=settings.embedding_dimensions,
-            max_query_api_requests=max_requests,
-            execution_mode="live",
-        )
-    )
-    eval_cfg = RetrievalEvaluationConfiguration(
-        top_k_values=top_k_values,
-        max_k=max(top_k_values),
-        execution_mode="live",
-        max_external_api_requests=max_requests,
-        seed=seed,
-    )
-    evaluator = RetrievalEvaluator(ret_svc, eval_cfg)
-    dataset = evaluator.load_and_validate_benchmark()
-    bench_fp = evaluator.compute_benchmark_fingerprint()
-
-    cal_path = Path("data/reports/retrieval_threshold_calibration_report.json")
-    frozen_thr: float | None = None
-    has_frozen_thr = False
-
-    if split == "held_out":
-        if not cal_path.exists():
-            raise RuntimeError(
-                f"Frozen development calibration artifact not found at {cal_path}. Run --split dev first."
-            )
-        cal = FrozenCalibrationArtifact.model_validate_json(cal_path.read_text(encoding="utf-8"))
-        if cal.benchmark_fingerprint != bench_fp:
-            raise RuntimeError("Benchmark fingerprint mismatch against frozen development calibration artifact.")
-        frozen_thr = cal.selected_threshold
-        has_frozen_thr = True
-        logger.info("Loaded frozen dev calibration artifact: selected_threshold=%s", frozen_thr)
-
-    await init_db_pool()
-    try:
-        async with get_db_connection() as conn:
-            report = await evaluator.evaluate(
-                dataset=dataset,
-                conn=conn,
-                provider=provider,
-                quota_manager=qm,
-                split_filter=None if split == "all" else split,
-                frozen_dev_threshold=frozen_thr,
-                has_frozen_dev_threshold=has_frozen_thr,
-            )
-    finally:
-        await close_db_pool()
-
-    if split == "dev":
-        out_path = report_path or Path("data/reports/retrieval_evaluation_dev_live_report.json")
-    elif split == "held_out":
-        out_path = report_path or Path("data/reports/retrieval_evaluation_held_out_live_report.json")
-    else:
-        out_path = report_path or Path("data/reports/retrieval_evaluation_live_report.json")
-
-    out_path.parent.mkdir(parents=True, exist_ok=True)
-    out_path.write_text(report.model_dump_json(indent=2) + "\n", encoding="utf-8")
-
+    report: RetrievalEvaluationReport,
+    bench_fp: str,
+    cal_path: Path,
+    frozen_thr: float | None,
+) -> None:
     if split == "dev" and not report.incomplete_evaluation and report.dev_metrics_at_5 is not None:
         artifact = FrozenCalibrationArtifact(
             benchmark_version=report.benchmark_version,
@@ -347,11 +262,8 @@ async def run_live(
             dev_rep = RetrievalEvaluationReport.model_validate_json(dev_rep_path.read_text(encoding="utf-8"))
             combined_path = Path("data/reports/retrieval_evaluation_live_report.json")
             combined_summary = {
-                "execution_mode": "live",
-                "benchmark_version": report.benchmark_version,
-                "benchmark_fingerprint": bench_fp,
-                "review_status": report.review_status,
-                "note": report.note,
+                "execution_mode": "live", "benchmark_version": report.benchmark_version,
+                "benchmark_fingerprint": bench_fp, "review_status": report.review_status, "note": report.note,
                 "dev_external_api_requests": dev_rep.external_api_requests,
                 "held_out_external_api_requests": report.external_api_requests,
                 "total_external_api_requests": dev_rep.external_api_requests + report.external_api_requests,
@@ -359,22 +271,83 @@ async def run_live(
                 "dev_metrics_at_5": dev_rep.dev_metrics_at_5.model_dump(mode="json") if dev_rep.dev_metrics_at_5 else None,
                 "held_out_baseline_at_5": report.held_out_metrics_at_5.model_dump(mode="json") if report.held_out_metrics_at_5 else None,
                 "held_out_at_selected_threshold": report.held_out_at_selected_threshold.model_dump(mode="json") if report.held_out_at_selected_threshold else None,
-                "dev_latency_summary": dev_rep.latency_summary,
-                "held_out_latency_summary": report.latency_summary,
-                "dev_quota_wait_duration_ms": dev_rep.quota_wait_duration_ms,
-                "held_out_quota_wait_duration_ms": report.quota_wait_duration_ms,
+                "dev_latency_summary": dev_rep.latency_summary, "held_out_latency_summary": report.latency_summary,
+                "dev_quota_wait_duration_ms": dev_rep.quota_wait_duration_ms, "held_out_quota_wait_duration_ms": report.quota_wait_duration_ms,
             }
             combined_path.write_text(json.dumps(combined_summary, indent=2) + "\n", encoding="utf-8")
             logger.info("WROTE COMBINED LIVE SUMMARY -> %s", combined_path)
 
-    logger.info(
-        "LIVE EVALUATION COMPLETE (split=%s): queries=%d | incomplete=%s | api_calls=%d -> %s",
-        split,
-        report.split_counts["total"],
-        report.incomplete_evaluation,
-        report.external_api_requests,
-        out_path,
+
+async def run_live(
+    split: str | None,
+    top_k_values: list[int],
+    max_requests: int,
+    report_path: Path | None,
+    seed: int,
+) -> int:
+    if max_requests < 1 or max_requests > 30:
+        raise ValueError("Live evaluation --max-requests must be between 1 and 30.")
+    if split == "dev" and max_requests > 20:
+        raise ValueError("Development live evaluation --max-requests must not exceed 20.")
+    if split == "held_out" and max_requests > 10:
+        raise ValueError("Held-out live evaluation --max-requests must not exceed 10.")
+
+    settings = get_settings()
+    settings.require_gemini_api_key()
+    provider = GeminiEmbeddingService(settings=settings)
+    qm = QuotaManager(
+        QuotaConfiguration(
+            provider=settings.embedding_provider, model=settings.embedding_model,
+            rpm_limit=settings.embedding_rpm_limit, tpm_limit=settings.embedding_tpm_limit,
+            rpd_limit=settings.embedding_rpd_limit, safety_margin=settings.embedding_quota_safety_margin,
+            max_wait_seconds=settings.embedding_max_quota_wait_seconds,
+        ),
+        quota_dir=settings.embedding_quota_dir, execution_mode="live",
     )
+    ret_svc = RetrievalService(
+        RetrievalConfiguration(
+            top_k=5, max_top_k=20, embedding_provider=settings.embedding_provider,  # type: ignore[arg-type]
+            embedding_model=settings.embedding_model, embedding_dimensions=settings.embedding_dimensions,
+            max_query_api_requests=max_requests, execution_mode="live",
+        )
+    )
+    evaluator = RetrievalEvaluator(
+        ret_svc,
+        RetrievalEvaluationConfiguration(top_k_values=top_k_values, max_k=max(top_k_values), execution_mode="live", max_external_api_requests=max_requests, seed=seed),
+    )
+    dataset = evaluator.load_and_validate_benchmark()
+    bench_fp = evaluator.compute_benchmark_fingerprint()
+    cal_path = Path("data/reports/retrieval_threshold_calibration_report.json")
+    frozen_thr: float | None = None
+    has_frozen_thr = False
+    if split == "held_out":
+        if not cal_path.exists():
+            raise RuntimeError(f"Frozen development calibration artifact not found at {cal_path}. Run --split dev first.")
+        cal = FrozenCalibrationArtifact.model_validate_json(cal_path.read_text(encoding="utf-8"))
+        if cal.benchmark_fingerprint != bench_fp:
+            raise RuntimeError("Benchmark fingerprint mismatch against frozen development calibration artifact.")
+        frozen_thr, has_frozen_thr = cal.selected_threshold, True
+
+    await init_db_pool()
+    try:
+        async with get_db_connection() as conn:
+            report = await evaluator.evaluate(
+                dataset=dataset, conn=conn, provider=provider, quota_manager=qm,
+                split_filter=None if split == "all" else split,
+                frozen_dev_threshold=frozen_thr, has_frozen_dev_threshold=has_frozen_thr,
+            )
+    finally:
+        await close_db_pool()
+
+    out_path = report_path or (
+        Path("data/reports/retrieval_evaluation_dev_live_report.json") if split == "dev"
+        else Path("data/reports/retrieval_evaluation_held_out_live_report.json") if split == "held_out"
+        else Path("data/reports/retrieval_evaluation_live_report.json")
+    )
+    out_path.parent.mkdir(parents=True, exist_ok=True)
+    out_path.write_text(report.model_dump_json(indent=2) + "\n", encoding="utf-8")
+    _write_calibration_or_combined_reports(split=split, report=report, bench_fp=bench_fp, cal_path=cal_path, frozen_thr=frozen_thr)
+    logger.info("LIVE EVALUATION COMPLETE (split=%s): queries=%d | incomplete=%s | api_calls=%d -> %s", split, report.split_counts["total"], report.incomplete_evaluation, report.external_api_requests, out_path)
     return 1 if report.incomplete_evaluation else 0
 
 

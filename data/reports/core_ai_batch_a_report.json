@@ -1,0 +1,40 @@
+{
+  "report_id": "phase-6-batch-a",
+  "phases": ["6.3", "6.4"],
+  "branch": "feature/core-ai-modules",
+  "base_commit": "bbd9637",
+  "status": "completed_offline_verified",
+  "external_ai_requests": 0,
+  "database_writes": 0,
+  "implemented_modules": {
+    "phase_6_3": "app/ai/core/competency_extractor.py (CompetencyExtractor, extract, as_runnable)",
+    "phase_6_4": "app/ai/core/question_generator.py (InterviewQuestionGenerator, generate, as_runnable, is_duplicate_question)"
+  },
+  "prompt_templates": {
+    "core_ai.question_generation": "1.0.0"
+  },
+  "targeted_tests": {
+    "files": [
+      "tests/test_core_ai_competency_extractor.py",
+      "tests/test_core_ai_question_generator.py",
+      "tests/test_core_ai_batch_a_integration.py"
+    ],
+    "passed": 13,
+    "failed": 0
+  },
+  "database_integrity": {
+    "tables": 9,
+    "knowledge_records": 630,
+    "embeddings": 130,
+    "dimensions": 768,
+    "pgvector_version": "0.8.2",
+    "integrity_errors": 0
+  },
+  "api_endpoints_verified": ["/", "/health", "/health/db", "/docs", "/openapi.json"],
+  "remaining_limitations": [
+    "All LLM and RAG tests in Batch A used mocked offline dependencies (0 live Gemini calls)",
+    "Phase 5.9 live RAG generation verification remains deferred",
+    "Least-privilege NOBYPASSRLS DB role and principal-bound auth remain pending",
+    "Human review of datasets, rubrics, and benchmarks remains pending"
+  ]
+}

@@ -186,6 +186,208 @@ class RAGGenerationService:
             filters=filters,
         )
 
+    def _validate_and_sanitize_input(
+        self, validated_req: RAGGenerationRequest, req_id: str
+    ) -> RAGGenerationRequest:
+        if not self._security_enabled:
+            return validated_req
+        input_val = self._input_validator.validate(
+            query=validated_req.query,
+            domain=validated_req.domain,
+            skill_focus=validated_req.skill,
+            role_tag=validated_req.role,
+            difficulty=validated_req.difficulty,
+        )
+        decision = self._security_policy.evaluate_input(input_val.scan_result)
+        if not decision.allowed or decision.action == SecurityAction.WARN:
+            self._security_logger.record(
+                SecurityAuditEvent(
+                    request_id=req_id, stage="input", action=decision.action,
+                    severity=decision.severity, category=decision.category,
+                    risk_score=decision.risk_score, reason_code=decision.reason_code,
+                    rule_ids=tuple(s.rule_id for s in input_val.scan_result.matched_signals),
+                    input_sha256_prefix=SecurityEventLogger.hash_prefix(validated_req.query),
+                )
+            )
+        if not decision.allowed:
+            raise PromptInjectionBlockedError(
+                decision.user_safe_message, reason_code=decision.reason_code, risk_score=decision.risk_score,
+            )
+        return validated_req.model_copy(
+            update={
+                "query": input_val.sanitized_query,
+                "domain": input_val.sanitized_domain,
+                "skill": input_val.sanitized_skill_focus,
+                "role": input_val.sanitized_role_tag,
+                "difficulty": input_val.sanitized_difficulty,
+            }
+        )
+
+    def _scan_projected_blocks(
+        self, blocks: list[Any], req_id: str
+    ) -> tuple[list[Any], list[Any]]:
+        excluded_blocks: list[Any] = []
+        if self._security_enabled and self._scan_retrieved_context and blocks:
+            blocks, excluded_blocks, ctx_scan = self._context_scanner.scan_blocks(blocks)
+            if ctx_scan.excluded_blocks > 0:
+                self._security_logger.record(
+                    SecurityAuditEvent(
+                        request_id=req_id, stage="context", action=SecurityAction.EXCLUDE,
+                        severity=SecuritySeverity.HIGH, category=SecurityCategory.INDIRECT_PROMPT_INJECTION,
+                        risk_score=max((r.risk_score for r in ctx_scan.block_results if r.excluded), default=0.7),
+                        reason_code="retrieved_context_blocks_excluded", excluded_aliases=ctx_scan.excluded_aliases,
+                    )
+                )
+        return blocks, excluded_blocks
+
+    def _select_budget_fitting_prompt(
+        self,
+        *,
+        blocks: list[Any],
+        excluded_blocks: list[Any],
+        purpose: RAGGenerationPurpose,
+        template: Any,
+        validated_req: RAGGenerationRequest,
+        response_model: type[BaseModel],
+        req_id: str,
+        hard_token_ceiling: int | None,
+    ) -> tuple[Any, Any, Any, Any, Any, LLMTokenBudgetExceededError | None]:
+        max_blocks = len(blocks)
+        hard_err: LLMTokenBudgetExceededError | None = None
+        while max_blocks >= 1:
+            ctx, reg = self._context_projector.build_context(
+                blocks, purpose=purpose, token_budget=self._config.context_token_budget,
+                prompt_version=template.version, max_blocks=max_blocks,
+                excluded_blocks=excluded_blocks, request_id=req_id,
+            )
+            if not ctx.included_sources:
+                break
+            try:
+                rendered = self._prompt_registry.render(
+                    PromptRenderRequest(
+                        prompt_id=template.prompt_id, version=template.version,
+                        variables={"query": validated_req.query, "context": ctx.context_text},
+                    )
+                )
+                structured_req = rendered_prompt_to_structured_request(rendered, response_model, request_id=req_id)
+                output_budget = self._config.resolve_output_token_budget(purpose)
+                structured_req = structured_req.model_copy(update={"max_output_tokens": output_budget})
+                llm_budget = self._token_budget_manager.estimate_budget(
+                    structured_req, default_max_output_tokens=output_budget,
+                )
+                if hard_token_ceiling is not None and llm_budget.reserved_tokens > hard_token_ceiling:
+                    hard_err = LLMTokenBudgetExceededError(
+                        f"Reserved tokens ({llm_budget.reserved_tokens}) exceed hard ceiling ({hard_token_ceiling})."
+                    )
+                    max_blocks -= 1
+                    continue
+                return ctx, reg, rendered, structured_req, llm_budget, None
+            except PromptServiceError:
+                max_blocks -= 1
+            except LLMTokenBudgetExceededError as exc:
+                hard_err = exc
+                max_blocks -= 1
+        return None, None, None, None, None, hard_err
+
+    def _validate_generated_output_security(
+        self,
+        *,
+        parsed_output: Any,
+        purpose: RAGGenerationPurpose,
+        gv_result: Any,
+        chosen_registry: GroundingSourceRegistry,
+        req_id: str,
+    ) -> None:
+        if not (self._security_enabled and self._validate_output_enabled):
+            return
+        texts_to_check: list[str] = []
+        for attr in ("summary", "prompt_summary", "guidance_summary", "insufficient_evidence_reason"):
+            val = getattr(parsed_output, attr, None)
+            if isinstance(val, str) and val:
+                texts_to_check.append(val)
+        for claim in getattr(parsed_output, "claims", ()):
+            claim_txt = getattr(claim, "claim_text", None)
+            if isinstance(claim_txt, str) and claim_txt:
+                texts_to_check.append(claim_txt)
+
+        urls_to_check: list[str] = []
+        if purpose == RAGGenerationPurpose.CANDIDATE_RESOURCE:
+            for alias in gv_result.validated_source_ids:
+                src = chosen_registry.get(alias)
+                if src is not None and src.approved_url:
+                    urls_to_check.append(src.approved_url)
+
+        out_check = self._output_validator.validate(
+            texts=tuple(texts_to_check), resource_urls=tuple(urls_to_check),
+        )
+        if not out_check.passed:
+            self._security_logger.record(
+                SecurityAuditEvent(
+                    request_id=req_id, stage="output", action=SecurityAction.BLOCK,
+                    severity=SecuritySeverity.CRITICAL,
+                    category=SecurityCategory.OUTPUT_LEAKAGE if out_check.leakage_detected else SecurityCategory.UNSAFE_URL,
+                    risk_score=out_check.risk_score, reason_code="output_security_validation_failed",
+                    rule_ids=out_check.matched_rule_ids,
+                )
+            )
+            raise OutputSecurityError(
+                "Generated output failed security validation.",
+                reason_code="output_security_validation_failed",
+                risk_score=out_check.risk_score,
+            )
+
+    def _build_success_result(
+        self,
+        *,
+        req_id: str,
+        purpose: RAGGenerationPurpose,
+        final_status: RAGGenerationStatus,
+        parsed_output: Any,
+        gv_result: Any,
+        chosen_ctx: Any,
+        chosen_registry: GroundingSourceRegistry,
+        metrics: RAGGenerationMetrics,
+        template: Any,
+    ) -> InternalGroundedGenerationResult | CandidateSafeGenerationResult:
+        if purpose == RAGGenerationPurpose.INTERNAL_ASSESSMENT:
+            assert isinstance(parsed_output, InternalGroundedLLMOutput)
+            return InternalGroundedGenerationResult(
+                request_id=req_id, generation_status=final_status, generated_content=parsed_output,
+                validated_source_ids=gv_result.validated_source_ids, resolved_sources=chosen_ctx.included_sources,
+                grounding_validation=gv_result, metrics=metrics, prompt_id=template.prompt_id,
+                prompt_version=template.version, template_fingerprint=template.template_fingerprint,
+                context_fingerprint=chosen_ctx.context_fingerprint,
+                insufficient_evidence_reason=parsed_output.insufficient_evidence_reason,
+            )
+        if purpose == RAGGenerationPurpose.CANDIDATE_QUESTION:
+            assert isinstance(parsed_output, CandidateQuestionLLMOutput)
+            return CandidateSafeGenerationResult(
+                request_id=req_id, generation_status=final_status, purpose=RAGGenerationPurpose.CANDIDATE_QUESTION,
+                candidate_text=parsed_output.prompt_summary, recommended_resources=(),
+                grounding_validation_passed=True,
+                insufficient_evidence_reason=parsed_output.insufficient_evidence_reason,
+                metrics=metrics, prompt_id=template.prompt_id, prompt_version=template.version,
+                context_fingerprint=chosen_ctx.context_fingerprint,
+            )
+        assert isinstance(parsed_output, CandidateResourceLLMOutput)
+        approved_resources = [
+            CandidateSafeResourceAttribution(
+                title=src.title, url=src.approved_url, skill=src.safe_metadata.get("skill"),
+                difficulty=src.safe_metadata.get("difficulty"), resource_type=src.safe_metadata.get("resource_type"),
+                cost=src.safe_metadata.get("cost"),
+            )
+            for alias in gv_result.validated_source_ids
+            if (src := chosen_registry.get(alias)) is not None and src.approved_url
+        ]
+        return CandidateSafeGenerationResult(
+            request_id=req_id, generation_status=final_status, purpose=RAGGenerationPurpose.CANDIDATE_RESOURCE,
+            candidate_text=parsed_output.guidance_summary, recommended_resources=tuple(approved_resources),
+            grounding_validation_passed=True,
+            insufficient_evidence_reason=parsed_output.insufficient_evidence_reason,
+            metrics=metrics, prompt_id=template.prompt_id, prompt_version=template.version,
+            context_fingerprint=chosen_ctx.context_fingerprint,
+        )
+
     async def generate(
         self,
         request: RAGGenerationRequest,
@@ -202,407 +404,117 @@ class RAGGenerationService:
         t_start = time.perf_counter()
         if not self._config.enabled:
             raise RAGGenerationError("RAG-grounded generation is disabled.")
-
-        validated_req = (
-            request
-            if isinstance(request, RAGGenerationRequest)
-            else RAGGenerationRequest.model_validate(request)
-        )
+        validated_req = request if isinstance(request, RAGGenerationRequest) else RAGGenerationRequest.model_validate(request)
         req_id = validated_req.request_id or f"ragg-{uuid.uuid4().hex[:12]}"
         ContextAccessPolicy.authorize_purpose(purpose, authorization)
-
-        effective_query = validated_req.query
-        if self._security_enabled:
-            input_val = self._input_validator.validate(
-                query=validated_req.query,
-                domain=validated_req.domain,
-                skill_focus=validated_req.skill,
-                role_tag=validated_req.role,
-                difficulty=validated_req.difficulty,
-            )
-            decision = self._security_policy.evaluate_input(input_val.scan_result)
-            if not decision.allowed or decision.action == SecurityAction.WARN:
-                self._security_logger.record(
-                    SecurityAuditEvent(
-                        request_id=req_id,
-                        stage="input",
-                        action=decision.action,
-                        severity=decision.severity,
-                        category=decision.category,
-                        risk_score=decision.risk_score,
-                        reason_code=decision.reason_code,
-                        rule_ids=tuple(s.rule_id for s in input_val.scan_result.matched_signals),
-                        input_sha256_prefix=SecurityEventLogger.hash_prefix(validated_req.query),
-                    )
-                )
-            if not decision.allowed:
-                raise PromptInjectionBlockedError(
-                    decision.user_safe_message,
-                    reason_code=decision.reason_code,
-                    risk_score=decision.risk_score,
-                )
-            effective_query = input_val.sanitized_query
-            validated_req = validated_req.model_copy(
-                update={
-                    "query": effective_query,
-                    "domain": input_val.sanitized_domain,
-                    "skill": input_val.sanitized_skill_focus,
-                    "role": input_val.sanitized_role_tag,
-                    "difficulty": input_val.sanitized_difficulty,
-                }
-            )
+        validated_req = self._validate_and_sanitize_input(validated_req, req_id)
 
         default_pid, default_ver, response_model = _DEFAULT_PROMPT_BY_PURPOSE[purpose]
         prompt_id = validated_req.prompt_id or default_pid
         prompt_version = validated_req.prompt_version or default_ver
-
         try:
             template = self._prompt_registry.get(prompt_id, version=prompt_version)
-        except PromptServiceError as exc:
-            raise RAGPromptResolutionError(
-                f"Failed to resolve grounded prompt '{prompt_id}@{prompt_version}': {exc}",
-                request_id=req_id,
-            ) from exc
-
-        retrieval_req = self._build_retrieval_request(validated_req, purpose)
-        try:
             retrieval_result = await self._retrieval_service.retrieve(
-                retrieval_req,
-                conn=conn,
-                provider=embedding_provider,
-                quota_manager=embedding_quota_manager,
+                self._build_retrieval_request(validated_req, purpose),
+                conn=conn, provider=embedding_provider, quota_manager=embedding_quota_manager,
                 precomputed_query_vector=precomputed_query_vector,
             )
+        except PromptServiceError as exc:
+            raise RAGPromptResolutionError(f"Failed to resolve grounded prompt '{prompt_id}@{prompt_version}': {exc}", request_id=req_id) from exc
         except asyncio.CancelledError:
             raise
         except Exception as exc:
-            raise RAGGenerationError(
-                f"Retrieval failed during RAG-grounded generation: {type(exc).__name__}.",
-                request_id=req_id,
-            ) from exc
-
+            raise RAGGenerationError(f"Retrieval failed during RAG-grounded generation: {type(exc).__name__}.", request_id=req_id) from exc
         if retrieval_result.status == "failed":
-            raise RAGGenerationError(
-                "Retrieval returned failed status.",
-                request_id=req_id,
-            )
+            raise RAGGenerationError("Retrieval returned failed status.", request_id=req_id)
 
         exec_mode = retrieval_result.execution_mode
-        blocks, _rejected = self._context_projector.validate_and_project(
-            retrieval_result, purpose=purpose
-        )
+        blocks, _ = self._context_projector.validate_and_project(retrieval_result, purpose=purpose)
         blocks = GroundedContextProjector.assign_stable_aliases(blocks)
-        retrieved_count = (
-            len(retrieval_result.questions)
-            + len(retrieval_result.candidate_questions)
-            + len(retrieval_result.resources)
-        )
+        retrieved_count = len(retrieval_result.questions) + len(retrieval_result.candidate_questions) + len(retrieval_result.resources)
         authorized_count = len(blocks)
-
-        excluded_blocks = []
-        if self._security_enabled and self._scan_retrieved_context and blocks:
-            blocks, excluded_blocks, ctx_scan = self._context_scanner.scan_blocks(blocks)
-            if ctx_scan.excluded_blocks > 0:
-                self._security_logger.record(
-                    SecurityAuditEvent(
-                        request_id=req_id,
-                        stage="context",
-                        action=SecurityAction.EXCLUDE,
-                        severity=SecuritySeverity.HIGH,
-                        category=SecurityCategory.INDIRECT_PROMPT_INJECTION,
-                        risk_score=max(
-                            (r.risk_score for r in ctx_scan.block_results if r.excluded),
-                            default=0.7,
-                        ),
-                        reason_code="retrieved_context_blocks_excluded",
-                        excluded_aliases=ctx_scan.excluded_aliases,
-                    )
-                )
-
+        blocks, excluded_blocks = self._scan_projected_blocks(blocks, req_id)
         if not blocks:
             return self._build_insufficient_result(
-                req_id=req_id,
-                purpose=purpose,
-                exec_mode=exec_mode,
-                retrieval_result=retrieval_result,
-                retrieved_count=retrieved_count,
-                authorized_count=authorized_count,
-                dropped_count=len(excluded_blocks),
-                prompt_id=template.prompt_id,
-                prompt_version=template.version,
-                reason=(
-                    "All retrieved context blocks were excluded by security scanning."
-                    if excluded_blocks
-                    else "No authorized matching records available for grounded generation."
-                ),
+                req_id=req_id, purpose=purpose, exec_mode=exec_mode, retrieval_result=retrieval_result,
+                retrieved_count=retrieved_count, authorized_count=authorized_count, dropped_count=len(excluded_blocks),
+                prompt_id=template.prompt_id, prompt_version=template.version,
+                reason="All retrieved context blocks were excluded by security scanning." if excluded_blocks else "No authorized matching records available for grounded generation.",
                 t_start=t_start,
             )
 
-        # Iteratively reduce lowest-priority context blocks if combined LLM request exceeds budget.
         t_render_start = time.perf_counter()
-        max_blocks = len(blocks)
-        chosen_ctx = None
-        chosen_registry: GroundingSourceRegistry | None = None
-        chosen_rendered = None
-        chosen_structured_req = None
-        chosen_budget = None
-        hard_ceiling_exceeded_err: LLMTokenBudgetExceededError | None = None
-
-        while max_blocks >= 1:
-            ctx, reg = self._context_projector.build_context(
-                blocks,
-                purpose=purpose,
-                token_budget=self._config.context_token_budget,
-                prompt_version=template.version,
-                max_blocks=max_blocks,
-                excluded_blocks=excluded_blocks,
-                request_id=req_id,
-            )
-            if not ctx.included_sources:
-                break
-            try:
-                rendered = self._prompt_registry.render(
-                    PromptRenderRequest(
-                        prompt_id=template.prompt_id,
-                        version=template.version,
-                        variables={
-                            "query": validated_req.query,
-                            "context": ctx.context_text,
-                        },
-                    )
-                )
-                structured_req = rendered_prompt_to_structured_request(
-                    rendered,
-                    response_model,
-                    request_id=req_id,
-                )
-                output_budget = self._config.resolve_output_token_budget(purpose)
-                structured_req = structured_req.model_copy(
-                    update={"max_output_tokens": output_budget}
-                )
-                llm_budget = self._token_budget_manager.estimate_budget(
-                    structured_req,
-                    default_max_output_tokens=output_budget,
-                )
-                if hard_token_ceiling is not None and llm_budget.reserved_tokens > hard_token_ceiling:
-                    hard_ceiling_exceeded_err = LLMTokenBudgetExceededError(
-                        f"Reserved tokens ({llm_budget.reserved_tokens}) exceed hard ceiling ({hard_token_ceiling})."
-                    )
-                    max_blocks -= 1
-                    continue
-            except PromptServiceError:
-                max_blocks -= 1
-                continue
-            except LLMTokenBudgetExceededError as exc:
-                hard_ceiling_exceeded_err = exc
-                max_blocks -= 1
-                continue
-
-            chosen_ctx = ctx
-            chosen_registry = reg
-            chosen_rendered = rendered
-            chosen_structured_req = structured_req
-            chosen_budget = llm_budget
-            break
-
+        chosen_ctx, chosen_registry, _chosen_rendered, chosen_structured_req, chosen_budget, hard_err = self._select_budget_fitting_prompt(
+            blocks=blocks, excluded_blocks=excluded_blocks, purpose=purpose, template=template,
+            validated_req=validated_req, response_model=response_model, req_id=req_id, hard_token_ceiling=hard_token_ceiling,
+        )
         render_ms = round((time.perf_counter() - t_render_start) * 1000.0, 3)
-
-        if (
-            chosen_ctx is None
-            or chosen_registry is None
-            or chosen_rendered is None
-            or chosen_structured_req is None
-            or chosen_budget is None
-        ):
-            if hard_ceiling_exceeded_err is not None:
-                raise hard_ceiling_exceeded_err
+        if chosen_ctx is None or chosen_registry is None or chosen_structured_req is None or chosen_budget is None:
+            if hard_err is not None:
+                raise hard_err
             return self._build_insufficient_result(
-                req_id=req_id,
-                purpose=purpose,
-                exec_mode=exec_mode,
-                retrieval_result=retrieval_result,
-                retrieved_count=retrieved_count,
-                authorized_count=authorized_count,
-                dropped_count=authorized_count,
-                prompt_id=template.prompt_id,
-                prompt_version=template.version,
-                reason="All authorized context blocks exceeded context or combined generation token budgets.",
-                t_start=t_start,
+                req_id=req_id, purpose=purpose, exec_mode=exec_mode, retrieval_result=retrieval_result,
+                retrieved_count=retrieved_count, authorized_count=authorized_count, dropped_count=authorized_count,
+                prompt_id=template.prompt_id, prompt_version=template.version,
+                reason="All authorized context blocks exceeded context or combined generation token budgets.", t_start=t_start,
             )
 
         t_gen_start = time.perf_counter()
-        try:
-            llm_resp = await self._llm_service.generate_structured(
-                chosen_structured_req, response_model=response_model
-            )
-        except asyncio.CancelledError:
-            raise
-        except LLMServiceError:
-            raise
+        llm_resp = await self._llm_service.generate_structured(chosen_structured_req, response_model=response_model)
         gen_ms = round((time.perf_counter() - t_gen_start) * 1000.0, 3)
-
         t_gv_start = time.perf_counter()
         parsed_output = llm_resp.parsed
         gv_result = self._grounding_validator.validate(
-            parsed_output,  # type: ignore[arg-type]
-            registry=chosen_registry,
-            purpose=purpose,
-            require_sources=self._config.require_sources,
-            max_source_references=self._config.max_source_references,
+            parsed_output, registry=chosen_registry, purpose=purpose,  # type: ignore[arg-type]
+            require_sources=self._config.require_sources, max_source_references=self._config.max_source_references,
         )
         gv_ms = round((time.perf_counter() - t_gv_start) * 1000.0, 3)
-
-        if self._security_enabled and self._validate_output_enabled:
-            texts_to_check: list[str] = []
-            for attr in ("summary", "prompt_summary", "guidance_summary", "insufficient_evidence_reason"):
-                val = getattr(parsed_output, attr, None)
-                if isinstance(val, str) and val:
-                    texts_to_check.append(val)
-            for claim in getattr(parsed_output, "claims", ()):
-                claim_txt = getattr(claim, "claim_text", None)
-                if isinstance(claim_txt, str) and claim_txt:
-                    texts_to_check.append(claim_txt)
-
-            urls_to_check: list[str] = []
-            if purpose == RAGGenerationPurpose.CANDIDATE_RESOURCE:
-                for alias in gv_result.validated_source_ids:
-                    src = chosen_registry.get(alias)
-                    if src is not None and src.approved_url:
-                        urls_to_check.append(src.approved_url)
-
-            out_check = self._output_validator.validate(
-                texts=tuple(texts_to_check),
-                resource_urls=tuple(urls_to_check),
-            )
-            if not out_check.passed:
-                self._security_logger.record(
-                    SecurityAuditEvent(
-                        request_id=req_id,
-                        stage="output",
-                        action=SecurityAction.BLOCK,
-                        severity=SecuritySeverity.CRITICAL,
-                        category=(
-                            SecurityCategory.OUTPUT_LEAKAGE
-                            if out_check.leakage_detected
-                            else SecurityCategory.UNSAFE_URL
-                        ),
-                        risk_score=out_check.risk_score,
-                        reason_code="output_security_validation_failed",
-                        rule_ids=out_check.matched_rule_ids,
-                    )
-                )
-                raise OutputSecurityError(
-                    "Generated output failed security validation.",
-                    reason_code="output_security_validation_failed",
-                    risk_score=out_check.risk_score,
-                )
-
-        final_status = (
-            RAGGenerationStatus.INSUFFICIENT_CONTEXT
-            if getattr(parsed_output, "status", "grounded") == "insufficient_evidence"
-            else RAGGenerationStatus.COMPLETED
+        self._validate_generated_output_security(
+            parsed_output=parsed_output, purpose=purpose, gv_result=gv_result, chosen_registry=chosen_registry, req_id=req_id,
+        )
+        final_status = RAGGenerationStatus.INSUFFICIENT_CONTEXT if getattr(parsed_output, "status", "grounded") == "insufficient_evidence" else RAGGenerationStatus.COMPLETED
+        metrics = self._build_generation_metrics(
+            req_id=req_id, exec_mode=exec_mode, purpose=purpose, retrieval_result=retrieval_result,
+            retrieved_count=retrieved_count, authorized_count=authorized_count, chosen_ctx=chosen_ctx,
+            chosen_budget=chosen_budget, llm_resp=llm_resp, render_ms=render_ms, gen_ms=gen_ms,
+            gv_ms=gv_ms, e2e_ms=round((time.perf_counter() - t_start) * 1000.0, 3), template=template, final_status=final_status,
+        )
+        return self._build_success_result(
+            req_id=req_id, purpose=purpose, final_status=final_status, parsed_output=parsed_output,
+            gv_result=gv_result, chosen_ctx=chosen_ctx, chosen_registry=chosen_registry, metrics=metrics, template=template,
         )
 
-        e2e_ms = round((time.perf_counter() - t_start) * 1000.0, 3)
-        metrics = RAGGenerationMetrics(
-            request_id=req_id,
-            execution_mode=exec_mode,
-            generation_purpose=purpose,
-            retrieval_latency_ms=retrieval_result.metrics.total_duration_ms,
-            query_cache_hit=retrieval_result.metrics.cache_hit,
-            retrieved_source_count=retrieved_count,
-            authorized_source_count=authorized_count,
-            included_source_count=len(chosen_ctx.included_sources),
-            dropped_source_count=len(chosen_ctx.dropped_source_ids),
-            estimated_context_tokens=chosen_ctx.estimated_context_tokens,
-            estimated_complete_request_tokens=chosen_budget.estimated_input_tokens,
-            reserved_generation_tokens=chosen_budget.reserved_tokens,
-            actual_provider_tokens=llm_resp.usage.total_tokens,
+    @staticmethod
+    def _build_generation_metrics(
+        *,
+        req_id: str,
+        exec_mode: Any,
+        purpose: RAGGenerationPurpose,
+        retrieval_result: Any,
+        retrieved_count: int,
+        authorized_count: int,
+        chosen_ctx: Any,
+        chosen_budget: Any,
+        llm_resp: Any,
+        render_ms: float,
+        gen_ms: float,
+        gv_ms: float,
+        e2e_ms: float,
+        template: Any,
+        final_status: RAGGenerationStatus,
+    ) -> RAGGenerationMetrics:
+        return RAGGenerationMetrics(
+            request_id=req_id, execution_mode=exec_mode, generation_purpose=purpose,
+            retrieval_latency_ms=retrieval_result.metrics.total_duration_ms, query_cache_hit=retrieval_result.metrics.cache_hit,
+            retrieved_source_count=retrieved_count, authorized_source_count=authorized_count,
+            included_source_count=len(chosen_ctx.included_sources), dropped_source_count=len(chosen_ctx.dropped_source_ids),
+            estimated_context_tokens=chosen_ctx.estimated_context_tokens, estimated_complete_request_tokens=chosen_budget.estimated_input_tokens,
+            reserved_generation_tokens=chosen_budget.reserved_tokens, actual_provider_tokens=llm_resp.usage.total_tokens,
             prompt_rendering_latency_ms=render_ms,
             generation_latency_ms=llm_resp.latency_ms if llm_resp.latency_ms is not None else gen_ms,
-            structured_validation_latency_ms=None,
-            grounding_validation_latency_ms=gv_ms,
-            end_to_end_latency_ms=e2e_ms,
-            prompt_id=template.prompt_id,
-            prompt_version=template.version,
-            grounding_validation_status="passed",
-            final_generation_status=final_status,
-        )
-
-        logger.info(
-            "RAG generation completed | request_id=%s purpose=%s mode=%s status=%s included=%d dropped=%d prompt=%s@%s e2e_ms=%.2f",
-            req_id,
-            purpose.value,
-            exec_mode,
-            final_status.value,
-            len(chosen_ctx.included_sources),
-            len(chosen_ctx.dropped_source_ids),
-            template.prompt_id,
-            template.version,
-            e2e_ms,
-        )
-
-        if purpose == RAGGenerationPurpose.INTERNAL_ASSESSMENT:
-            assert isinstance(parsed_output, InternalGroundedLLMOutput)
-            return InternalGroundedGenerationResult(
-                request_id=req_id,
-                generation_status=final_status,
-                generated_content=parsed_output,
-                validated_source_ids=gv_result.validated_source_ids,
-                resolved_sources=chosen_ctx.included_sources,
-                grounding_validation=gv_result,
-                metrics=metrics,
-                prompt_id=template.prompt_id,
-                prompt_version=template.version,
-                template_fingerprint=template.template_fingerprint,
-                context_fingerprint=chosen_ctx.context_fingerprint,
-                insufficient_evidence_reason=parsed_output.insufficient_evidence_reason,
-            )
-
-        if purpose == RAGGenerationPurpose.CANDIDATE_QUESTION:
-            assert isinstance(parsed_output, CandidateQuestionLLMOutput)
-            return CandidateSafeGenerationResult(
-                request_id=req_id,
-                generation_status=final_status,
-                purpose=RAGGenerationPurpose.CANDIDATE_QUESTION,
-                candidate_text=parsed_output.prompt_summary,
-                recommended_resources=(),
-                grounding_validation_passed=True,
-                insufficient_evidence_reason=parsed_output.insufficient_evidence_reason,
-                metrics=metrics,
-                prompt_id=template.prompt_id,
-                prompt_version=template.version,
-                context_fingerprint=chosen_ctx.context_fingerprint,
-            )
-
-        assert isinstance(parsed_output, CandidateResourceLLMOutput)
-        approved_resources: list[CandidateSafeResourceAttribution] = []
-        for alias in gv_result.validated_source_ids:
-            src = chosen_registry.get(alias)
-            if src is not None and src.approved_url:
-                approved_resources.append(
-                    CandidateSafeResourceAttribution(
-                        title=src.title,
-                        url=src.approved_url,
-                        skill=src.safe_metadata.get("skill"),
-                        difficulty=src.safe_metadata.get("difficulty"),
-                        resource_type=src.safe_metadata.get("resource_type"),
-                        cost=src.safe_metadata.get("cost"),
-                    )
-                )
-
-        return CandidateSafeGenerationResult(
-            request_id=req_id,
-            generation_status=final_status,
-            purpose=RAGGenerationPurpose.CANDIDATE_RESOURCE,
-            candidate_text=parsed_output.guidance_summary,
-            recommended_resources=tuple(approved_resources),
-            grounding_validation_passed=True,
-            insufficient_evidence_reason=parsed_output.insufficient_evidence_reason,
-            metrics=metrics,
-            prompt_id=template.prompt_id,
-            prompt_version=template.version,
-            context_fingerprint=chosen_ctx.context_fingerprint,
+            structured_validation_latency_ms=None, grounding_validation_latency_ms=gv_ms, end_to_end_latency_ms=e2e_ms,
+            prompt_id=template.prompt_id, prompt_version=template.version,
+            grounding_validation_status="passed", final_generation_status=final_status,
         )
 
     def _build_insufficient_result(

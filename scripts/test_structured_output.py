@@ -126,237 +126,130 @@ class _MockSDKClient:
         return self._sdk_response
 
 
-async def run_structured_scenarios() -> dict[str, Any]:
-    counter = {"mocked_sdk_invocations": 0}
-    scenarios: list[dict[str, Any]] = []
-    failure_categories: dict[str, str] = {}
+def _structured_req(schema: Any) -> LLMStructuredRequest:
+    return LLMStructuredRequest(
+        system_instruction="Synthetic structured verification.",
+        messages=[LLMMessage(role=LLMMessageRole.USER, content="Synthetic prompt.")],
+        response_schema=schema,
+        purpose=LLMGenerationPurpose.GENERAL,
+    )
 
-    async def _record(name: str, fn: Any) -> None:
-        try:
-            detail = await fn()
-            scenarios.append({"name": name, "passed": True, "detail": detail})
-        except Exception as exc:  # pragma: no cover
-            scenarios.append(
-                {"name": name, "passed": False, "detail": f"{type(exc).__name__}: {exc}"}
-            )
 
-    def _req(schema: Any) -> LLMStructuredRequest:
-        return LLMStructuredRequest(
-            system_instruction="Synthetic structured verification.",
-            messages=[LLMMessage(role=LLMMessageRole.USER, content="Synthetic prompt.")],
-            response_schema=schema,
-            purpose=LLMGenerationPurpose.GENERAL,
-        )
+async def _run_structured_success_cases(counter: dict[str, int]) -> list[dict[str, Any]]:
+    """Run scenarios A, B, and J (successful structured output cases)."""
+    results: list[dict[str, Any]] = []
 
-    # A. Successful simple structured response
     async def _case_a() -> str:
         p = GeminiLLMProvider(
             _make_settings(),
             mock_sdk_client=_MockSDKClient(
-                _make_sdk_response(
-                    text='{"category": "technical", "confidence": 0.9, "explanation": "Clear."}'
-                ),
+                _make_sdk_response(text='{"category": "technical", "confidence": 0.9, "explanation": "Clear."}'),
                 counter,
             ),
             is_test_mock_client=True,
         )
         async with LLMService(_make_settings(), provider=p) as svc:
-            resp = await svc.generate_structured(_req(_SimpleClassification))
+            resp = await svc.generate_structured(_structured_req(_SimpleClassification))
             assert resp.parsed.category == "technical"
             return f"schema={resp.schema_name}, mocked_latency_ms={resp.latency_ms}"
 
-    # B. Successful nested structured response
     async def _case_b() -> str:
         p = GeminiLLMProvider(
             _make_settings(),
             mock_sdk_client=_MockSDKClient(
-                _make_sdk_response(
-                    text='{"title": "Plan", "items": [{"topic": "SQL", "weight": 0.6}], "tags": ["db"], "metadata": null}'
-                ),
+                _make_sdk_response(text='{"title": "Plan", "items": [{"topic": "SQL", "weight": 0.6}], "tags": ["db"], "metadata": null}'),
                 counter,
             ),
             is_test_mock_client=True,
         )
-        resp = await p.generate_structured(_req(_NestedPlan))
+        resp = await p.generate_structured(_structured_req(_NestedPlan))
         assert resp.parsed.items[0].topic == "SQL"
         return f"schema={resp.schema_name}, items=1"
 
-    # C. Invalid JSON
-    async def _case_c() -> str:
-        p = GeminiLLMProvider(
-            _make_settings(),
-            mock_sdk_client=_MockSDKClient(_make_sdk_response(text="{broken"), counter),
-            is_test_mock_client=True,
-        )
-        try:
-            await p.generate_structured(_req(_SimpleClassification))
-        except LLMInvalidJSONError as exc:
-            failure_categories["invalid_json"] = type(exc).__name__
-            return "rejected with LLMInvalidJSONError"
-        raise AssertionError("Expected LLMInvalidJSONError")
-
-    # D. Missing required field
-    async def _case_d() -> str:
-        p = GeminiLLMProvider(
-            _make_settings(),
-            mock_sdk_client=_MockSDKClient(
-                _make_sdk_response(text='{"category": "technical", "confidence": 0.9}'),
-                counter,
-            ),
-            is_test_mock_client=True,
-        )
-        try:
-            await p.generate_structured(_req(_SimpleClassification))
-        except LLMPydanticValidationError as exc:
-            failure_categories["missing_required_field"] = type(exc).__name__
-            return "rejected with LLMPydanticValidationError"
-        raise AssertionError("Expected LLMPydanticValidationError")
-
-    # E. Incorrect field type
-    async def _case_e() -> str:
-        p = GeminiLLMProvider(
-            _make_settings(),
-            mock_sdk_client=_MockSDKClient(
-                _make_sdk_response(
-                    text='{"score": "85", "strengths": [], "knowledge_gaps": [], "next_action": "advance"}'
-                ),
-                counter,
-            ),
-            is_test_mock_client=True,
-        )
-        try:
-            await p.generate_structured(_req(_AssessmentLike))
-        except LLMPydanticValidationError as exc:
-            failure_categories["incorrect_field_type"] = type(exc).__name__
-            return "strict typing rejected string-to-int coercion"
-        raise AssertionError("Expected LLMPydanticValidationError")
-
-    # F. Unexpected field
-    async def _case_f() -> str:
-        p = GeminiLLMProvider(
-            _make_settings(),
-            mock_sdk_client=_MockSDKClient(
-                _make_sdk_response(
-                    text='{"score": 85, "strengths": [], "knowledge_gaps": [], "next_action": "advance", "extra": 1}'
-                ),
-                counter,
-            ),
-            is_test_mock_client=True,
-        )
-        try:
-            await p.generate_structured(_req(_AssessmentLike))
-        except LLMPydanticValidationError as exc:
-            failure_categories["unexpected_field"] = type(exc).__name__
-            return "extra='forbid' rejected unexpected field"
-        raise AssertionError("Expected LLMPydanticValidationError")
-
-    # G. Invalid enum or out-of-range score
-    async def _case_g() -> str:
-        p = GeminiLLMProvider(
-            _make_settings(),
-            mock_sdk_client=_MockSDKClient(
-                _make_sdk_response(
-                    text='{"score": 150, "strengths": [], "knowledge_gaps": [], "next_action": "invalid"}'
-                ),
-                counter,
-            ),
-            is_test_mock_client=True,
-        )
-        try:
-            await p.generate_structured(_req(_AssessmentLike))
-        except LLMPydanticValidationError as exc:
-            failure_categories["invalid_enum_or_range"] = type(exc).__name__
-            return "rejected out-of-range score and invalid Literal"
-        raise AssertionError("Expected LLMPydanticValidationError")
-
-    # H. Truncated response
-    async def _case_h() -> str:
-        p = GeminiLLMProvider(
-            _make_settings(),
-            mock_sdk_client=_MockSDKClient(
-                _make_sdk_response(
-                    text='{"category": "technical", "confidence": 0.9, "explanation": "ok"}',
-                    finish_reason="MAX_TOKENS",
-                ),
-                counter,
-            ),
-            is_test_mock_client=True,
-        )
-        try:
-            await p.generate_structured(_req(_SimpleClassification))
-        except LLMTruncatedResponseError as exc:
-            failure_categories["truncated_response"] = type(exc).__name__
-            return "MAX_TOKENS rejected with LLMTruncatedResponseError"
-        raise AssertionError("Expected LLMTruncatedResponseError")
-
-    # I. Safety refusal
-    async def _case_i() -> str:
-        p = GeminiLLMProvider(
-            _make_settings(),
-            mock_sdk_client=_MockSDKClient(
-                _make_sdk_response(text="{}", finish_reason="SAFETY"),
-                counter,
-            ),
-            is_test_mock_client=True,
-        )
-        try:
-            await p.generate_structured(_req(_SimpleClassification))
-        except LLMContentFilteredError as exc:
-            failure_categories["safety_refusal"] = type(exc).__name__
-            return "SAFETY rejected with LLMContentFilteredError"
-        raise AssertionError("Expected LLMContentFilteredError")
-
-    # J. Missing token usage
     async def _case_j() -> str:
         p = GeminiLLMProvider(
             _make_settings(),
             mock_sdk_client=_MockSDKClient(
-                _make_sdk_response(
-                    text='{"category": "behavioral", "confidence": 0.8, "explanation": "ok"}',
-                    with_usage=False,
-                ),
+                _make_sdk_response(text='{"category": "behavioral", "confidence": 0.8, "explanation": "ok"}', with_usage=False),
                 counter,
             ),
             is_test_mock_client=True,
         )
-        resp = await p.generate_structured(_req(_SimpleClassification))
-        assert resp.usage.prompt_tokens is None
-        assert resp.usage.total_tokens is None
+        resp = await p.generate_structured(_structured_req(_SimpleClassification))
+        assert resp.usage.prompt_tokens is None and resp.usage.total_tokens is None
         return "missing usage preserved as None"
 
-    # K. Disabled live execution
-    async def _case_k() -> str:
-        p = GeminiLLMProvider(_make_settings(llm_live_enabled=False))
+    for name, fn in [
+        ("A_simple_structured_response", _case_a),
+        ("B_nested_structured_response", _case_b),
+        ("J_missing_token_usage", _case_j),
+    ]:
         try:
-            await p.generate_structured(_req(_SimpleClassification))
-        except LLMLiveDisabledError as exc:
-            failure_categories["live_disabled"] = type(exc).__name__
-            return "fail-closed LLMLiveDisabledError raised before SDK init"
-        raise AssertionError("Expected LLMLiveDisabledError")
+            results.append({"name": name, "passed": True, "detail": await fn()})
+        except Exception as exc:  # pragma: no cover
+            results.append({"name": name, "passed": False, "detail": f"{type(exc).__name__}: {exc}"})
+    return results
 
-    # L. Unsupported response schema
-    async def _case_l() -> str:
-        p = GeminiLLMProvider(_make_settings())
+
+async def _run_structured_error_cases(counter: dict[str, int], failure_categories: dict[str, str]) -> list[dict[str, Any]]:
+    """Run scenarios C-I, K, L (error and rejection cases)."""
+    cases: list[tuple[str, str, Any, str, type[Exception], str]] = [
+        ("C_invalid_json", "invalid_json", _SimpleClassification, "{broken", LLMInvalidJSONError, "rejected with LLMInvalidJSONError"),
+        ("D_missing_required_field", "missing_required_field", _SimpleClassification, '{"category": "technical", "confidence": 0.9}', LLMPydanticValidationError, "rejected with LLMPydanticValidationError"),
+        ("E_incorrect_field_type", "incorrect_field_type", _AssessmentLike, '{"score": "85", "strengths": [], "knowledge_gaps": [], "next_action": "advance"}', LLMPydanticValidationError, "strict typing rejected string-to-int coercion"),
+        ("F_unexpected_field", "unexpected_field", _AssessmentLike, '{"score": 85, "strengths": [], "knowledge_gaps": [], "next_action": "advance", "extra": 1}', LLMPydanticValidationError, "extra='forbid' rejected unexpected field"),
+        ("G_invalid_enum_or_range", "invalid_enum_or_range", _AssessmentLike, '{"score": 150, "strengths": [], "knowledge_gaps": [], "next_action": "invalid"}', LLMPydanticValidationError, "rejected out-of-range score and invalid Literal"),
+    ]
+    results: list[dict[str, Any]] = []
+    for name, cat, schema, payload, exc_cls, msg in cases:
+        p = GeminiLLMProvider(_make_settings(), mock_sdk_client=_MockSDKClient(_make_sdk_response(text=payload), counter), is_test_mock_client=True)
         try:
-            await p.generate_structured(_req(_RecursiveBadModel))
-        except LLMSchemaUnsupportedError as exc:
-            failure_categories["unsupported_schema"] = type(exc).__name__
-            return "recursive schema rejected with LLMSchemaUnsupportedError"
-        raise AssertionError("Expected LLMSchemaUnsupportedError")
+            await p.generate_structured(_structured_req(schema))
+            results.append({"name": name, "passed": False, "detail": f"Expected {exc_cls.__name__}"})
+        except exc_cls as exc:
+            failure_categories[cat] = type(exc).__name__
+            results.append({"name": name, "passed": True, "detail": msg})
+        except Exception as exc:  # pragma: no cover
+            results.append({"name": name, "passed": False, "detail": f"{type(exc).__name__}: {exc}"})
 
-    await _record("A_simple_structured_response", _case_a)
-    await _record("B_nested_structured_response", _case_b)
-    await _record("C_invalid_json", _case_c)
-    await _record("D_missing_required_field", _case_d)
-    await _record("E_incorrect_field_type", _case_e)
-    await _record("F_unexpected_field", _case_f)
-    await _record("G_invalid_enum_or_range", _case_g)
-    await _record("H_truncated_response", _case_h)
-    await _record("I_safety_refusal", _case_i)
-    await _record("J_missing_token_usage", _case_j)
-    await _record("K_disabled_live_execution", _case_k)
-    await _record("L_unsupported_response_schema", _case_l)
+    finish_cases = [
+        ("H_truncated_response", "truncated_response", '{"category": "technical", "confidence": 0.9, "explanation": "ok"}', "MAX_TOKENS", LLMTruncatedResponseError, "MAX_TOKENS rejected with LLMTruncatedResponseError"),
+        ("I_safety_refusal", "safety_refusal", "{}", "SAFETY", LLMContentFilteredError, "SAFETY rejected with LLMContentFilteredError"),
+    ]
+    for name, cat, payload, fin, exc_cls, msg in finish_cases:
+        p = GeminiLLMProvider(_make_settings(), mock_sdk_client=_MockSDKClient(_make_sdk_response(text=payload, finish_reason=fin), counter), is_test_mock_client=True)
+        try:
+            await p.generate_structured(_structured_req(_SimpleClassification))
+            results.append({"name": name, "passed": False, "detail": f"Expected {exc_cls.__name__}"})
+        except exc_cls as exc:
+            failure_categories[cat] = type(exc).__name__
+            results.append({"name": name, "passed": True, "detail": msg})
+        except Exception as exc:  # pragma: no cover
+            results.append({"name": name, "passed": False, "detail": f"{type(exc).__name__}: {exc}"})
 
+    guard_cases = [
+        ("K_disabled_live_execution", "live_disabled", _make_settings(llm_live_enabled=False), _SimpleClassification, LLMLiveDisabledError, "fail-closed LLMLiveDisabledError raised before SDK init"),
+        ("L_unsupported_response_schema", "unsupported_schema", _make_settings(), _RecursiveBadModel, LLMSchemaUnsupportedError, "recursive schema rejected with LLMSchemaUnsupportedError"),
+    ]
+    for name, cat, stg, schema, exc_cls, msg in guard_cases:
+        p = GeminiLLMProvider(stg)
+        try:
+            await p.generate_structured(_structured_req(schema))
+            results.append({"name": name, "passed": False, "detail": f"Expected {exc_cls.__name__}"})
+        except exc_cls as exc:
+            failure_categories[cat] = type(exc).__name__
+            results.append({"name": name, "passed": True, "detail": msg})
+        except Exception as exc:  # pragma: no cover
+            results.append({"name": name, "passed": False, "detail": f"{type(exc).__name__}: {exc}"})
+    return results
+
+
+async def run_structured_scenarios() -> dict[str, Any]:
+    counter = {"mocked_sdk_invocations": 0}
+    failure_categories: dict[str, str] = {}
+    success_results = await _run_structured_success_cases(counter)
+    error_results = await _run_structured_error_cases(counter, failure_categories)
+    scenarios = success_results + error_results
     passed = sum(1 for s in scenarios if s["passed"])
     failed = len(scenarios) - passed
 

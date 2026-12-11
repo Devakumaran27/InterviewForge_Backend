@@ -48,6 +48,100 @@ class LiveExecutionGuard:
         is_mock_fn = getattr(provider, "_is_offline_mock_execution", None)
         return bool(callable(is_mock_fn) and is_mock_fn())
 
+    def _validate_policy_gates(self, settings: Settings, provider_val: str) -> list[str]:
+        checks: list[str] = []
+        if not settings.llm_live_enabled:
+            raise LLMLiveDisabledError(
+                "Live LLM execution is disabled (LLM_LIVE_ENABLED=false).",
+                provider=provider_val,
+            )
+        checks.append("llm_live_enabled")
+        if not self._phase_5_6_live_activation_unlocked:
+            raise LLMLiveDisabledError(
+                "Live LLM execution remains locked in Phase 5.6 until explicit live verification approval.",
+                provider=provider_val,
+            )
+        checks.append("live_activation_unlocked")
+        if not self._explicit_live_authorized:
+            raise LLMLiveDisabledError(
+                "Live LLM execution requires explicit trusted caller authorization.",
+                provider=provider_val,
+            )
+        checks.append("explicit_trusted_authorization")
+        if settings.llm_auto_fallback_enabled:
+            raise LLMConfigurationError(
+                "Automatic provider fallback must remain disabled for live execution.",
+                provider=provider_val,
+            )
+        checks.append("auto_fallback_disabled")
+        if not settings.llm_free_tier_only or not settings.llm_free_tier_confirmed:
+            raise LLMLiveDisabledError(
+                "Free-tier-only mode and explicit free-tier eligibility confirmation are required.",
+                provider=provider_val,
+            )
+        checks.append("free_tier_confirmed")
+        if not self._no_paid_billing_confirmed:
+            raise LLMLiveDisabledError(
+                "User confirmation that no paid billing account is attached is required.",
+                provider=provider_val,
+            )
+        checks.append("no_paid_billing_confirmed")
+        if self._require_zero_retries and settings.llm_max_retries != 0:
+            raise LLMConfigurationError(
+                "Automatic retries must be disabled (LLM_MAX_RETRIES=0) for live smoke verification.",
+                provider=provider_val,
+            )
+        if self._require_zero_retries:
+            checks.append("zero_retries_enforced")
+        return checks
+
+    def _validate_quota_and_budget(
+        self,
+        *,
+        provider: BaseLLMProvider,
+        quota_config: GenerationQuotaConfiguration | None,
+        quota_manager: GenerationQuotaManager | None,
+        request_budget: GenerationRequestBudget | None,
+    ) -> list[str]:
+        provider_val = provider.provider_name.value
+        checks: list[str] = []
+        if (
+            quota_config is None
+            or not quota_config.quota_verified
+            or not any((quota_config.rpm_limit, quota_config.tpm_limit, quota_config.rpd_limit))
+        ):
+            raise LLMLiveDisabledError(
+                "Confirmed project-specific generation quota limits are required before live execution.",
+                provider=provider_val,
+            )
+        checks.append("quota_config_verified")
+        if quota_manager is None:
+            raise LLMLiveDisabledError(
+                "GenerationQuotaManager and persistent usage ledger are required for live execution.",
+                provider=provider_val,
+            )
+        checks.append("quota_manager_active")
+        if request_budget is None or request_budget.max_requests < 1:
+            raise LLMRequestBudgetExhaustedError(
+                "Live execution requires a positive external request budget.",
+                provider=provider_val,
+            )
+        if self._max_live_requests_cap is not None and request_budget.max_requests > self._max_live_requests_cap:
+            raise LLMRequestBudgetExhaustedError(
+                f"Live request budget ({request_budget.max_requests}) exceeds cap ({self._max_live_requests_cap}).",
+                provider=provider_val,
+            )
+        if request_budget.remaining_requests < 1:
+            raise LLMRequestBudgetExhaustedError("External request budget is exhausted.", provider=provider_val)
+        checks.append("request_budget_available")
+        if provider.provider_name != LLMProviderName.GEMINI or not provider.model_name.strip():
+            raise LLMConfigurationError(
+                "Live execution requires a verified Gemini provider and model.",
+                provider=provider_val,
+            )
+        checks.append("verified_provider_and_model")
+        return checks
+
     def authorize(
         self,
         *,
@@ -68,104 +162,15 @@ class LiveExecutionGuard:
                 checks_passed=("offline_mock_provider", "llm_live_disabled"),
             )
 
-        checks: list[str] = []
-        if not settings.llm_live_enabled:
-            raise LLMLiveDisabledError(
-                "Live LLM execution is disabled (LLM_LIVE_ENABLED=false).",
-                provider=provider.provider_name.value,
+        checks = self._validate_policy_gates(settings, provider.provider_name.value)
+        checks.extend(
+            self._validate_quota_and_budget(
+                provider=provider,
+                quota_config=quota_config,
+                quota_manager=quota_manager,
+                request_budget=request_budget,
             )
-        checks.append("llm_live_enabled")
-
-        if not self._phase_5_6_live_activation_unlocked:
-            raise LLMLiveDisabledError(
-                "Live LLM execution remains locked in Phase 5.6 until explicit live verification approval.",
-                provider=provider.provider_name.value,
-            )
-        checks.append("live_activation_unlocked")
-
-        if not self._explicit_live_authorized:
-            raise LLMLiveDisabledError(
-                "Live LLM execution requires explicit trusted caller authorization.",
-                provider=provider.provider_name.value,
-            )
-        checks.append("explicit_trusted_authorization")
-
-        if settings.llm_auto_fallback_enabled:
-            raise LLMConfigurationError(
-                "Automatic provider fallback must remain disabled for live execution.",
-                provider=provider.provider_name.value,
-            )
-        checks.append("auto_fallback_disabled")
-
-        if not settings.llm_free_tier_only or not settings.llm_free_tier_confirmed:
-            raise LLMLiveDisabledError(
-                "Free-tier-only mode and explicit free-tier eligibility confirmation are required.",
-                provider=provider.provider_name.value,
-            )
-        checks.append("free_tier_confirmed")
-
-        if not self._no_paid_billing_confirmed:
-            raise LLMLiveDisabledError(
-                "User confirmation that no paid billing account is attached is required.",
-                provider=provider.provider_name.value,
-            )
-        checks.append("no_paid_billing_confirmed")
-
-        if self._require_zero_retries and settings.llm_max_retries != 0:
-            raise LLMConfigurationError(
-                "Automatic retries must be disabled (LLM_MAX_RETRIES=0) for live smoke verification.",
-                provider=provider.provider_name.value,
-            )
-        if self._require_zero_retries:
-            checks.append("zero_retries_enforced")
-
-        if (
-            quota_config is None
-            or not quota_config.quota_verified
-            or not any(
-                (quota_config.rpm_limit, quota_config.tpm_limit, quota_config.rpd_limit)
-            )
-        ):
-            raise LLMLiveDisabledError(
-                "Confirmed project-specific generation quota limits are required before live execution.",
-                provider=provider.provider_name.value,
-            )
-        checks.append("quota_config_verified")
-
-        if quota_manager is None:
-            raise LLMLiveDisabledError(
-                "GenerationQuotaManager and persistent usage ledger are required for live execution.",
-                provider=provider.provider_name.value,
-            )
-        checks.append("quota_manager_active")
-
-        if request_budget is None or request_budget.max_requests < 1:
-            raise LLMRequestBudgetExhaustedError(
-                "Live execution requires a positive external request budget.",
-                provider=provider.provider_name.value,
-            )
-        if (
-            self._max_live_requests_cap is not None
-            and request_budget.max_requests > self._max_live_requests_cap
-        ):
-            raise LLMRequestBudgetExhaustedError(
-                f"Live request budget ({request_budget.max_requests}) exceeds cap ({self._max_live_requests_cap}).",
-                provider=provider.provider_name.value,
-            )
-        if request_budget.remaining_requests < 1:
-            raise LLMRequestBudgetExhaustedError(
-                "External request budget is exhausted.",
-                provider=provider.provider_name.value,
-            )
-        checks.append("request_budget_available")
-
-        if provider.provider_name != LLMProviderName.GEMINI or not provider.model_name.strip():
-            raise LLMConfigurationError(
-                "Live execution requires a verified Gemini provider and model.",
-                provider=provider.provider_name.value,
-            )
-        checks.append("verified_provider_and_model")
-
+        )
         return LiveExecutionAuthorization(
             authorized=True,
             execution_mode="live",

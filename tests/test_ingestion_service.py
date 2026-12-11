@@ -98,138 +98,73 @@ def test_dry_run_makes_zero_api_or_db_calls(tmp_path: Path) -> None:
     assert res.plan.planned_initial_batch_requests == 9
 
 
+def _run_ingestion_step(
+    svc: IngestionService,
+    *,
+    provider: GeminiEmbeddingService,
+    qm: QuotaManager,
+    cm: CheckpointManager,
+    conn: _InMemoryDBConn,
+    report_path: Path,
+    ingest_side_effect: Exception | None = None,
+) -> object:
+    tx_mock = AsyncMock(side_effect=ingest_side_effect) if ingest_side_effect else AsyncMock(return_value={"rag_embeddings": 130})
+    with (
+        patch.object(svc.pipeline, "fetch_existing_db_embedding_hashes", new=AsyncMock(return_value={})),
+        patch.object(svc.pipeline, "ingest_bundle_in_transaction", new=tx_mock),
+    ):
+        return asyncio.run(
+            svc.run(
+                provider=provider, quota_manager=qm, checkpoint_manager=cm,
+                conn=conn, report_path=report_path,  # type: ignore[arg-type]
+            )
+        )
+
+
 def test_scenarios_a_to_j_recovery_and_idempotency(tmp_path: Path) -> None:
     clock = _FakeClock()
     models = _MockModels()
     provider = GeminiEmbeddingService(settings=_settings(), client=_MockClient(models))
     qm = QuotaManager(
         QuotaConfiguration(rpm_limit=100, tpm_limit=100000, rpd_limit=200, safety_margin=0.0),
-        quota_dir=tmp_path / "quota",
-        monotonic_clock=clock.monotonic,
-        utc_clock=clock.utc_now,
-        sleeper=clock.sleep,
-        execution_mode="offline_mocked",
+        quota_dir=tmp_path / "quota", monotonic_clock=clock.monotonic, utc_clock=clock.utc_now,
+        sleeper=clock.sleep, execution_mode="offline_mocked",
     )
     cm = CheckpointManager(
-        checkpoint_dir=tmp_path / "ckpt",
-        cache_dir=tmp_path / "cache",
-        quarantine_dir=tmp_path / "quar",
-        execution_mode="offline_mocked",
+        checkpoint_dir=tmp_path / "ckpt", cache_dir=tmp_path / "cache",
+        quarantine_dir=tmp_path / "quar", execution_mode="offline_mocked",
     )
-
     fake_db = _InMemoryDBConn()
-
-    # Scenario A: Initial successful offline ingestion of all 130 chunks (9 mock calls)
     svc = IngestionService(IngestionConfiguration(mode="offline_mocked", batch_size=16, max_concurrency=2))
-    with (
-        patch.object(svc.pipeline, "fetch_existing_db_embedding_hashes", new=AsyncMock(return_value={})),
-        patch.object(svc.pipeline, "ingest_bundle_in_transaction", new=AsyncMock(return_value={"rag_embeddings": 130})),
-    ):
-        res_a = asyncio.run(
-            svc.run(
-                provider=provider,
-                quota_manager=qm,
-                checkpoint_manager=cm,
-                conn=fake_db,  # type: ignore[arg-type]
-                report_path=tmp_path / "rep_a.json",
-            )
-        )
-    assert res_a.status == "completed"
-    assert res_a.db_committed is True
-    assert res_a.actual_external_api_requests == 0
-    assert res_a.mock_provider_requests == 9
-    assert models.calls == 9
 
-    # Scenario B: Repeated ingestion of unchanged data -> 0 new embedding calls
-    with (
-        patch.object(svc.pipeline, "fetch_existing_db_embedding_hashes", new=AsyncMock(return_value={})),
-        patch.object(svc.pipeline, "ingest_bundle_in_transaction", new=AsyncMock(return_value={"rag_embeddings": 130})),
-    ):
-        res_b = asyncio.run(
-            svc.run(
-                provider=provider,
-                quota_manager=qm,
-                checkpoint_manager=cm,
-                conn=fake_db,  # type: ignore[arg-type]
-                report_path=tmp_path / "rep_b.json",
-            )
-        )
-    assert res_b.status == "completed"
-    assert res_b.mock_provider_requests == 0
-    assert models.calls == 9  # Unchanged!
+    res_a = _run_ingestion_step(svc, provider=provider, qm=qm, cm=cm, conn=fake_db, report_path=tmp_path / "rep_a.json")
+    assert res_a.status == "completed" and res_a.db_committed is True and res_a.actual_external_api_requests == 0
+    assert res_a.mock_provider_requests == 9 and models.calls == 9
 
-    # Scenario C & D: DB transaction fails -> preserved cache -> resume succeeds with 0 new API calls
-    with (
-        patch.object(svc.pipeline, "fetch_existing_db_embedding_hashes", new=AsyncMock(return_value={})),
-        patch.object(svc.pipeline, "ingest_bundle_in_transaction", new=AsyncMock(side_effect=RuntimeError("DB timeout"))),
-    ):
-        res_c = asyncio.run(
-            svc.run(
-                provider=provider,
-                quota_manager=qm,
-                checkpoint_manager=cm,
-                conn=fake_db,  # type: ignore[arg-type]
-                report_path=tmp_path / "rep_c.json",
-            )
-        )
-    assert res_c.status == "failed"
-    assert res_c.db_committed is False
+    res_b = _run_ingestion_step(svc, provider=provider, qm=qm, cm=cm, conn=fake_db, report_path=tmp_path / "rep_b.json")
+    assert res_b.status == "completed" and res_b.mock_provider_requests == 0 and models.calls == 9
 
-    with (
-        patch.object(svc.pipeline, "fetch_existing_db_embedding_hashes", new=AsyncMock(return_value={})),
-        patch.object(svc.pipeline, "ingest_bundle_in_transaction", new=AsyncMock(return_value={"rag_embeddings": 130})),
-    ):
-        res_d = asyncio.run(
-            svc.run(
-                provider=provider,
-                quota_manager=qm,
-                checkpoint_manager=cm,
-                conn=fake_db,  # type: ignore[arg-type]
-                report_path=tmp_path / "rep_d.json",
-            )
-        )
-    assert res_d.status == "completed"
-    assert res_d.db_committed is True
-    assert models.calls == 9  # Zero new API calls!
+    res_c = _run_ingestion_step(
+        svc, provider=provider, qm=qm, cm=cm, conn=fake_db, report_path=tmp_path / "rep_c.json",
+        ingest_side_effect=RuntimeError("DB timeout"),
+    )
+    assert res_c.status == "failed" and res_c.db_committed is False
 
-    # Scenario G: Corrupt 1 cached vector -> regenerated cleanly (1 extra call)
-    cache_file = sorted((tmp_path / "cache").glob("*.json"))[0]
-    cache_file.write_text("{corrupted", encoding="utf-8")
-    with (
-        patch.object(svc.pipeline, "fetch_existing_db_embedding_hashes", new=AsyncMock(return_value={})),
-        patch.object(svc.pipeline, "ingest_bundle_in_transaction", new=AsyncMock(return_value={"rag_embeddings": 130})),
-    ):
-        res_g = asyncio.run(
-            svc.run(
-                provider=provider,
-                quota_manager=qm,
-                checkpoint_manager=cm,
-                conn=fake_db,  # type: ignore[arg-type]
-                report_path=tmp_path / "rep_g.json",
-            )
-        )
-    assert res_g.status == "completed"
-    assert models.calls == 10
+    res_d = _run_ingestion_step(svc, provider=provider, qm=qm, cm=cm, conn=fake_db, report_path=tmp_path / "rep_d.json")
+    assert res_d.status == "completed" and res_d.db_committed is True and models.calls == 9
 
-    # Scenario J: Concurrent ingestion lock protection
+    sorted((tmp_path / "cache").glob("*.json"))[0].write_text("{corrupted", encoding="utf-8")
+    res_g = _run_ingestion_step(svc, provider=provider, qm=qm, cm=cm, conn=fake_db, report_path=tmp_path / "rep_g.json")
+    assert res_g.status == "completed" and models.calls == 10
+
     cm.acquire_writer_lock()
     try:
         cm_other = CheckpointManager(
-            checkpoint_dir=tmp_path / "ckpt",
-            cache_dir=tmp_path / "cache",
-            quarantine_dir=tmp_path / "quar",
-            execution_mode="offline_mocked",
+            checkpoint_dir=tmp_path / "ckpt", cache_dir=tmp_path / "cache",
+            quarantine_dir=tmp_path / "quar", execution_mode="offline_mocked",
         )
-        res_j = asyncio.run(
-            svc.run(
-                provider=provider,
-                quota_manager=qm,
-                checkpoint_manager=cm_other,
-                report_path=tmp_path / "rep_j.json",
-            )
-        )
-        assert res_j.status == "failed"
-        assert res_j.failures[0].error_type == "SingleWriterLockError"
+        res_j = asyncio.run(svc.run(provider=provider, quota_manager=qm, checkpoint_manager=cm_other, report_path=tmp_path / "rep_j.json"))
+        assert res_j.status == "failed" and res_j.failures[0].error_type == "SingleWriterLockError"
     finally:
         cm.release_writer_lock()
 

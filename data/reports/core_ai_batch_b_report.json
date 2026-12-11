@@ -1,0 +1,87 @@
+{
+  "phase": "Phase 6 Batch B (Phases 6.5-6.8)",
+  "execution_mode": "offline_mocked_demonstration",
+  "note": "LLM structured analysis uses deterministic offline mocks; scoring, gap analysis, and adaptive routing are real deterministic executions.",
+  "question_id": "q_cur_4bd0f6ca8769",
+  "rubric_id": "rub_001_cur_4bd0",
+  "external_gemini_requests": 0,
+  "database_writes": 0,
+  "demonstrations": [
+    {
+      "scenario": "strong_technical_answer",
+      "execution_mode": "offline_mocked_demonstration",
+      "question": "How does pgvector's HNSW index differ from IVFFlat for cosine similarity search in PostgreSQL?",
+      "candidate_answer": "HNSW builds a multi-layer proximity graph for fast ANN search, IVFFlat partitions vectors into k-means inverted lists, HNSW requires no training step, and it delivers higher recall at faster query latency in production.",
+      "normalized_score": 100.0,
+      "performance_band": "strong",
+      "identified_knowledge_gaps": [],
+      "current_difficulty": "medium",
+      "next_difficulty": "hard",
+      "next_action": "increase_difficulty",
+      "decision_explanation": "Strong understanding of pgvector. Increasing difficulty to hard."
+    },
+    {
+      "scenario": "partially_correct_answer",
+      "execution_mode": "offline_mocked_demonstration",
+      "question": "How does pgvector's HNSW index differ from IVFFlat for cosine similarity search in PostgreSQL?",
+      "candidate_answer": "HNSW builds a proximity graph for fast nearest-neighbor search, and IVFFlat uses some lists, though I am not sure about training requirements or recall trade-offs.",
+      "normalized_score": 52.0,
+      "performance_band": "moderate",
+      "identified_knowledge_gaps": [
+        {
+          "concept": "Edge cases & constraints: no training step",
+          "type": "missing_knowledge",
+          "severity": "high"
+        },
+        {
+          "concept": "Supporting mechanism: IVFFlat k-means lists",
+          "type": "partial_understanding",
+          "severity": "medium"
+        },
+        {
+          "concept": "Clarity and practical application",
+          "type": "missing_knowledge",
+          "severity": "medium"
+        }
+      ],
+      "current_difficulty": "medium",
+      "next_difficulty": "medium",
+      "next_action": "probe_knowledge_gap",
+      "decision_explanation": "Partial understanding of pgvector. Probing Edge cases & constraints: no training step."
+    },
+    {
+      "scenario": "weak_technical_answer",
+      "execution_mode": "offline_mocked_demonstration",
+      "question": "How does pgvector's HNSW index differ from IVFFlat for cosine similarity search in PostgreSQL?",
+      "candidate_answer": "HNSW and IVFFlat both sort SQL tables alphabetically to speed up cosine similarity.",
+      "normalized_score": 0.0,
+      "performance_band": "weak",
+      "identified_knowledge_gaps": [
+        {
+          "concept": "Primary concept: HNSW proximity graph",
+          "type": "misconception",
+          "severity": "high"
+        },
+        {
+          "concept": "Supporting mechanism: IVFFlat k-means lists",
+          "type": "misconception",
+          "severity": "high"
+        },
+        {
+          "concept": "Edge cases & constraints: no training step",
+          "type": "missing_knowledge",
+          "severity": "high"
+        },
+        {
+          "concept": "Clarity and practical application",
+          "type": "missing_knowledge",
+          "severity": "medium"
+        }
+      ],
+      "current_difficulty": "medium",
+      "next_difficulty": "easy",
+      "next_action": "decrease_difficulty",
+      "decision_explanation": "Difficulty explaining pgvector. Moving to a foundational easy question."
+    }
+  ]
+}

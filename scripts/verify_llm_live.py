@@ -181,6 +181,95 @@ def _persist_run_budget(state: PersistedLiveRunBudget, run_file: Path) -> None:
     os.replace(tmp, run_file)
 
 
+def _build_preflight_report(
+    settings: Settings,
+    budgets: dict[str, Any],
+    api_key_present: bool,
+    ledger_dir: Path,
+    live_ledgers: list[str],
+    large_retry_after: float | None,
+    guard_blocks_default: bool,
+    tmpl_c: Any,
+) -> dict[str, Any]:
+    """Assemble the Stage A offline preflight report dictionary."""
+    return {
+        "execution_mode": "offline_preflight",
+        "selected_provider": settings.llm_provider,
+        "selected_model": settings.llm_model,
+        "installed_sdk_version": genai.__version__,
+        "model_compatibility_findings": {
+            "model_api_id": "gemini-3.5-flash-lite",
+            "context_window_input_tokens": 1048576,
+            "max_output_tokens": 65536,
+            "structured_output_supported": True,
+            "sdk_structured_strategy": "response_json_schema + response_mime_type=application/json",
+            "sdk_retries_disabled": "HttpRetryOptions(attempts=1)",
+        },
+        "free_tier_evidence": {
+            "source": "user_supplied_google_ai_studio_screenshot",
+            "tier": "Free tier (user-reported, awaiting final confirmation)",
+            "model_listed_with_nonzero_quota": True,
+        },
+        "billing_evidence": {
+            "source": "user_supplied_google_ai_studio_screenshot",
+            "billing_status": "No billing account (user-reported, awaiting final confirmation)",
+        },
+        "confirmed_and_unconfirmed_quotas": {
+            "confirmed": False,
+            "user_screenshot_apparent_limits": {
+                "rpm": PROPOSED_RPM,
+                "tpm": PROPOSED_TPM,
+                "rpd": PROPOSED_RPD,
+                "tpd": None,
+            },
+            "daily_reset_timezone": "America/Los_Angeles",
+        },
+        "api_key_presence": api_key_present,
+        "api_key_project_association_status": "unconfirmed_requires_user_confirmation",
+        "proposed_effective_local_quotas": {
+            "safety_margin": PROPOSED_SAFETY_MARGIN,
+            "effective_rpm": int(PROPOSED_RPM * (1.0 - PROPOSED_SAFETY_MARGIN)),
+            "effective_tpm": int(PROPOSED_TPM * (1.0 - PROPOSED_SAFETY_MARGIN)),
+            "effective_rpd": int(PROPOSED_RPD * (1.0 - PROPOSED_SAFETY_MARGIN)),
+            "tpd": None,
+        },
+        "token_budget_estimates": budgets,
+        "usage_ledger_health": {
+            "ledger_dir": str(ledger_dir),
+            "existing_live_ledgers": live_ledgers,
+            "initial_live_ledger_requires_operator_confirmation": True,
+        },
+        "retry_after_hardening_results": {
+            "valid_large_delay_preserved": large_retry_after == 600.0,
+            "smoke_test_automatic_retries": 0,
+        },
+        "shared_request_budget_verification": {
+            "max_requests_cap": MAX_LIVE_SMOKE_REQUESTS,
+            "persists_across_restarts": True,
+        },
+        "execution_guard_verification": {
+            "fail_closed_by_default": guard_blocks_default,
+            "requires_no_paid_billing_confirmation": True,
+            "requires_zero_retries": True,
+        },
+        "planned_scenarios": [
+            {"id": "A", "name": "asynchronous_text_generation", "max_attempts": 1},
+            {"id": "B", "name": "structured_json_generation", "max_attempts": 1, "schema": LiveVerificationClassification.__name__},
+            {"id": "C", "name": "versioned_prompt_integration", "max_attempts": 1, "prompt_id": tmpl_c.prompt_id, "version": tmpl_c.version, "fingerprint": tmpl_c.template_fingerprint},
+        ],
+        "external_generation_requests": 0,
+        "external_embedding_requests": 0,
+        "provider_count_tokens_requests": 0,
+        "remaining_blockers": [
+            "User confirmation of exact project RPM=15, TPM=250000, RPD=500 (TPD N/A).",
+            "User confirmation that GEMINI_API_KEY belongs to Default Gemini Project.",
+            "User confirmation of Free-tier eligibility and no paid billing account attached.",
+            "Explicit user authorization for Stage B (maximum 3 external generation attempts).",
+        ],
+        "ready_for_live_authorization": api_key_present and guard_blocks_default,
+    }
+
+
 def run_preflight(settings: Settings, report_path: Path) -> dict[str, Any]:
     """Execute Stage A offline preflight without making any external API requests."""
     req_a, req_b, rendered_c, tmpl_c = build_smoke_scenarios()
@@ -225,86 +314,20 @@ def run_preflight(settings: Settings, report_path: Path) -> dict[str, Any]:
     except LLMLiveDisabledError:
         guard_blocks_default = True
 
-    report = {
-        "execution_mode": "offline_preflight",
-        "selected_provider": settings.llm_provider,
-        "selected_model": settings.llm_model,
-        "installed_sdk_version": genai.__version__,
-        "model_compatibility_findings": {
-            "model_api_id": "gemini-3.5-flash-lite",
-            "context_window_input_tokens": 1048576,
-            "max_output_tokens": 65536,
-            "structured_output_supported": True,
-            "sdk_structured_strategy": "response_json_schema + response_mime_type=application/json",
-            "sdk_retries_disabled": "HttpRetryOptions(attempts=1)",
-        },
-        "free_tier_evidence": {
-            "source": "user_supplied_google_ai_studio_screenshot",
-            "tier": "Free tier (user-reported, awaiting final confirmation)",
-            "model_listed_with_nonzero_quota": True,
-        },
-        "billing_evidence": {
-            "source": "user_supplied_google_ai_studio_screenshot",
-            "billing_status": "No billing account (user-reported, awaiting final confirmation)",
-        },
-        "confirmed_and_unconfirmed_quotas": {
-            "confirmed": False,
-            "user_screenshot_apparent_limits": {
-                "rpm": PROPOSED_RPM,
-                "tpm": PROPOSED_TPM,
-                "rpd": PROPOSED_RPD,
-                "tpd": None,
-            },
-            "daily_reset_timezone": "America/Los_Angeles",
-        },
-        "api_key_presence": api_key_present,
-        "api_key_project_association_status": "unconfirmed_requires_user_confirmation",
-        "proposed_effective_local_quotas": {
-            "safety_margin": PROPOSED_SAFETY_MARGIN,
-            "effective_rpm": int(PROPOSED_RPM * (1.0 - PROPOSED_SAFETY_MARGIN)),
-            "effective_tpm": int(PROPOSED_TPM * (1.0 - PROPOSED_SAFETY_MARGIN)),
-            "effective_rpd": int(PROPOSED_RPD * (1.0 - PROPOSED_SAFETY_MARGIN)),
-            "tpd": None,
-        },
-        "token_budget_estimates": {
+    report = _build_preflight_report(
+        settings=settings,
+        budgets={
             "scenario_a_text": budget_a.model_dump(),
             "scenario_b_structured": budget_b.model_dump(),
             "scenario_c_prompt": budget_c.model_dump(),
         },
-        "usage_ledger_health": {
-            "ledger_dir": str(ledger_dir),
-            "existing_live_ledgers": live_ledgers,
-            "initial_live_ledger_requires_operator_confirmation": True,
-        },
-        "retry_after_hardening_results": {
-            "valid_large_delay_preserved": large_retry_after == 600.0,
-            "smoke_test_automatic_retries": 0,
-        },
-        "shared_request_budget_verification": {
-            "max_requests_cap": MAX_LIVE_SMOKE_REQUESTS,
-            "persists_across_restarts": True,
-        },
-        "execution_guard_verification": {
-            "fail_closed_by_default": guard_blocks_default,
-            "requires_no_paid_billing_confirmation": True,
-            "requires_zero_retries": True,
-        },
-        "planned_scenarios": [
-            {"id": "A", "name": "asynchronous_text_generation", "max_attempts": 1},
-            {"id": "B", "name": "structured_json_generation", "max_attempts": 1, "schema": LiveVerificationClassification.__name__},
-            {"id": "C", "name": "versioned_prompt_integration", "max_attempts": 1, "prompt_id": tmpl_c.prompt_id, "version": tmpl_c.version, "fingerprint": tmpl_c.template_fingerprint},
-        ],
-        "external_generation_requests": 0,
-        "external_embedding_requests": 0,
-        "provider_count_tokens_requests": 0,
-        "remaining_blockers": [
-            "User confirmation of exact project RPM=15, TPM=250000, RPD=500 (TPD N/A).",
-            "User confirmation that GEMINI_API_KEY belongs to Default Gemini Project.",
-            "User confirmation of Free-tier eligibility and no paid billing account attached.",
-            "Explicit user authorization for Stage B (maximum 3 external generation attempts).",
-        ],
-        "ready_for_live_authorization": api_key_present and guard_blocks_default,
-    }
+        api_key_present=api_key_present,
+        ledger_dir=ledger_dir,
+        live_ledgers=live_ledgers,
+        large_retry_after=large_retry_after,
+        guard_blocks_default=guard_blocks_default,
+        tmpl_c=tmpl_c,
+    )
 
     report_path.parent.mkdir(parents=True, exist_ok=True)
     report_path.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
@@ -337,8 +360,8 @@ def validate_live_cli_gate(args: argparse.Namespace, settings: Settings) -> None
         raise LLMConfigurationError("GEMINI_API_KEY must be configured.")
 
 
-async def execute_live_smoke(args: argparse.Namespace) -> dict[str, Any]:
-    """Execute Stage B controlled live smoke test (max 3 external attempts)."""
+def _setup_live_smoke_context(args: argparse.Namespace) -> tuple[Any, ...]:
+    """Initialize settings, quota, guard, and LLMService for Stage B smoke test."""
     base_settings = get_settings()
     live_settings = base_settings.model_copy(
         update={
@@ -370,7 +393,6 @@ async def execute_live_smoke(args: argparse.Namespace) -> dict[str, Any]:
         max_requests=args.max_requests,
         allow_resume_reviewed=args.resume_reviewed,
     )
-
     quota_cfg = GenerationQuotaConfiguration(
         provider="gemini",
         model="gemini-3.5-flash-lite",
@@ -403,17 +425,11 @@ async def execute_live_smoke(args: argparse.Namespace) -> dict[str, Any]:
         scope_id=run_id,
         max_requests=args.max_requests - run_budget.consumed_attempts,
     )
-
     factory = LLMProviderFactory()
     factory.register_provider(
         LLMProviderName.GEMINI,
         lambda s: GeminiLLMProvider(s, live_quota_authorized=True),
     )
-
-    req_a, req_b, rendered_c, tmpl_c = build_smoke_scenarios()
-    scenario_results: list[dict[str, Any]] = []
-    aborted = False
-
     svc = LLMService(
         live_settings,
         factory=factory,
@@ -422,146 +438,152 @@ async def execute_live_smoke(args: argparse.Namespace) -> dict[str, Any]:
         request_budget=shared_budget,
         execution_guard=guard,
     )
-    try:
-        run_budget.status = "in_progress"
-        _persist_run_budget(run_budget, run_file)
+    return live_settings, run_id, run_budget, run_file, quota_cfg, quota_mgr, svc
 
-        # Scenario A: Text generation
-        tbm = TokenBudgetManager(
-            max_input_tokens=live_settings.llm_max_input_tokens,
-            max_output_tokens=SMOKE_MAX_OUTPUT_TOKENS,
-            estimation_margin=PROPOSED_TOKEN_MARGIN,
-        )
-        from app.ai.prompts import rendered_prompt_to_llm_request
-        req_c_preview = rendered_prompt_to_llm_request(
-            rendered_c,
-            temperature=SMOKE_TEMPERATURE,
-            max_output_tokens=SMOKE_MAX_OUTPUT_TOKENS,
-        )
-        est_a = tbm.estimate_budget(req_a, default_max_output_tokens=SMOKE_MAX_OUTPUT_TOKENS)
-        est_b = tbm.estimate_budget(req_b, default_max_output_tokens=SMOKE_MAX_OUTPUT_TOKENS)
-        est_c = tbm.estimate_budget(req_c_preview, default_max_output_tokens=SMOKE_MAX_OUTPUT_TOKENS)
 
-        if "A" not in run_budget.scenarios_completed:
-            run_budget.consumed_attempts += 1
-            _persist_run_budget(run_budget, run_file)
-            t0 = datetime.now(timezone.utc)
-            resp_a = await svc.generate_text(req_a)
-            e2e_a = round((datetime.now(timezone.utc) - t0).total_seconds() * 1000.0, 3)
-            assert resp_a.content.strip()
-            run_budget.scenarios_completed.append("A")
-            _persist_run_budget(run_budget, run_file)
-            metrics_a = svc.get_execution_metrics(resp_a.request_id or "")
-            scenario_results.append(
-                {
-                    "scenario": "A_async_text_generation",
-                    "attempt_number": run_budget.consumed_attempts,
-                    "passed": True,
-                    "requested_model": resp_a.requested_model,
-                    "actual_model": resp_a.model,
-                    "response_id": resp_a.request_id,
-                    "finish_reason": resp_a.finish_reason.value,
-                    "provider_latency_ms": resp_a.latency_ms,
-                    "end_to_end_latency_ms": metrics_a.total_execution_latency_ms if metrics_a else e2e_a,
-                    "quota_wait_seconds": metrics_a.quota_wait_seconds if metrics_a else 0.0,
-                    "estimated_input_tokens": est_a.estimated_input_tokens,
-                    "reserved_tokens": est_a.reserved_tokens,
-                    "usage": resp_a.usage.model_dump(),
-                    "output_preview": resp_a.content.strip()[:240],
-                }
-            )
+async def _run_smoke_scenario_a(
+    svc: LLMService, req_a: Any, est_a: Any, run_budget: Any, run_file: Path
+) -> dict[str, Any]:
+    run_budget.consumed_attempts += 1
+    _persist_run_budget(run_budget, run_file)
+    t0 = datetime.now(timezone.utc)
+    resp_a = await svc.generate_text(req_a)
+    e2e_a = round((datetime.now(timezone.utc) - t0).total_seconds() * 1000.0, 3)
+    assert resp_a.content.strip()
+    run_budget.scenarios_completed.append("A")
+    _persist_run_budget(run_budget, run_file)
+    metrics_a = svc.get_execution_metrics(resp_a.request_id or "")
+    return {
+        "scenario": "A_async_text_generation",
+        "attempt_number": run_budget.consumed_attempts,
+        "passed": True,
+        "requested_model": resp_a.requested_model,
+        "actual_model": resp_a.model,
+        "response_id": resp_a.request_id,
+        "finish_reason": resp_a.finish_reason.value,
+        "provider_latency_ms": resp_a.latency_ms,
+        "end_to_end_latency_ms": metrics_a.total_execution_latency_ms if metrics_a else e2e_a,
+        "quota_wait_seconds": metrics_a.quota_wait_seconds if metrics_a else 0.0,
+        "estimated_input_tokens": est_a.estimated_input_tokens,
+        "reserved_tokens": est_a.reserved_tokens,
+        "usage": resp_a.usage.model_dump(),
+        "output_preview": resp_a.content.strip()[:240],
+    }
 
-        # Scenario B: Structured JSON generation
-        if "B" not in run_budget.scenarios_completed:
-            run_budget.consumed_attempts += 1
-            _persist_run_budget(run_budget, run_file)
-            t0 = datetime.now(timezone.utc)
-            resp_b = await svc.generate_structured(req_b)
-            e2e_b = round((datetime.now(timezone.utc) - t0).total_seconds() * 1000.0, 3)
-            assert isinstance(resp_b.parsed, LiveVerificationClassification)
-            run_budget.scenarios_completed.append("B")
-            _persist_run_budget(run_budget, run_file)
-            metrics_b = svc.get_execution_metrics(resp_b.request_id or "")
-            scenario_results.append(
-                {
-                    "scenario": "B_structured_json_generation",
-                    "attempt_number": run_budget.consumed_attempts,
-                    "passed": True,
-                    "requested_model": resp_b.requested_model,
-                    "actual_model": resp_b.model,
-                    "response_id": resp_b.request_id,
-                    "schema_name": resp_b.schema_name,
-                    "structured_validation_passed": True,
-                    "parsed_output": resp_b.parsed.model_dump(),
-                    "finish_reason": resp_b.finish_reason.value,
-                    "provider_latency_ms": resp_b.latency_ms,
-                    "end_to_end_latency_ms": metrics_b.total_execution_latency_ms if metrics_b else e2e_b,
-                    "quota_wait_seconds": metrics_b.quota_wait_seconds if metrics_b else 0.0,
-                    "estimated_input_tokens": est_b.estimated_input_tokens,
-                    "reserved_tokens": est_b.reserved_tokens,
-                    "usage": resp_b.usage.model_dump(),
-                }
-            )
 
-        # Scenario C: Versioned prompt integration
-        if "C" not in run_budget.scenarios_completed:
-            run_budget.consumed_attempts += 1
-            _persist_run_budget(run_budget, run_file)
-            t0 = datetime.now(timezone.utc)
-            resp_c = await svc.generate_from_rendered_prompt(
-                rendered_c,
-                temperature=SMOKE_TEMPERATURE,
-                max_output_tokens=SMOKE_MAX_OUTPUT_TOKENS,
-            )
-            e2e_c = round((datetime.now(timezone.utc) - t0).total_seconds() * 1000.0, 3)
-            assert resp_c.content.strip()
-            run_budget.scenarios_completed.append("C")
-            _persist_run_budget(run_budget, run_file)
-            metrics_c = svc.get_execution_metrics(resp_c.request_id or "")
-            scenario_results.append(
-                {
-                    "scenario": "C_versioned_prompt_integration",
-                    "attempt_number": run_budget.consumed_attempts,
-                    "passed": True,
-                    "prompt_id": tmpl_c.prompt_id,
-                    "prompt_version": tmpl_c.version,
-                    "template_fingerprint": tmpl_c.template_fingerprint,
-                    "requested_model": resp_c.requested_model,
-                    "actual_model": resp_c.model,
-                    "response_id": resp_c.request_id,
-                    "finish_reason": resp_c.finish_reason.value,
-                    "provider_latency_ms": resp_c.latency_ms,
-                    "end_to_end_latency_ms": metrics_c.total_execution_latency_ms if metrics_c else e2e_c,
-                    "quota_wait_seconds": metrics_c.quota_wait_seconds if metrics_c else 0.0,
-                    "estimated_input_tokens": est_c.estimated_input_tokens,
-                    "reserved_tokens": est_c.reserved_tokens,
-                    "usage": resp_c.usage.model_dump(),
-                    "output_preview": resp_c.content.strip()[:240],
-                }
-            )
+async def _run_smoke_scenario_b(
+    svc: LLMService, req_b: Any, est_b: Any, run_budget: Any, run_file: Path
+) -> dict[str, Any]:
+    run_budget.consumed_attempts += 1
+    _persist_run_budget(run_budget, run_file)
+    t0 = datetime.now(timezone.utc)
+    resp_b = await svc.generate_structured(req_b)
+    e2e_b = round((datetime.now(timezone.utc) - t0).total_seconds() * 1000.0, 3)
+    assert isinstance(resp_b.parsed, LiveVerificationClassification)
+    run_budget.scenarios_completed.append("B")
+    _persist_run_budget(run_budget, run_file)
+    metrics_b = svc.get_execution_metrics(resp_b.request_id or "")
+    return {
+        "scenario": "B_structured_json_generation",
+        "attempt_number": run_budget.consumed_attempts,
+        "passed": True,
+        "requested_model": resp_b.requested_model,
+        "actual_model": resp_b.model,
+        "response_id": resp_b.request_id,
+        "schema_name": resp_b.schema_name,
+        "structured_validation_passed": True,
+        "parsed_output": resp_b.parsed.model_dump(),
+        "finish_reason": resp_b.finish_reason.value,
+        "provider_latency_ms": resp_b.latency_ms,
+        "end_to_end_latency_ms": metrics_b.total_execution_latency_ms if metrics_b else e2e_b,
+        "quota_wait_seconds": metrics_b.quota_wait_seconds if metrics_b else 0.0,
+        "estimated_input_tokens": est_b.estimated_input_tokens,
+        "reserved_tokens": est_b.reserved_tokens,
+        "usage": resp_b.usage.model_dump(),
+    }
 
-        run_budget.status = "completed"
-        _persist_run_budget(run_budget, run_file)
-    except Exception as exc:
-        aborted = True
-        run_budget.status = "aborted"
-        _persist_run_budget(run_budget, run_file)
-        scenario_results.append(
-            {
-                "scenario": "aborted",
-                "passed": False,
-                "error_category": type(exc).__name__,
-                "error": str(exc),
-            }
-        )
-    finally:
-        # Always disable temporary authorization and close resources.
-        live_settings.llm_live_enabled = False
-        await svc.close()
-        snap = await quota_mgr.snapshot()
-        quota_mgr.close()
 
-    report = {
+async def _run_smoke_scenario_c(
+    svc: LLMService, rendered_c: Any, tmpl_c: Any, est_c: Any, run_budget: Any, run_file: Path
+) -> dict[str, Any]:
+    run_budget.consumed_attempts += 1
+    _persist_run_budget(run_budget, run_file)
+    t0 = datetime.now(timezone.utc)
+    resp_c = await svc.generate_from_rendered_prompt(
+        rendered_c,
+        temperature=SMOKE_TEMPERATURE,
+        max_output_tokens=SMOKE_MAX_OUTPUT_TOKENS,
+    )
+    e2e_c = round((datetime.now(timezone.utc) - t0).total_seconds() * 1000.0, 3)
+    assert resp_c.content.strip()
+    run_budget.scenarios_completed.append("C")
+    _persist_run_budget(run_budget, run_file)
+    metrics_c = svc.get_execution_metrics(resp_c.request_id or "")
+    return {
+        "scenario": "C_versioned_prompt_integration",
+        "attempt_number": run_budget.consumed_attempts,
+        "passed": True,
+        "prompt_id": tmpl_c.prompt_id,
+        "prompt_version": tmpl_c.version,
+        "template_fingerprint": tmpl_c.template_fingerprint,
+        "requested_model": resp_c.requested_model,
+        "actual_model": resp_c.model,
+        "response_id": resp_c.request_id,
+        "finish_reason": resp_c.finish_reason.value,
+        "provider_latency_ms": resp_c.latency_ms,
+        "end_to_end_latency_ms": metrics_c.total_execution_latency_ms if metrics_c else e2e_c,
+        "quota_wait_seconds": metrics_c.quota_wait_seconds if metrics_c else 0.0,
+        "estimated_input_tokens": est_c.estimated_input_tokens,
+        "reserved_tokens": est_c.reserved_tokens,
+        "usage": resp_c.usage.model_dump(),
+        "output_preview": resp_c.content.strip()[:240],
+    }
+
+
+async def _run_smoke_scenarios(
+    svc: LLMService,
+    live_settings: Settings,
+    run_budget: Any,
+    run_file: Path,
+) -> list[dict[str, Any]]:
+    """Execute Scenarios A, B, and C against the live LLMService."""
+    req_a, req_b, rendered_c, tmpl_c = build_smoke_scenarios()
+    scenario_results: list[dict[str, Any]] = []
+    tbm = TokenBudgetManager(
+        max_input_tokens=live_settings.llm_max_input_tokens,
+        max_output_tokens=SMOKE_MAX_OUTPUT_TOKENS,
+        estimation_margin=PROPOSED_TOKEN_MARGIN,
+    )
+    from app.ai.prompts import rendered_prompt_to_llm_request
+    req_c_preview = rendered_prompt_to_llm_request(
+        rendered_c,
+        temperature=SMOKE_TEMPERATURE,
+        max_output_tokens=SMOKE_MAX_OUTPUT_TOKENS,
+    )
+    est_a = tbm.estimate_budget(req_a, default_max_output_tokens=SMOKE_MAX_OUTPUT_TOKENS)
+    est_b = tbm.estimate_budget(req_b, default_max_output_tokens=SMOKE_MAX_OUTPUT_TOKENS)
+    est_c = tbm.estimate_budget(req_c_preview, default_max_output_tokens=SMOKE_MAX_OUTPUT_TOKENS)
+
+    if "A" not in run_budget.scenarios_completed:
+        scenario_results.append(await _run_smoke_scenario_a(svc, req_a, est_a, run_budget, run_file))
+    if "B" not in run_budget.scenarios_completed:
+        scenario_results.append(await _run_smoke_scenario_b(svc, req_b, est_b, run_budget, run_file))
+    if "C" not in run_budget.scenarios_completed:
+        scenario_results.append(await _run_smoke_scenario_c(svc, rendered_c, tmpl_c, est_c, run_budget, run_file))
+    return scenario_results
+
+
+def _build_live_smoke_report(
+    run_id: str,
+    aborted: bool,
+    quota_cfg: Any,
+    snap: Any,
+    args: argparse.Namespace,
+    run_budget: Any,
+    scenario_results: list[dict[str, Any]],
+) -> dict[str, Any]:
+    """Assemble the Stage B live smoke test report dictionary."""
+    return {
         "report_schema_version": "1.0.0",
         "verification_timestamp": datetime.now(timezone.utc).isoformat(),
         "verification_run_id": run_id,
@@ -602,6 +624,48 @@ async def execute_live_smoke(args: argparse.Namespace) -> dict[str, Any]:
             "Local quota accounting cannot observe requests made by other applications sharing Default Gemini Project.",
         ],
     }
+
+
+async def execute_live_smoke(args: argparse.Namespace) -> dict[str, Any]:
+    """Execute Stage B controlled live smoke test (max 3 external attempts)."""
+    live_settings, run_id, run_budget, run_file, quota_cfg, quota_mgr, svc = (
+        _setup_live_smoke_context(args)
+    )
+    scenario_results: list[dict[str, Any]] = []
+    aborted = False
+    try:
+        run_budget.status = "in_progress"
+        _persist_run_budget(run_budget, run_file)
+        scenario_results = await _run_smoke_scenarios(svc, live_settings, run_budget, run_file)
+        run_budget.status = "completed"
+        _persist_run_budget(run_budget, run_file)
+    except Exception as exc:
+        aborted = True
+        run_budget.status = "aborted"
+        _persist_run_budget(run_budget, run_file)
+        scenario_results.append(
+            {
+                "scenario": "aborted",
+                "passed": False,
+                "error_category": type(exc).__name__,
+                "error": str(exc),
+            }
+        )
+    finally:
+        live_settings.llm_live_enabled = False
+        await svc.close()
+        snap = await quota_mgr.snapshot()
+        quota_mgr.close()
+
+    report = _build_live_smoke_report(
+        run_id=run_id,
+        aborted=aborted,
+        quota_cfg=quota_cfg,
+        snap=snap,
+        args=args,
+        run_budget=run_budget,
+        scenario_results=scenario_results,
+    )
     report_path = Path(args.report_path)
     report_path.parent.mkdir(parents=True, exist_ok=True)
     report_path.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")

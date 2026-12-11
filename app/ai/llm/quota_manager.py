@@ -97,6 +97,84 @@ class GenerationQuotaManager:
         tpm_used = sum(t for _, t in self._tpm_window)
         return rpm_used, tpm_used
 
+    def _try_reserve_locked(
+        self,
+        *,
+        request_id: str,
+        estimated_tokens: int,
+        request_units: int,
+        eff_rpm: int | None,
+        eff_tpm: int | None,
+        eff_rpd: int | None,
+        eff_tpd: int | None,
+        wait_started: float,
+        accumulated_wait: float,
+        max_wait: float,
+    ) -> tuple[QuotaReservation | None, float]:
+        now_mono = self._monotonic()
+        now_utc = self._utc_now().isoformat()
+        self._ledger.roll_daily_window_if_needed(self._current_daily_window(), now_utc)
+        self._prune_windows(now_mono)
+
+        active_reqs, active_toks = self._active_reserved_totals()
+        daily_reqs = self._ledger.state.consumed_requests + active_reqs
+        daily_toks = self._ledger.state.consumed_tokens + active_toks
+        if eff_rpd is not None and (daily_reqs + request_units) > eff_rpd:
+            raise LLMQuotaWaitExceededError(
+                f"Daily generation request limit (RPD={eff_rpd}) exhausted.",
+                provider=self.config.provider,
+                status_code=429,
+            )
+        if eff_tpd is not None and (daily_toks + estimated_tokens) > eff_tpd:
+            raise LLMQuotaWaitExceededError(
+                f"Daily generation token limit (TPD={eff_tpd}) exhausted.",
+                provider=self.config.provider,
+                status_code=429,
+            )
+
+        rpm_used, tpm_used = self._window_totals()
+        rpm_wait = (
+            max(0.01, (self._rpm_window[0][0] + 60.0) - now_mono)
+            if eff_rpm is not None and (rpm_used + request_units) > eff_rpm
+            else 0.0
+        )
+        tpm_wait = (
+            max(0.01, (self._tpm_window[0][0] + 60.0) - now_mono)
+            if eff_tpm is not None and (tpm_used + estimated_tokens) > eff_tpm
+            else 0.0
+        )
+        sleep_for = max(rpm_wait, tpm_wait)
+        if sleep_for <= 0.0:
+            reservation = QuotaReservation(
+                reservation_id=f"qres-{uuid.uuid4().hex[:12]}",
+                request_id=request_id,
+                provider=self.config.provider,
+                model=self.config.model,
+                quota_bucket_id=self.config.quota_bucket_id,
+                execution_mode=self.execution_mode,
+                estimated_tokens=estimated_tokens,
+                request_units=request_units,
+                reserved_at_monotonic=now_mono,
+                reserved_at_utc=now_utc,
+                status=QuotaReservationStatus.RESERVED,
+                wait_seconds=round(accumulated_wait, 4),
+            )
+            self._rpm_window.append((now_mono, request_units))
+            self._tpm_window.append((now_mono, estimated_tokens))
+            self._active_reservations[reservation.reservation_id] = reservation
+            self._ledger.record_reservation(reservation, now_utc)
+            self.total_wait_seconds += accumulated_wait
+            return reservation, 0.0
+
+        elapsed_wait = now_mono - wait_started
+        if (elapsed_wait + sleep_for) > max_wait:
+            raise LLMQuotaWaitExceededError(
+                f"Required quota wait ({elapsed_wait + sleep_for:.2f}s) exceeds max_wait ({max_wait:.2f}s).",
+                provider=self.config.provider,
+                status_code=429,
+            )
+        return None, sleep_for
+
     async def reserve(
         self,
         *,
@@ -114,7 +192,6 @@ class GenerationQuotaManager:
         eff_rpd = self._effective_limit(self.config.rpd_limit)
         eff_tpd = self._effective_limit(self.config.tpd_limit)
 
-        # Reject single oversized request immediately rather than waiting forever.
         if eff_rpm is not None and request_units > eff_rpm:
             raise LLMQuotaWaitExceededError(
                 f"Request units ({request_units}) exceed effective RPM limit ({eff_rpm}).",
@@ -135,72 +212,21 @@ class GenerationQuotaManager:
         accumulated_wait = 0.0
 
         while True:
-            sleep_for = 0.0
             async with self._lock:
-                now_mono = self._monotonic()
-                now_utc = self._utc_now().isoformat()
-                today = self._current_daily_window()
-                self._ledger.roll_daily_window_if_needed(today, now_utc)
-                self._prune_windows(now_mono)
-
-                active_reqs, active_toks = self._active_reserved_totals()
-                daily_reqs = self._ledger.state.consumed_requests + active_reqs
-                daily_toks = self._ledger.state.consumed_tokens + active_toks
-
-                if eff_rpd is not None and (daily_reqs + request_units) > eff_rpd:
-                    raise LLMQuotaWaitExceededError(
-                        f"Daily generation request limit (RPD={eff_rpd}) exhausted.",
-                        provider=self.config.provider,
-                        status_code=429,
-                    )
-                if eff_tpd is not None and (daily_toks + estimated_tokens) > eff_tpd:
-                    raise LLMQuotaWaitExceededError(
-                        f"Daily generation token limit (TPD={eff_tpd}) exhausted.",
-                        provider=self.config.provider,
-                        status_code=429,
-                    )
-
-                rpm_used, tpm_used = self._window_totals()
-                rpm_wait = 0.0
-                tpm_wait = 0.0
-                if eff_rpm is not None and (rpm_used + request_units) > eff_rpm:
-                    oldest_ts = self._rpm_window[0][0]
-                    rpm_wait = max(0.01, (oldest_ts + 60.0) - now_mono)
-                if eff_tpm is not None and (tpm_used + estimated_tokens) > eff_tpm:
-                    oldest_ts = self._tpm_window[0][0]
-                    tpm_wait = max(0.01, (oldest_ts + 60.0) - now_mono)
-
-                sleep_for = max(rpm_wait, tpm_wait)
-                if sleep_for <= 0.0:
-                    reservation = QuotaReservation(
-                        reservation_id=f"qres-{uuid.uuid4().hex[:12]}",
-                        request_id=request_id,
-                        provider=self.config.provider,
-                        model=self.config.model,
-                        quota_bucket_id=self.config.quota_bucket_id,
-                        execution_mode=self.execution_mode,
-                        estimated_tokens=estimated_tokens,
-                        request_units=request_units,
-                        reserved_at_monotonic=now_mono,
-                        reserved_at_utc=now_utc,
-                        status=QuotaReservationStatus.RESERVED,
-                        wait_seconds=round(accumulated_wait, 4),
-                    )
-                    self._rpm_window.append((now_mono, request_units))
-                    self._tpm_window.append((now_mono, estimated_tokens))
-                    self._active_reservations[reservation.reservation_id] = reservation
-                    self._ledger.record_reservation(reservation, now_utc)
-                    self.total_wait_seconds += accumulated_wait
+                reservation, sleep_for = self._try_reserve_locked(
+                    request_id=request_id,
+                    estimated_tokens=estimated_tokens,
+                    request_units=request_units,
+                    eff_rpm=eff_rpm,
+                    eff_tpm=eff_tpm,
+                    eff_rpd=eff_rpd,
+                    eff_tpd=eff_tpd,
+                    wait_started=wait_started,
+                    accumulated_wait=accumulated_wait,
+                    max_wait=max_wait,
+                )
+                if reservation is not None:
                     return reservation
-
-                elapsed_wait = now_mono - wait_started
-                if (elapsed_wait + sleep_for) > max_wait:
-                    raise LLMQuotaWaitExceededError(
-                        f"Required quota wait ({elapsed_wait + sleep_for:.2f}s) exceeds max_wait ({max_wait:.2f}s).",
-                        provider=self.config.provider,
-                        status_code=429,
-                    )
-
             # Never hold asyncio.Lock while sleeping.
             await self._sleep(sleep_for)
             accumulated_wait += sleep_for

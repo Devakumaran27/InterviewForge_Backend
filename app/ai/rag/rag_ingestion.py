@@ -238,6 +238,73 @@ class RAGIngestionPipeline:
         }
 
     @staticmethod
+    async def _collect_integrity_counts(
+        cur: Any,
+        expected_question_ids: set[str] | None,
+        expected_resource_ids: set[str] | None,
+    ) -> dict[str, int]:
+        queries = {
+            "orphaned_documents": """
+                SELECT COUNT(*) FROM interviewforge.rag_documents d
+                LEFT JOIN interviewforge.question_bank q ON q.question_id = d.question_id
+                LEFT JOIN interviewforge.learning_resources r ON r.resource_id = d.resource_id
+                WHERE (d.document_type = 'question_document' AND q.question_id IS NULL)
+                   OR (d.document_type = 'resource_document' AND r.resource_id IS NULL);
+            """,
+            "orphaned_chunks": """
+                SELECT COUNT(*) FROM interviewforge.rag_chunks c
+                LEFT JOIN interviewforge.rag_documents d ON d.document_id = c.document_id
+                WHERE d.document_id IS NULL;
+            """,
+            "orphaned_embeddings": """
+                SELECT COUNT(*) FROM interviewforge.rag_embeddings e
+                LEFT JOIN interviewforge.rag_chunks c ON c.chunk_id = e.chunk_id
+                WHERE c.chunk_id IS NULL;
+            """,
+            "stale_embeddings": """
+                SELECT COUNT(*) FROM interviewforge.rag_embeddings e
+                JOIN interviewforge.rag_chunks c ON c.chunk_id = e.chunk_id
+                WHERE e.embedding_text_hash <> c.embedding_text_hash;
+            """,
+            "invalid_visibility_count": """
+                SELECT COUNT(*) FROM interviewforge.rag_chunks
+                WHERE document_type = 'question_document' AND visibility = 'candidate_safe';
+            """,
+            "evaluation_leak_count": "SELECT COUNT(*) FROM interviewforge.rag_chunks WHERE source_record_id LIKE 'eval_%';",
+            "invalid_vector_dims_count": "SELECT COUNT(*) FROM interviewforge.rag_embeddings WHERE vector_dims(embedding) <> 768;",
+            "non_unit_norm_count": """
+                SELECT COUNT(*) FROM interviewforge.rag_embeddings
+                WHERE ABS(SQRT(GREATEST(0.0, -(embedding <#> embedding))) - 1.0) > 1e-4;
+            """,
+            "model_metadata_mismatch_count": """
+                SELECT COUNT(*) FROM interviewforge.rag_embeddings
+                WHERE embedding_provider <> 'gemini'
+                   OR embedding_model <> 'gemini-embedding-001'
+                   OR embedding_dimensions <> 768;
+            """,
+        }
+        metrics: dict[str, int] = {}
+        for key, sql in queries.items():
+            await cur.execute(sql)
+            metrics[key] = int((await cur.fetchone())[0])
+
+        missing = 0
+        unexpected = 0
+        if expected_question_ids is not None:
+            await cur.execute("SELECT question_id FROM interviewforge.question_bank;")
+            actual_q_ids = {r[0] for r in await cur.fetchall()}
+            missing += len(expected_question_ids - actual_q_ids)
+            unexpected += len(actual_q_ids - expected_question_ids)
+        if expected_resource_ids is not None:
+            await cur.execute("SELECT resource_id FROM interviewforge.learning_resources;")
+            actual_r_ids = {r[0] for r in await cur.fetchall()}
+            missing += len(expected_resource_ids - actual_r_ids)
+            unexpected += len(actual_r_ids - expected_resource_ids)
+        metrics["missing_source_ids_count"] = missing
+        metrics["unexpected_source_ids_count"] = unexpected
+        return metrics
+
+    @staticmethod
     async def verify_database_integrity(
         conn: AsyncConnection,
         expected_question_ids: set[str] | None = None,
@@ -252,10 +319,8 @@ class RAGIngestionPipeline:
             for tbl in EXPECTED_KNOWLEDGE_COUNTS:
                 await cur.execute(f"SELECT COUNT(*) FROM interviewforge.{tbl};")
                 counts[tbl] = int((await cur.fetchone())[0])
-
-            for tbl, exp in EXPECTED_KNOWLEDGE_COUNTS.items():
-                if counts[tbl] != exp:
-                    errors.append(f"Table '{tbl}' count {counts[tbl]} != expected {exp}.")
+                if counts[tbl] != EXPECTED_KNOWLEDGE_COUNTS[tbl]:
+                    errors.append(f"Table '{tbl}' count {counts[tbl]} != expected {EXPECTED_KNOWLEDGE_COUNTS[tbl]}.")
 
             await cur.execute("SELECT COUNT(*) FROM interviewforge.schema_migrations;")
             schema_migrations_count = int((await cur.fetchone())[0])
@@ -264,130 +329,33 @@ class RAGIngestionPipeline:
 
             await cur.execute("SELECT COUNT(*) FROM interviewforge.ingestion_runs;")
             ingestion_runs_count = int((await cur.fetchone())[0])
-
-            await cur.execute(
-                """
-                SELECT COUNT(*) FROM interviewforge.rag_documents d
-                LEFT JOIN interviewforge.question_bank q ON q.question_id = d.question_id
-                LEFT JOIN interviewforge.learning_resources r ON r.resource_id = d.resource_id
-                WHERE (d.document_type = 'question_document' AND q.question_id IS NULL)
-                   OR (d.document_type = 'resource_document' AND r.resource_id IS NULL);
-                """
+            metrics = await RAGIngestionPipeline._collect_integrity_counts(
+                cur, expected_question_ids, expected_resource_ids
             )
-            orphaned_docs = int((await cur.fetchone())[0])
 
-            await cur.execute(
-                """
-                SELECT COUNT(*) FROM interviewforge.rag_chunks c
-                LEFT JOIN interviewforge.rag_documents d ON d.document_id = c.document_id
-                WHERE d.document_id IS NULL;
-                """
-            )
-            orphaned_chunks = int((await cur.fetchone())[0])
-
-            await cur.execute(
-                """
-                SELECT COUNT(*) FROM interviewforge.rag_embeddings e
-                LEFT JOIN interviewforge.rag_chunks c ON c.chunk_id = e.chunk_id
-                WHERE c.chunk_id IS NULL;
-                """
-            )
-            orphaned_embs = int((await cur.fetchone())[0])
-
-            await cur.execute(
-                """
-                SELECT COUNT(*) FROM interviewforge.rag_embeddings e
-                JOIN interviewforge.rag_chunks c ON c.chunk_id = e.chunk_id
-                WHERE e.embedding_text_hash <> c.embedding_text_hash;
-                """
-            )
-            stale_embs = int((await cur.fetchone())[0])
-
-            await cur.execute(
-                """
-                SELECT COUNT(*) FROM interviewforge.rag_chunks
-                WHERE document_type = 'question_document' AND visibility = 'candidate_safe';
-                """
-            )
-            invalid_vis = int((await cur.fetchone())[0])
-
-            await cur.execute(
-                "SELECT COUNT(*) FROM interviewforge.rag_chunks WHERE source_record_id LIKE 'eval_%';"
-            )
-            eval_leaks = int((await cur.fetchone())[0])
-
-            await cur.execute(
-                "SELECT COUNT(*) FROM interviewforge.rag_embeddings WHERE vector_dims(embedding) <> 768;"
-            )
-            invalid_dims = int((await cur.fetchone())[0])
-
-            await cur.execute(
-                """
-                SELECT COUNT(*) FROM interviewforge.rag_embeddings
-                WHERE ABS(SQRT(GREATEST(0.0, -(embedding <#> embedding))) - 1.0) > 1e-4;
-                """
-            )
-            non_unit_norm = int((await cur.fetchone())[0])
-
-            await cur.execute(
-                """
-                SELECT COUNT(*) FROM interviewforge.rag_embeddings
-                WHERE embedding_provider <> 'gemini'
-                   OR embedding_model <> 'gemini-embedding-001'
-                   OR embedding_dimensions <> 768;
-                """
-            )
-            model_mismatch = int((await cur.fetchone())[0])
-
-            missing_source_ids = 0
-            unexpected_source_ids = 0
-            if expected_question_ids is not None:
-                await cur.execute("SELECT question_id FROM interviewforge.question_bank;")
-                actual_q_ids = {r[0] for r in await cur.fetchall()}
-                missing_source_ids += len(expected_question_ids - actual_q_ids)
-                unexpected_source_ids += len(actual_q_ids - expected_question_ids)
-            if expected_resource_ids is not None:
-                await cur.execute("SELECT resource_id FROM interviewforge.learning_resources;")
-                actual_r_ids = {r[0] for r in await cur.fetchall()}
-                missing_source_ids += len(expected_resource_ids - actual_r_ids)
-                unexpected_source_ids += len(actual_r_ids - expected_resource_ids)
-
-        for label, val in (
-            ("orphaned_documents", orphaned_docs),
-            ("orphaned_chunks", orphaned_chunks),
-            ("orphaned_embeddings", orphaned_embs),
-            ("stale_embeddings", stale_embs),
-            ("invalid_visibility_count", invalid_vis),
-            ("evaluation_leak_count", eval_leaks),
-            ("invalid_vector_dims_count", invalid_dims),
-            ("non_unit_norm_count", non_unit_norm),
-            ("missing_source_ids_count", missing_source_ids),
-            ("unexpected_source_ids_count", unexpected_source_ids),
-            ("model_metadata_mismatch_count", model_mismatch),
-        ):
+        for label, val in metrics.items():
             if val > 0:
                 errors.append(f"Integrity violation: {label}={val}")
 
-        total_knowledge = sum(counts.values())
         return IngestionVerificationReport(
             is_valid=len(errors) == 0,
             table_counts=counts,
             expected_counts=dict(EXPECTED_KNOWLEDGE_COUNTS),
-            total_knowledge_records=total_knowledge,
+            total_knowledge_records=sum(counts.values()),
             expected_total_knowledge_records=sum(EXPECTED_KNOWLEDGE_COUNTS.values()),
-            orphaned_documents=orphaned_docs,
-            orphaned_chunks=orphaned_chunks,
-            orphaned_embeddings=orphaned_embs,
-            stale_embeddings=stale_embs,
-            invalid_visibility_count=invalid_vis,
-            evaluation_leak_count=eval_leaks,
+            orphaned_documents=metrics["orphaned_documents"],
+            orphaned_chunks=metrics["orphaned_chunks"],
+            orphaned_embeddings=metrics["orphaned_embeddings"],
+            stale_embeddings=metrics["stale_embeddings"],
+            invalid_visibility_count=metrics["invalid_visibility_count"],
+            evaluation_leak_count=metrics["evaluation_leak_count"],
             schema_migrations_count=schema_migrations_count,
             ingestion_runs_count=ingestion_runs_count,
-            invalid_vector_dims_count=invalid_dims,
-            non_unit_norm_count=non_unit_norm,
-            missing_source_ids_count=missing_source_ids,
-            unexpected_source_ids_count=unexpected_source_ids,
-            model_metadata_mismatch_count=model_mismatch,
+            invalid_vector_dims_count=metrics["invalid_vector_dims_count"],
+            non_unit_norm_count=metrics["non_unit_norm_count"],
+            missing_source_ids_count=metrics["missing_source_ids_count"],
+            unexpected_source_ids_count=metrics["unexpected_source_ids_count"],
+            model_metadata_mismatch_count=metrics["model_metadata_mismatch_count"],
             errors=errors,
             warnings=warnings,
         )

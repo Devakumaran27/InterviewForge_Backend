@@ -139,6 +139,81 @@ class GeminiSchemaAdapter:
             strategy=self.STRATEGY_NAME,
         )
 
+    def _adapt_ref_node(
+        self,
+        node: dict[str, Any],
+        *,
+        defs_map: dict[str, Any],
+        depth: int,
+        active_refs: frozenset[str],
+        stripped: list[str],
+        property_count: dict[str, int],
+    ) -> dict[str, Any]:
+        ref = node["$ref"]
+        if not isinstance(ref, str) or not ref.startswith("#/$defs/"):
+            raise LLMSchemaUnsupportedError(
+                "Remote or non-local '$ref' schema references are forbidden.",
+                provider=LLMProviderName.GEMINI.value,
+            )
+        def_key = ref[len("#/$defs/") :]
+        if def_key not in defs_map:
+            raise LLMSchemaUnsupportedError(
+                f"Unresolved local schema reference '{ref}'.",
+                provider=LLMProviderName.GEMINI.value,
+            )
+        if ref in active_refs:
+            raise LLMSchemaUnsupportedError(
+                f"Recursive schema reference detected ('{ref}').",
+                provider=LLMProviderName.GEMINI.value,
+            )
+        self._adapt_node(
+            defs_map[def_key],
+            defs_map=defs_map,
+            depth=depth + 1,
+            active_refs=active_refs | {ref},
+            stripped=stripped,
+            property_count=property_count,
+        )
+        return {k: v for k, v in node.items() if k.startswith("$")}
+
+    def _adapt_properties_map(
+        self,
+        value: Any,
+        *,
+        defs_map: dict[str, Any],
+        depth: int,
+        active_refs: frozenset[str],
+        stripped: list[str],
+        property_count: dict[str, int],
+    ) -> dict[str, Any]:
+        if not isinstance(value, dict):
+            raise LLMSchemaUnsupportedError(
+                "Invalid 'properties' mapping in response schema.",
+                provider=LLMProviderName.GEMINI.value,
+            )
+        adapted_props: dict[str, Any] = {}
+        for prop_name, prop_schema in value.items():
+            property_count["count"] += 1
+            if property_count["count"] > self._max_properties:
+                raise LLMSchemaUnsupportedError(
+                    f"Response schema exceeds maximum property count of {self._max_properties}.",
+                    provider=LLMProviderName.GEMINI.value,
+                )
+            if not isinstance(prop_schema, dict):
+                raise LLMSchemaUnsupportedError(
+                    f"Invalid schema for property '{prop_name}'.",
+                    provider=LLMProviderName.GEMINI.value,
+                )
+            adapted_props[prop_name] = self._adapt_node(
+                prop_schema,
+                defs_map=defs_map,
+                depth=depth + 1,
+                active_refs=active_refs,
+                stripped=stripped,
+                property_count=property_count,
+            )
+        return adapted_props
+
     def _adapt_node(
         self,
         node: dict[str, Any],
@@ -154,14 +229,12 @@ class GeminiSchemaAdapter:
                 f"Response schema exceeds maximum nesting depth of {self._max_depth}.",
                 provider=LLMProviderName.GEMINI.value,
             )
-
         for unsupported in _UNSUPPORTED_COMPLEX_KEYWORDS:
             if unsupported in node:
                 raise LLMSchemaUnsupportedError(
                     f"Unsupported JSON Schema keyword '{unsupported}'.",
                     provider=LLMProviderName.GEMINI.value,
                 )
-
         if "allOf" in node:
             all_of = node["allOf"]
             if not isinstance(all_of, list) or len(all_of) != 1 or not isinstance(all_of[0], dict):
@@ -169,52 +242,24 @@ class GeminiSchemaAdapter:
                     "Multi-branch 'allOf' schemas are not supported for Gemini structured output.",
                     provider=LLMProviderName.GEMINI.value,
                 )
-            merged = {k: v for k, v in node.items() if k != "allOf"}
-            merged.update(all_of[0])
-            node = merged
-
+            node = {**{k: v for k, v in node.items() if k != "allOf"}, **all_of[0]}
         if "$ref" in node:
-            ref = node["$ref"]
-            if not isinstance(ref, str) or not ref.startswith("#/$defs/"):
-                raise LLMSchemaUnsupportedError(
-                    "Remote or non-local '$ref' schema references are forbidden.",
-                    provider=LLMProviderName.GEMINI.value,
-                )
-            def_key = ref[len("#/$defs/") :]
-            if def_key not in defs_map:
-                raise LLMSchemaUnsupportedError(
-                    f"Unresolved local schema reference '{ref}'.",
-                    provider=LLMProviderName.GEMINI.value,
-                )
-            if ref in active_refs:
-                raise LLMSchemaUnsupportedError(
-                    f"Recursive schema reference detected ('{ref}').",
-                    provider=LLMProviderName.GEMINI.value,
-                )
-            # Validate target node recursively for cycles/unsupported constructs.
-            self._adapt_node(
-                defs_map[def_key],
-                defs_map=defs_map,
-                depth=depth + 1,
-                active_refs=active_refs | {ref},
-                stripped=stripped,
-                property_count=property_count,
+            return self._adapt_ref_node(
+                node, defs_map=defs_map, depth=depth, active_refs=active_refs,
+                stripped=stripped, property_count=property_count,
             )
-            # Per Gemini SDK docs, when $ref is set on a sub-schema, only $-prefixed keys may remain.
-            return {k: v for k, v in node.items() if k.startswith("$")}
 
         out: dict[str, Any] = {}
         for key, value in node.items():
             if key == "$defs":
                 continue
             if key == "const":
-                if isinstance(value, (str, int, float)):
-                    out["enum"] = [value]
-                else:
+                if not isinstance(value, (str, int, float)):
                     raise LLMSchemaUnsupportedError(
                         "Unsupported non-primitive 'const' value in response schema.",
                         provider=LLMProviderName.GEMINI.value,
                     )
+                out["enum"] = [value]
                 continue
             if key in _STRIPPABLE_APPLICATION_ONLY_KEYWORDS:
                 stripped.append(key)
@@ -224,50 +269,21 @@ class GeminiSchemaAdapter:
                     f"Unsupported JSON Schema keyword '{key}'.",
                     provider=LLMProviderName.GEMINI.value,
                 )
-
             if key == "properties":
-                if not isinstance(value, dict):
-                    raise LLMSchemaUnsupportedError(
-                        "Invalid 'properties' mapping in response schema.",
-                        provider=LLMProviderName.GEMINI.value,
-                    )
-                adapted_props: dict[str, Any] = {}
-                for prop_name, prop_schema in value.items():
-                    property_count["count"] += 1
-                    if property_count["count"] > self._max_properties:
-                        raise LLMSchemaUnsupportedError(
-                            f"Response schema exceeds maximum property count of {self._max_properties}.",
-                            provider=LLMProviderName.GEMINI.value,
-                        )
-                    if not isinstance(prop_schema, dict):
-                        raise LLMSchemaUnsupportedError(
-                            f"Invalid schema for property '{prop_name}'.",
-                            provider=LLMProviderName.GEMINI.value,
-                        )
-                    adapted_props[prop_name] = self._adapt_node(
-                        prop_schema,
-                        defs_map=defs_map,
-                        depth=depth + 1,
-                        active_refs=active_refs,
-                        stripped=stripped,
-                        property_count=property_count,
-                    )
-                out["properties"] = adapted_props
+                out["properties"] = self._adapt_properties_map(
+                    value, defs_map=defs_map, depth=depth, active_refs=active_refs,
+                    stripped=stripped, property_count=property_count,
+                )
             elif key == "items":
-                if isinstance(value, dict):
-                    out["items"] = self._adapt_node(
-                        value,
-                        defs_map=defs_map,
-                        depth=depth + 1,
-                        active_refs=active_refs,
-                        stripped=stripped,
-                        property_count=property_count,
-                    )
-                else:
+                if not isinstance(value, dict):
                     raise LLMSchemaUnsupportedError(
                         "Tuple-style 'items' list is not supported; use 'prefixItems' or dict.",
                         provider=LLMProviderName.GEMINI.value,
                     )
+                out["items"] = self._adapt_node(
+                    value, defs_map=defs_map, depth=depth + 1, active_refs=active_refs,
+                    stripped=stripped, property_count=property_count,
+                )
             elif key in ("anyOf", "oneOf", "prefixItems"):
                 if not isinstance(value, list):
                     raise LLMSchemaUnsupportedError(
@@ -276,15 +292,9 @@ class GeminiSchemaAdapter:
                     )
                 out[key] = [
                     self._adapt_node(
-                        item,
-                        defs_map=defs_map,
-                        depth=depth + 1,
-                        active_refs=active_refs,
-                        stripped=stripped,
-                        property_count=property_count,
-                    )
-                    if isinstance(item, dict)
-                    else item
+                        item, defs_map=defs_map, depth=depth + 1, active_refs=active_refs,
+                        stripped=stripped, property_count=property_count,
+                    ) if isinstance(item, dict) else item
                     for item in value
                 ]
             else:
@@ -292,5 +302,4 @@ class GeminiSchemaAdapter:
 
         if out.get("type") == "object" and "additionalProperties" not in out:
             out["additionalProperties"] = False
-
         return out

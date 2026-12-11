@@ -276,6 +276,53 @@ class CheckpointManager:
             )
         return cache_key
 
+    @staticmethod
+    def _build_reused_embedding(chunk: ChunkRecord, cached: Any) -> EmbeddingRecord:
+        return EmbeddingRecord(
+            chunk_id=chunk.chunk_id,
+            document_id=chunk.document_id,
+            source_record_id=chunk.source_record_id,
+            embedding_text_hash=chunk.embedding_text_hash,
+            embedding=cached.embedding,
+            embedding_provider=cached.embedding_provider,
+            embedding_model=cached.embedding_model,
+            embedding_dimensions=cached.embedding_dimensions,
+            task_type=cached.task_type,
+            token_count=cached.token_count,
+            token_count_method=cached.token_count_method,
+            review_status=chunk.review_status,
+            visibility=chunk.visibility,
+        )
+
+    def _build_checkpoint_entry(
+        self,
+        chunk: ChunkRecord,
+        existing: CheckpointEntry | None,
+        *,
+        status: str,
+        cache_key: str | None,
+    ) -> CheckpointEntry:
+        return CheckpointEntry(
+            chunk_id=chunk.chunk_id,
+            document_id=chunk.document_id,
+            source_record_id=chunk.source_record_id,
+            embedding_text_hash=chunk.embedding_text_hash,
+            parent_document_hash=chunk.parent_document_hash,
+            embedding_provider=self.provider,
+            embedding_model=self.model,
+            embedding_dimensions=self.dimensions,
+            task_type=self.task_type,
+            normalization_strategy=self.normalization_strategy,
+            processing_status=status,
+            db_ingested=(existing.db_ingested if existing else False) if status == "completed" else False,
+            attempt_count=existing.attempt_count if existing else (1 if status == "completed" else 0),
+            cache_key=cache_key,
+            last_updated_at=self._now_iso(),
+            review_status=chunk.review_status,
+            visibility=chunk.visibility,
+            schema_version=self.schema_version,
+        )
+
     def plan_resume(
         self, chunks: list[dict[str, Any]]
     ) -> tuple[list[dict[str, Any]], list[EmbeddingRecord], RecoveryReport]:
@@ -286,88 +333,34 @@ class CheckpointManager:
         cache_hits = 0
         cache_misses = 0
         corrupted_cache = 0
-
         pending_chunks: list[dict[str, Any]] = []
         reused_records: list[EmbeddingRecord] = []
 
         for raw in chunks:
             chunk = ChunkRecord.model_validate(raw)
             existing = ckpt.entries.get(chunk.chunk_id)
-
             if existing is not None and existing.processing_status == "processing":
                 recovered_interrupted += 1
                 existing.processing_status = "pending"
                 existing.last_updated_at = self._now_iso()
-
             if existing is not None and existing.processing_status == "completed":
                 initially_completed += 1
 
-            # Check model-aware cache by current chunk hash
             cached, was_corrupted = self.get_valid_cache_entry(chunk.embedding_text_hash)
             if was_corrupted:
                 corrupted_cache += 1
 
             if cached is not None:
                 cache_hits += 1
-                # Rebuild current EmbeddingRecord metadata (handles non-embedding metadata refresh)
-                reused_records.append(
-                    EmbeddingRecord(
-                        chunk_id=chunk.chunk_id,
-                        document_id=chunk.document_id,
-                        source_record_id=chunk.source_record_id,
-                        embedding_text_hash=chunk.embedding_text_hash,
-                        embedding=cached.embedding,
-                        embedding_provider=cached.embedding_provider,
-                        embedding_model=cached.embedding_model,
-                        embedding_dimensions=cached.embedding_dimensions,
-                        task_type=cached.task_type,
-                        token_count=cached.token_count,
-                        token_count_method=cached.token_count_method,
-                        review_status=chunk.review_status,
-                        visibility=chunk.visibility,
-                    )
-                )
-                ckpt.entries[chunk.chunk_id] = CheckpointEntry(
-                    chunk_id=chunk.chunk_id,
-                    document_id=chunk.document_id,
-                    source_record_id=chunk.source_record_id,
-                    embedding_text_hash=chunk.embedding_text_hash,
-                    parent_document_hash=chunk.parent_document_hash,
-                    embedding_provider=self.provider,
-                    embedding_model=self.model,
-                    embedding_dimensions=self.dimensions,
-                    task_type=self.task_type,
-                    normalization_strategy=self.normalization_strategy,
-                    processing_status="completed",
-                    db_ingested=existing.db_ingested if existing else False,
-                    attempt_count=existing.attempt_count if existing else 1,
-                    cache_key=cached.cache_key,
-                    last_updated_at=self._now_iso(),
-                    review_status=chunk.review_status,
-                    visibility=chunk.visibility,
-                    schema_version=self.schema_version,
+                reused_records.append(self._build_reused_embedding(chunk, cached))
+                ckpt.entries[chunk.chunk_id] = self._build_checkpoint_entry(
+                    chunk, existing, status="completed", cache_key=cached.cache_key
                 )
             else:
                 cache_misses += 1
                 pending_chunks.append(raw)
-                ckpt.entries[chunk.chunk_id] = CheckpointEntry(
-                    chunk_id=chunk.chunk_id,
-                    document_id=chunk.document_id,
-                    source_record_id=chunk.source_record_id,
-                    embedding_text_hash=chunk.embedding_text_hash,
-                    parent_document_hash=chunk.parent_document_hash,
-                    embedding_provider=self.provider,
-                    embedding_model=self.model,
-                    embedding_dimensions=self.dimensions,
-                    task_type=self.task_type,
-                    normalization_strategy=self.normalization_strategy,
-                    processing_status="pending",
-                    attempt_count=existing.attempt_count if existing else 0,
-                    cache_key=None,
-                    last_updated_at=self._now_iso(),
-                    review_status=chunk.review_status,
-                    visibility=chunk.visibility,
-                    schema_version=self.schema_version,
+                ckpt.entries[chunk.chunk_id] = self._build_checkpoint_entry(
+                    chunk, existing, status="pending", cache_key=None
                 )
 
         self._save_checkpoint()

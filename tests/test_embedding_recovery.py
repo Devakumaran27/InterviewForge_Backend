@@ -68,120 +68,68 @@ def _settings() -> Settings:
     )
 
 
+def _build_recovery_processor(
+    tmp_path: Path,
+    clock: _FakeClock,
+    *,
+    max_concurrency: int = 2,
+    max_retries: int = 0,
+    max_api_requests: int | None = None,
+    dimensions: int = 768,
+    with_quota: bool = False,
+) -> BatchProcessor:
+    service = GeminiEmbeddingService(settings=_settings(), client=_MockClient(_DeterministicMockModels()))
+    qm = (
+        QuotaManager(
+            QuotaConfiguration(rpm_limit=100, tpm_limit=100000, rpd_limit=100, safety_margin=0.0),
+            quota_dir=tmp_path / "quota", monotonic_clock=clock.monotonic, utc_clock=clock.utc_now, sleeper=clock.sleep,
+        )
+        if with_quota else None
+    )
+    cm = CheckpointManager(
+        checkpoint_dir=tmp_path / "ckpt", cache_dir=tmp_path / "cache",
+        quarantine_dir=tmp_path / "quar", dimensions=dimensions,
+    )
+    return BatchProcessor(
+        service,
+        BatchConfiguration(batch_size=16, max_concurrency=max_concurrency, max_retries=max_retries, max_api_requests=max_api_requests),
+        execution_mode="offline_mocked", quota_manager=qm, checkpoint_manager=cm,
+    )
+
+
 def test_scenarios_a_c_d_e_full_130_chunk_recovery(tmp_path: Path) -> None:
     chunks = _load_130_chunks()
     assert len(chunks) == 130
     clock = _FakeClock()
 
-    # Scenario A: Process 6 batches of 16 (96 chunks), then interrupt
-    models1 = _DeterministicMockModels()
-    service1 = GeminiEmbeddingService(settings=_settings(), client=_MockClient(models1))
-    qm1 = QuotaManager(
-        QuotaConfiguration(rpm_limit=100, tpm_limit=100000, rpd_limit=100, safety_margin=0.0),
-        quota_dir=tmp_path / "quota",
-        monotonic_clock=clock.monotonic,
-        utc_clock=clock.utc_now,
-        sleeper=clock.sleep,
-    )
-    cm1 = CheckpointManager(
-        checkpoint_dir=tmp_path / "ckpt",
-        cache_dir=tmp_path / "cache",
-        quarantine_dir=tmp_path / "quar",
-    )
-    proc1 = BatchProcessor(
-        service1,
-        BatchConfiguration(batch_size=16, max_concurrency=1, max_retries=0, max_api_requests=6),
-        execution_mode="offline_mocked",
-        quota_manager=qm1,
-        checkpoint_manager=cm1,
-    )
-    recs1, fails1, _rep1 = asyncio.run(proc1.process_chunks(chunks))
-    assert len(recs1) == 96
-    assert len(fails1) == 34
+    proc1 = _build_recovery_processor(tmp_path, clock, max_concurrency=1, max_api_requests=6, with_quota=True)
+    recs1, fails1, _ = asyncio.run(proc1.process_chunks(chunks))
+    assert len(recs1) == 96 and len(fails1) == 34
 
-    # Resume remaining 34 chunks
-    models2 = _DeterministicMockModels()
-    service2 = GeminiEmbeddingService(settings=_settings(), client=_MockClient(models2))
-    qm2 = QuotaManager(
-        QuotaConfiguration(rpm_limit=100, tpm_limit=100000, rpd_limit=100, safety_margin=0.0),
-        quota_dir=tmp_path / "quota",
-        monotonic_clock=clock.monotonic,
-        utc_clock=clock.utc_now,
-        sleeper=clock.sleep,
-    )
-    cm2 = CheckpointManager(
-        checkpoint_dir=tmp_path / "ckpt",
-        cache_dir=tmp_path / "cache",
-        quarantine_dir=tmp_path / "quar",
-    )
-    proc2 = BatchProcessor(
-        service2,
-        BatchConfiguration(batch_size=16, max_concurrency=2, max_retries=0),
-        execution_mode="offline_mocked",
-        quota_manager=qm2,
-        checkpoint_manager=cm2,
-    )
+    proc2 = _build_recovery_processor(tmp_path, clock, with_quota=True)
     recs2, fails2, rep2 = asyncio.run(proc2.process_chunks(chunks))
     assert len(recs2) == 130 and len(fails2) == 0
     assert proc2.last_recovery_report is not None
-    assert proc2.last_recovery_report.cache_hits == 96
-    assert proc2.last_recovery_report.newly_generated == 34
-    assert rep2.mock_provider_request_count == 3  # ceil(34/16) = 3 batches
+    assert proc2.last_recovery_report.cache_hits == 96 and proc2.last_recovery_report.newly_generated == 34
+    assert rep2.mock_provider_request_count == 3
 
-    # Scenario C: Corrupt 1 cached vector -> only 1 regenerated
-    cache_files = sorted((tmp_path / "cache").glob("*.json"))
-    cache_files[0].write_text("{corrupted", encoding="utf-8")
-    models3 = _DeterministicMockModels()
-    proc3 = BatchProcessor(
-        GeminiEmbeddingService(settings=_settings(), client=_MockClient(models3)),
-        BatchConfiguration(batch_size=16, max_concurrency=2),
-        execution_mode="offline_mocked",
-        checkpoint_manager=CheckpointManager(
-            checkpoint_dir=tmp_path / "ckpt",
-            cache_dir=tmp_path / "cache",
-            quarantine_dir=tmp_path / "quar",
-        ),
-    )
+    sorted((tmp_path / "cache").glob("*.json"))[0].write_text("{corrupted", encoding="utf-8")
+    proc3 = _build_recovery_processor(tmp_path, clock)
     recs3, _, _ = asyncio.run(proc3.process_chunks(chunks))
     assert len(recs3) == 130
-    assert proc3.last_recovery_report.corrupted_cache_detected == 1
-    assert proc3.last_recovery_report.newly_generated == 1
+    assert proc3.last_recovery_report.corrupted_cache_detected == 1 and proc3.last_recovery_report.newly_generated == 1
 
-    # Scenario D: Modify 1 chunk's embedding_text & hash -> old embedding not reused
     modified_chunks = list(chunks)
     c0 = dict(modified_chunks[0])
     c0["embedding_text"] = c0["embedding_text"] + " [UPDATED]"
     c0["embedding_text_hash"] = compute_sha256(c0["embedding_text"])
     modified_chunks[0] = c0
-    models4 = _DeterministicMockModels()
-    proc4 = BatchProcessor(
-        GeminiEmbeddingService(settings=_settings(), client=_MockClient(models4)),
-        BatchConfiguration(batch_size=16, max_concurrency=2),
-        execution_mode="offline_mocked",
-        checkpoint_manager=CheckpointManager(
-            checkpoint_dir=tmp_path / "ckpt",
-            cache_dir=tmp_path / "cache",
-            quarantine_dir=tmp_path / "quar",
-        ),
-    )
+    proc4 = _build_recovery_processor(tmp_path, clock)
     recs4, _, _ = asyncio.run(proc4.process_chunks(modified_chunks))
     assert len(recs4) == 130
-    assert proc4.last_recovery_report.cache_hits == 129
-    assert proc4.last_recovery_report.newly_generated == 1
+    assert proc4.last_recovery_report.cache_hits == 129 and proc4.last_recovery_report.newly_generated == 1
 
-    # Scenario E: Change dimensions -> incompatible cache rejected
-    models5 = _DeterministicMockModels()
-    proc5 = BatchProcessor(
-        GeminiEmbeddingService(settings=_settings(), client=_MockClient(models5)),
-        BatchConfiguration(batch_size=16, max_concurrency=2),
-        execution_mode="offline_mocked",
-        checkpoint_manager=CheckpointManager(
-            checkpoint_dir=tmp_path / "ckpt",
-            cache_dir=tmp_path / "cache",
-            quarantine_dir=tmp_path / "quar",
-            dimensions=512,
-        ),
-    )
+    proc5 = _build_recovery_processor(tmp_path, clock, dimensions=512)
     pending5, reused5, _ = proc5.checkpoint_manager.plan_resume(chunks[:5])
     assert len(pending5) == 5 and len(reused5) == 0
 

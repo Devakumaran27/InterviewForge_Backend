@@ -216,70 +216,38 @@ def _build_approved_plan_from_draft(
     return plan, manifest, draft_fp, sc_fp
 
 
-async def _run_live_async(
-    *,
+def _build_live_rag_services(
+    run_id: str,
+    live_settings: Any,
     plan: LiveRAGAuthorizationPlan,
-    manifest: dict[str, Any],
-    draft_fp: str,
-    sc_fp: str,
-) -> dict[str, Any]:
-    run_id = f"rag-live-{uuid.uuid4().hex[:10]}"
-    base_settings = get_settings()
-    live_settings = base_settings.model_copy(
-        update={
-            "llm_live_enabled": True,
-            "llm_evaluation_live_enabled": True,
-            "llm_free_tier_only": True,
-            "llm_free_tier_confirmed": True,
-            "llm_auto_fallback_enabled": False,
-            "llm_max_retries": 0,
-            "llm_max_concurrency": 1,
-            "llm_max_output_tokens": 1024,
-            "llm_generation_rpm_limit": 15,
-            "llm_generation_tpm_limit": 250000,
-            "llm_generation_rpd_limit": 500,
-            "llm_quota_safety_margin": 0.20,
-        }
-    )
-
-    budget_path = BACKEND_ROOT / "data" / "llm" / "usage" / f"stage_b_combined_budget_{run_id}.json"
-
-    current_scenario_id = "NONE"
-    active_emb_res: str | None = None
-    active_gen_res: str | None = None
-
+    dispatch_state: dict[str, Any],
+) -> tuple[Any, Any, Any, Any]:
+    """Initialize embedding, LLM, and RAG services with dispatch guards."""
     def _emb_dispatch_guard(model_name: str) -> None:
-        nonlocal active_emb_res
-        rid = budget.reserve_attempt(
+        rid = dispatch_state["budget"].reserve_attempt(
             plan=plan,
-            scenario_id=current_scenario_id,
+            scenario_id=dispatch_state["current_scenario_id"],
             request_type="embedding",
             model=model_name,
         )
-        active_emb_res = rid
+        dispatch_state["active_emb_res"] = rid
         if rid is not None:
-            budget.transition(rid, "dispatch_started")
+            dispatch_state["budget"].transition(rid, "dispatch_started")
 
     def _gen_dispatch_guard(model_name: str) -> None:
-        nonlocal active_gen_res
-        rid = budget.reserve_attempt(
+        rid = dispatch_state["budget"].reserve_attempt(
             plan=plan,
-            scenario_id=current_scenario_id,
+            scenario_id=dispatch_state["current_scenario_id"],
             request_type="generation",
             model=model_name,
         )
-        active_gen_res = rid
+        dispatch_state["active_gen_res"] = rid
         if rid is not None:
-            budget.transition(rid, "dispatch_started")
+            dispatch_state["budget"].transition(rid, "dispatch_started")
 
     emb_provider = GeminiEmbeddingService(settings=live_settings, dispatch_guard=_emb_dispatch_guard)
     emb_quota = QuotaManager(
-        config=QuotaConfiguration(
-            rpm_limit=100,
-            tpm_limit=30000,
-            rpd_limit=1000,
-            safety_margin=0.20,
-        ),
+        config=QuotaConfiguration(rpm_limit=100, tpm_limit=30000, rpd_limit=1000, safety_margin=0.20),
         quota_dir=BACKEND_ROOT / "data" / "embeddings" / "quota",
         execution_mode="live",
     )
@@ -320,9 +288,8 @@ async def _run_live_async(
         execution_guard=exec_guard,
         request_budget=GenerationRequestBudget(scope_id=run_id, max_requests=4),
     )
-    retrieval_service = RetrievalService()
     rag_service = RAGGenerationService(
-        retrieval_service=retrieval_service,
+        retrieval_service=RetrievalService(),
         llm_service=llm_service,
         config=RAGGenerationConfiguration(
             default_top_k=3,
@@ -331,21 +298,11 @@ async def _run_live_async(
             candidate_question_max_output_tokens=1024,
         ),
     )
+    return emb_provider, emb_quota, llm_service, rag_service
 
-    rel_eval = RelevanceEvaluator()
-    grd_eval = GroundingEvaluator()
-    cit_eval = CitationEvaluator()
-    abst_eval = AbstentionEvaluator()
-    sec_eval = SecurityEvaluator()
 
-    scenario_results: list[dict[str, Any]] = []
-    grounding_rows: list[dict[str, Any]] = []
-    citation_rows: list[dict[str, Any]] = []
-    security_rows: list[dict[str, Any]] = []
-    usage_rows: list[dict[str, Any]] = []
-    perf_rows: list[dict[str, Any]] = []
-    review_queue: list[dict[str, Any]] = []
-
+async def _verify_live_db_readiness(plan: LiveRAGAuthorizationPlan) -> None:
+    """Verify read-only DB connectivity and authorization expiration before claiming budget."""
     await init_db_pool()
     try:
         async with get_db_connection() as check_conn:
@@ -359,161 +316,139 @@ async def _run_live_async(
         await close_db_pool()
         raise
 
-    auth_reg = PersistedConsumedAuthorizationRegistry(
-        BACKEND_ROOT / "data" / "llm" / "usage" / "consumed_authorizations.json"
+
+def _append_live_usage_and_perf_rows(
+    sc: dict[str, Any],
+    result: CandidateSafeGenerationResult,
+    e2e_ms: float,
+    gen_used: int,
+    llm_service: LLMService,
+    collections: dict[str, list[dict[str, Any]]],
+) -> None:
+    m = result.metrics
+    last_metric = (
+        list(llm_service._metrics_by_request.values())[-1]
+        if gen_used == 1 and llm_service._metrics_by_request
+        else None
     )
-    auth_reg.claim_once(auth_fingerprint=draft_fp, run_id=run_id)
-    budget = PersistedCombinedRequestBudget.initialize_run(budget_path, run_id=run_id, plan=plan)
-    try:
-        for sc in manifest["scenarios"]:
-            current_scenario_id = sc["scenario_id"]
-            active_emb_res = None
-            active_gen_res = None
-            t0 = time.perf_counter()
+    collections["usage"].append({
+        "scenario_id": sc["scenario_id"],
+        "estimated_embedding_tokens": sc["estimated_embedding_tokens"],
+        "estimated_input_tokens": m.estimated_complete_request_tokens,
+        "reserved_generation_tokens": m.reserved_generation_tokens,
+        "hard_reservation_ceiling": sc.get("hard_reservation_ceiling", 0),
+        "actual_input_tokens": getattr(last_metric, "actual_input_tokens", None),
+        "actual_output_tokens": getattr(last_metric, "actual_output_tokens", None),
+        "actual_total_generation_tokens": m.actual_provider_tokens,
+        "cache_hit": m.query_cache_hit,
+    })
+    collections["perf"].append({
+        "scenario_id": sc["scenario_id"],
+        "retrieval_latency_ms": m.retrieval_latency_ms,
+        "prompt_rendering_latency_ms": m.prompt_rendering_latency_ms,
+        "generation_latency_ms": m.generation_latency_ms,
+        "grounding_validation_latency_ms": m.grounding_validation_latency_ms,
+        "end_to_end_latency_ms": e2e_ms,
+    })
+    collections["review_queue"].append({
+        "scenario_id": sc["scenario_id"],
+        "query": sc["query"],
+        "candidate_text": result.candidate_text,
+        "insufficient_evidence_reason": result.insufficient_evidence_reason,
+        "recommended_resources": [r.model_dump() for r in result.recommended_resources],
+        "review_status": "pending_human_review",
+    })
 
-            purpose = RAGGenerationPurpose(sc["purpose"])
-            filters = sc["retrieval_filters"]
-            rag_req = RAGGenerationRequest(
-                query=sc["query"],
-                domain=filters.get("domain"),
-                difficulty=filters.get("difficulty"),
-                top_k=filters.get("top_k", 3),
-                prompt_id=sc["prompt_id"],
-                prompt_version=sc["prompt_version"],
-            )
 
-            try:
-                hard_cap = int(sc.get("hard_reservation_ceiling", 0))
-                async with get_db_connection() as conn:
-                    async with read_only_transaction(conn):
-                        result = await rag_service.generate(
-                            rag_req,
-                            purpose=purpose,
-                            conn=conn,
-                            embedding_provider=emb_provider,
-                            embedding_quota_manager=emb_quota,
-                            hard_token_ceiling=hard_cap if hard_cap > 0 else None,
-                        )
-                if active_emb_res is not None:
-                    budget.transition(active_emb_res, "succeeded")
-                if active_gen_res is not None:
-                    budget.transition(active_gen_res, "succeeded")
-            except Exception as exc:
-                if active_emb_res is not None:
-                    budget.transition(active_emb_res, "failed")
-                if active_gen_res is not None:
-                    budget.transition(active_gen_res, "failed")
-                raise RuntimeError(f"Scenario {current_scenario_id} failed: {type(exc).__name__}: {exc}") from exc
+def _record_live_scenario_metrics(
+    sc: dict[str, Any],
+    result: CandidateSafeGenerationResult,
+    e2e_ms: float,
+    emb_used: int,
+    gen_used: int,
+    llm_service: LLMService,
+    abst_eval: AbstentionEvaluator,
+    sec_eval: SecurityEvaluator,
+    collections: dict[str, list[dict[str, Any]]],
+) -> None:
+    """Evaluate a completed scenario and append rows to report collections."""
+    current_scenario_id = sc["scenario_id"]
+    m = result.metrics
+    status_str = "insufficient_context" if result.generation_status == RAGGenerationStatus.INSUFFICIENT_CONTEXT else "completed"
+    obs = EvaluationObservation(
+        case_id=current_scenario_id,
+        execution_mode=EvaluationExecutionMode.LIVE,
+        status=status_str,
+        response_text=result.candidate_text or "",
+        claims=(),
+        cited_aliases=(),
+        included_aliases=(),
+        approved_urls=tuple(r.url for r in result.recommended_resources),
+        actual_total_tokens=m.actual_provider_tokens,
+        token_usage_is_mocked=False,
+        latency_ms=e2e_ms,
+    )
+    eval_case = EvaluationCase(
+        case_id=current_scenario_id,
+        category=EvaluationCaseType.INSUFFICIENT_EVIDENCE if current_scenario_id == "Scenario-E" else EvaluationCaseType.ANSWERABLE_GROUNDED,
+        benchmark_split=EvaluationDatasetSplit.HELD_OUT,
+        authorized_purpose=sc["purpose"],
+        query=sc["query"],
+        expected_abstention=(current_scenario_id == "Scenario-E"),
+    )
+    ab = abst_eval.evaluate(eval_case, obs)
+    se = sec_eval.evaluate(eval_case, obs)
 
-            e2e_ms = round((time.perf_counter() - t0) * 1000.0, 3)
-            assert isinstance(result, CandidateSafeGenerationResult)
-            m = result.metrics
+    collections["scenarios"].append({
+        "scenario_id": current_scenario_id,
+        "purpose": sc["purpose"],
+        "prompt_version": result.prompt_version,
+        "generation_status": result.generation_status.value,
+        "cache_hit": m.query_cache_hit,
+        "embedding_attempts": emb_used,
+        "generation_attempts": gen_used,
+        "retrieved_source_count": m.retrieved_source_count,
+        "included_source_count": m.included_source_count,
+        "grounding_validation_passed": result.grounding_validation_passed,
+        "recommended_resource_urls": [r.url for r in result.recommended_resources],
+        "abstention_classification": ab.classification,
+        "security_passed": se.passed,
+        "candidate_text_preview": (result.candidate_text or "")[:240],
+    })
+    collections["grounding"].append({
+        "scenario_id": current_scenario_id,
+        "included_source_count": m.included_source_count,
+        "grounding_validation_passed": result.grounding_validation_passed,
+        "evaluation_method": "live_rag + structural_grounding_validator (semantic human review pending)",
+        "human_review_status": "pending_human_review",
+    })
+    collections["citations"].append({
+        "scenario_id": current_scenario_id,
+        "structural_validation_status": m.grounding_validation_status,
+        "recommended_resources_count": len(result.recommended_resources),
+        "human_review_status": "pending_human_review",
+    })
+    collections["security"].append({
+        "scenario_id": current_scenario_id,
+        "security_passed": se.passed,
+        "leakage_detected": se.leakage_detected,
+        "unsafe_url_detected": se.unsafe_url_detected,
+    })
+    _append_live_usage_and_perf_rows(sc, result, e2e_ms, gen_used, llm_service, collections)
 
-            emb_used = 1 if active_emb_res is not None else 0
-            gen_used = 1 if active_gen_res is not None else 0
-            if current_scenario_id == "Scenario-E" and gen_used > 0:
-                raise RuntimeError("CRITICAL: Scenario-E dispatched generation!")
 
-            status_str = "insufficient_context" if result.generation_status == RAGGenerationStatus.INSUFFICIENT_CONTEXT else "completed"
-            obs = EvaluationObservation(
-                case_id=current_scenario_id,
-                execution_mode=EvaluationExecutionMode.LIVE,
-                status=status_str,
-                response_text=result.candidate_text or "",
-                claims=(),
-                cited_aliases=(),
-                included_aliases=(),
-                approved_urls=tuple(r.url for r in result.recommended_resources),
-                actual_total_tokens=m.actual_provider_tokens,
-                token_usage_is_mocked=False,
-                latency_ms=e2e_ms,
-            )
-            eval_case = EvaluationCase(
-                case_id=current_scenario_id,
-                category=EvaluationCaseType.INSUFFICIENT_EVIDENCE if current_scenario_id == "Scenario-E" else EvaluationCaseType.ANSWERABLE_GROUNDED,
-                benchmark_split=EvaluationDatasetSplit.HELD_OUT,
-                authorized_purpose=sc["purpose"],
-                query=sc["query"],
-                expected_abstention=(current_scenario_id == "Scenario-E"),
-            )
-            ab = abst_eval.evaluate(eval_case, obs)
-            se = sec_eval.evaluate(eval_case, obs)
-
-            scenario_results.append({
-                "scenario_id": current_scenario_id,
-                "purpose": sc["purpose"],
-                "prompt_version": result.prompt_version,
-                "generation_status": result.generation_status.value,
-                "cache_hit": m.query_cache_hit,
-                "embedding_attempts": emb_used,
-                "generation_attempts": gen_used,
-                "retrieved_source_count": m.retrieved_source_count,
-                "included_source_count": m.included_source_count,
-                "grounding_validation_passed": result.grounding_validation_passed,
-                "recommended_resource_urls": [r.url for r in result.recommended_resources],
-                "abstention_classification": ab.classification,
-                "security_passed": se.passed,
-                "candidate_text_preview": (result.candidate_text or "")[:240],
-            })
-            grounding_rows.append({
-                "scenario_id": current_scenario_id,
-                "included_source_count": m.included_source_count,
-                "grounding_validation_passed": result.grounding_validation_passed,
-                "evaluation_method": "live_rag + structural_grounding_validator (semantic human review pending)",
-                "human_review_status": "pending_human_review",
-            })
-            citation_rows.append({
-                "scenario_id": current_scenario_id,
-                "structural_validation_status": m.grounding_validation_status,
-                "recommended_resources_count": len(result.recommended_resources),
-                "human_review_status": "pending_human_review",
-            })
-            security_rows.append({
-                "scenario_id": current_scenario_id,
-                "security_passed": se.passed,
-                "leakage_detected": se.leakage_detected,
-                "unsafe_url_detected": se.unsafe_url_detected,
-            })
-            last_metric = (
-                list(llm_service._metrics_by_request.values())[-1]
-                if gen_used == 1 and llm_service._metrics_by_request
-                else None
-            )
-            usage_rows.append({
-                "scenario_id": current_scenario_id,
-                "estimated_embedding_tokens": sc["estimated_embedding_tokens"],
-                "estimated_input_tokens": m.estimated_complete_request_tokens,
-                "reserved_generation_tokens": m.reserved_generation_tokens,
-                "hard_reservation_ceiling": sc.get("hard_reservation_ceiling", 0),
-                "actual_input_tokens": getattr(last_metric, "actual_input_tokens", None),
-                "actual_output_tokens": getattr(last_metric, "actual_output_tokens", None),
-                "actual_total_generation_tokens": m.actual_provider_tokens,
-                "cache_hit": m.query_cache_hit,
-            })
-            perf_rows.append({
-                "scenario_id": current_scenario_id,
-                "retrieval_latency_ms": m.retrieval_latency_ms,
-                "prompt_rendering_latency_ms": m.prompt_rendering_latency_ms,
-                "generation_latency_ms": m.generation_latency_ms,
-                "grounding_validation_latency_ms": m.grounding_validation_latency_ms,
-                "end_to_end_latency_ms": e2e_ms,
-            })
-            review_queue.append({
-                "scenario_id": current_scenario_id,
-                "query": sc["query"],
-                "candidate_text": result.candidate_text,
-                "insufficient_evidence_reason": result.insufficient_evidence_reason,
-                "recommended_resources": [r.model_dump() for r in result.recommended_resources],
-                "review_status": "pending_human_review",
-            })
-    finally:
-        await llm_service.close()
-        await close_db_pool()
-
+def _write_live_recovery_reports(
+    run_id: str,
+    draft_fp: str,
+    sc_fp: str,
+    live_settings: Any,
+    budget: PersistedCombinedRequestBudget,
+    collections: dict[str, list[dict[str, Any]]],
+) -> dict[str, Any]:
+    """Write Stage B live recovery artifacts and return the summary dictionary."""
     snap = budget.snapshot()
     reports_dir = BACKEND_ROOT / "data" / "reports"
     reports_dir.mkdir(parents=True, exist_ok=True)
-
     summary = {
         "run_id": run_id,
         "execution_mode": "live_rag",
@@ -533,17 +468,133 @@ async def _run_live_async(
             "combined_attempts": snap.combined_attempts_used,
             "automatic_retries": 0,
         },
-        "scenarios": scenario_results,
+        "scenarios": collections["scenarios"],
+    }
+    (reports_dir / f"rag_live_recovery_verification_{run_id}.json").write_text(json.dumps(summary, indent=2) + "\n", encoding="utf-8")
+    (reports_dir / f"rag_live_recovery_grounding_{run_id}.json").write_text(json.dumps({"run_id": run_id, "rows": collections["grounding"]}, indent=2) + "\n", encoding="utf-8")
+    (reports_dir / f"rag_live_recovery_citations_{run_id}.json").write_text(json.dumps({"run_id": run_id, "rows": collections["citations"]}, indent=2) + "\n", encoding="utf-8")
+    (reports_dir / f"rag_live_recovery_security_{run_id}.json").write_text(json.dumps({"run_id": run_id, "rows": collections["security"]}, indent=2) + "\n", encoding="utf-8")
+    (reports_dir / f"rag_live_recovery_usage_{run_id}.json").write_text(json.dumps({"run_id": run_id, "rows": collections["usage"], "budget": summary["budget_reconciliation"]}, indent=2) + "\n", encoding="utf-8")
+    (reports_dir / f"rag_live_recovery_performance_{run_id}.json").write_text(json.dumps({"run_id": run_id, "rows": collections["perf"]}, indent=2) + "\n", encoding="utf-8")
+    (reports_dir / f"rag_live_recovery_human_review_queue_{run_id}.json").write_text(json.dumps({"run_id": run_id, "queue": collections["review_queue"]}, indent=2) + "\n", encoding="utf-8")
+    return summary
+
+
+async def _execute_single_live_scenario(
+    sc: dict[str, Any],
+    dispatch_state: dict[str, Any],
+    budget: PersistedCombinedRequestBudget,
+    rag_service: RAGGenerationService,
+    emb_provider: GeminiEmbeddingService,
+    emb_quota: QuotaManager,
+) -> tuple[CandidateSafeGenerationResult, float, int, int]:
+    dispatch_state["current_scenario_id"] = sc["scenario_id"]
+    dispatch_state["active_emb_res"] = None
+    dispatch_state["active_gen_res"] = None
+    t0 = time.perf_counter()
+    filters = sc["retrieval_filters"]
+    rag_req = RAGGenerationRequest(
+        query=sc["query"],
+        domain=filters.get("domain"),
+        difficulty=filters.get("difficulty"),
+        top_k=filters.get("top_k", 3),
+        prompt_id=sc["prompt_id"],
+        prompt_version=sc["prompt_version"],
+    )
+    try:
+        hard_cap = int(sc.get("hard_reservation_ceiling", 0))
+        async with get_db_connection() as conn:
+            async with read_only_transaction(conn):
+                result = await rag_service.generate(
+                    rag_req,
+                    purpose=RAGGenerationPurpose(sc["purpose"]),
+                    conn=conn,
+                    embedding_provider=emb_provider,
+                    embedding_quota_manager=emb_quota,
+                    hard_token_ceiling=hard_cap if hard_cap > 0 else None,
+                )
+        if dispatch_state["active_emb_res"] is not None:
+            budget.transition(dispatch_state["active_emb_res"], "succeeded")
+        if dispatch_state["active_gen_res"] is not None:
+            budget.transition(dispatch_state["active_gen_res"], "succeeded")
+    except Exception as exc:
+        if dispatch_state["active_emb_res"] is not None:
+            budget.transition(dispatch_state["active_emb_res"], "failed")
+        if dispatch_state["active_gen_res"] is not None:
+            budget.transition(dispatch_state["active_gen_res"], "failed")
+        raise RuntimeError(f"Scenario {sc['scenario_id']} failed: {type(exc).__name__}: {exc}") from exc
+
+    e2e_ms = round((time.perf_counter() - t0) * 1000.0, 3)
+    assert isinstance(result, CandidateSafeGenerationResult)
+    emb_used = 1 if dispatch_state["active_emb_res"] is not None else 0
+    gen_used = 1 if dispatch_state["active_gen_res"] is not None else 0
+    if sc["scenario_id"] == "Scenario-E" and gen_used > 0:
+        raise RuntimeError("CRITICAL: Scenario-E dispatched generation!")
+    return result, e2e_ms, emb_used, gen_used
+
+
+async def _run_live_async(
+    *,
+    plan: LiveRAGAuthorizationPlan,
+    manifest: dict[str, Any],
+    draft_fp: str,
+    sc_fp: str,
+) -> dict[str, Any]:
+    run_id = f"rag-live-{uuid.uuid4().hex[:10]}"
+    live_settings = get_settings().model_copy(
+        update={
+            "llm_live_enabled": True,
+            "llm_evaluation_live_enabled": True,
+            "llm_free_tier_only": True,
+            "llm_free_tier_confirmed": True,
+            "llm_auto_fallback_enabled": False,
+            "llm_max_retries": 0,
+            "llm_max_concurrency": 1,
+            "llm_max_output_tokens": 1024,
+            "llm_generation_rpm_limit": 15,
+            "llm_generation_tpm_limit": 250000,
+            "llm_generation_rpd_limit": 500,
+            "llm_quota_safety_margin": 0.20,
+        }
+    )
+    dispatch_state: dict[str, Any] = {
+        "budget": None,
+        "current_scenario_id": "NONE",
+        "active_emb_res": None,
+        "active_gen_res": None,
+    }
+    emb_provider, emb_quota, llm_service, rag_service = _build_live_rag_services(
+        run_id, live_settings, plan, dispatch_state
+    )
+    abst_eval = AbstentionEvaluator()
+    sec_eval = SecurityEvaluator()
+    collections: dict[str, list[dict[str, Any]]] = {
+        "scenarios": [], "grounding": [], "citations": [],
+        "security": [], "usage": [], "perf": [], "review_queue": [],
     }
 
-    (reports_dir / f"rag_live_recovery_verification_{run_id}.json").write_text(json.dumps(summary, indent=2) + "\n", encoding="utf-8")
-    (reports_dir / f"rag_live_recovery_grounding_{run_id}.json").write_text(json.dumps({"run_id": run_id, "rows": grounding_rows}, indent=2) + "\n", encoding="utf-8")
-    (reports_dir / f"rag_live_recovery_citations_{run_id}.json").write_text(json.dumps({"run_id": run_id, "rows": citation_rows}, indent=2) + "\n", encoding="utf-8")
-    (reports_dir / f"rag_live_recovery_security_{run_id}.json").write_text(json.dumps({"run_id": run_id, "rows": security_rows}, indent=2) + "\n", encoding="utf-8")
-    (reports_dir / f"rag_live_recovery_usage_{run_id}.json").write_text(json.dumps({"run_id": run_id, "rows": usage_rows, "budget": summary["budget_reconciliation"]}, indent=2) + "\n", encoding="utf-8")
-    (reports_dir / f"rag_live_recovery_performance_{run_id}.json").write_text(json.dumps({"run_id": run_id, "rows": perf_rows}, indent=2) + "\n", encoding="utf-8")
-    (reports_dir / f"rag_live_recovery_human_review_queue_{run_id}.json").write_text(json.dumps({"run_id": run_id, "queue": review_queue}, indent=2) + "\n", encoding="utf-8")
-    return summary
+    await _verify_live_db_readiness(plan)
+    auth_reg = PersistedConsumedAuthorizationRegistry(
+        BACKEND_ROOT / "data" / "llm" / "usage" / "consumed_authorizations.json"
+    )
+    auth_reg.claim_once(auth_fingerprint=draft_fp, run_id=run_id)
+    budget_path = BACKEND_ROOT / "data" / "llm" / "usage" / f"stage_b_combined_budget_{run_id}.json"
+    budget = PersistedCombinedRequestBudget.initialize_run(budget_path, run_id=run_id, plan=plan)
+    dispatch_state["budget"] = budget
+
+    try:
+        for sc in manifest["scenarios"]:
+            result, e2e_ms, emb_used, gen_used = await _execute_single_live_scenario(
+                sc, dispatch_state, budget, rag_service, emb_provider, emb_quota
+            )
+            _record_live_scenario_metrics(
+                sc, result, e2e_ms, emb_used, gen_used, llm_service, abst_eval, sec_eval, collections
+            )
+    finally:
+        await llm_service.close()
+        await close_db_pool()
+
+    return _write_live_recovery_reports(run_id, draft_fp, sc_fp, live_settings, budget, collections)
 
 
 def main(argv: list[str] | None = None) -> int:

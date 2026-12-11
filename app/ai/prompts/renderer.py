@@ -74,6 +74,87 @@ class PromptRenderer:
         self._token_counter = token_counter or TokenCounter()
         self.last_render_metrics: PromptRenderMetrics | None = None
 
+    def _serialize_variables(
+        self,
+        template: PromptTemplate,
+        resolved: dict[str, Any],
+    ) -> dict[str, str]:
+        serialized: dict[str, str] = {}
+        for name, defn in template.all_variables().items():
+            val = resolved.get(name)
+            if defn.trust_level == PromptVariableTrustLevel.TRUSTED:
+                serialized[name] = serialize_trusted_value(val)
+            else:
+                serialized[name] = serialize_untrusted_value(val, defn)
+        return serialized
+
+    def _build_rendered_output(
+        self,
+        template: PromptTemplate,
+        *,
+        system_text: str,
+        user_text: str,
+        variable_count: int,
+        start: float,
+    ) -> RenderedPrompt:
+        rendered_bytes = len(system_text.encode("utf-8")) + len(user_text.encode("utf-8"))
+        if rendered_bytes > template.max_rendered_bytes:
+            raise PromptSizeExceededError(
+                f"Rendered prompt size ({rendered_bytes} bytes) exceeds limit ({template.max_rendered_bytes} bytes).",
+                prompt_id=template.prompt_id,
+            )
+        est_sys_tokens = self._token_counter.count_tokens(system_text)
+        est_user_tokens = self._token_counter.count_tokens(user_text)
+        est_total_tokens = est_sys_tokens + est_user_tokens
+        if est_total_tokens > template.max_estimated_input_tokens:
+            raise PromptSizeExceededError(
+                f"Estimated input tokens ({est_total_tokens}) exceed limit ({template.max_estimated_input_tokens}).",
+                prompt_id=template.prompt_id,
+            )
+        elapsed_ms = round((time.monotonic() - start) * 1000.0, 3)
+        self.last_render_metrics = PromptRenderMetrics(
+            prompt_id=template.prompt_id,
+            prompt_version=template.version,
+            template_fingerprint=template.template_fingerprint,
+            purpose=template.purpose,
+            render_duration_ms=elapsed_ms,
+            variable_count=variable_count,
+            estimated_system_tokens=est_sys_tokens,
+            estimated_user_tokens=est_user_tokens,
+            estimated_total_tokens=est_total_tokens,
+            token_estimation_method=self._token_counter.method_name,
+            is_exact_api_token_count=self._token_counter.is_exact_api_count,
+            rendered_bytes=rendered_bytes,
+            validation_passed=True,
+        )
+        logger.info(
+            "Prompt rendered | prompt_id=%s version=%s fingerprint=%s purpose=%s duration_ms=%.2f vars=%d est_tokens=%d",
+            template.prompt_id,
+            template.version,
+            template.template_fingerprint[:12],
+            template.purpose.value,
+            elapsed_ms,
+            variable_count,
+            est_total_tokens,
+        )
+        return RenderedPrompt(
+            prompt_id=template.prompt_id,
+            prompt_version=template.version,
+            template_fingerprint=template.template_fingerprint,
+            purpose=template.purpose,
+            system_instruction=system_text,
+            messages=(LLMMessage(role=LLMMessageRole.USER, content=user_text),),
+            response_schema_name=template.response_schema_name,
+            estimated_input_tokens=est_total_tokens,
+            token_estimation_method=self._token_counter.method_name,
+            is_exact_api_token_count=self._token_counter.is_exact_api_count,
+            rendering_metadata={
+                "estimated_system_tokens": est_sys_tokens,
+                "estimated_user_tokens": est_user_tokens,
+                "rendered_bytes": rendered_bytes,
+            },
+        )
+
     def render(
         self,
         template: PromptTemplate,
@@ -84,87 +165,19 @@ class PromptRenderer:
         try:
             validate_template_definition(template)
             resolved = self._validator.validate(template, variables)
-            declared = template.all_variables()
-
-            serialized_values: dict[str, str] = {}
-            for name, defn in declared.items():
-                val = resolved.get(name)
-                if defn.trust_level == PromptVariableTrustLevel.TRUSTED:
-                    serialized_values[name] = serialize_trusted_value(val)
-                else:
-                    serialized_values[name] = serialize_untrusted_value(val, defn)
-
+            serialized_values = self._serialize_variables(template, resolved)
             system_text = self._single_pass_substitute(
                 template.system_instruction_template, serialized_values
             )
             user_text = self._single_pass_substitute(
                 template.user_message_template, serialized_values
             )
-
-            rendered_bytes = len(system_text.encode("utf-8")) + len(
-                user_text.encode("utf-8")
-            )
-            if rendered_bytes > template.max_rendered_bytes:
-                raise PromptSizeExceededError(
-                    f"Rendered prompt size ({rendered_bytes} bytes) exceeds limit ({template.max_rendered_bytes} bytes).",
-                    prompt_id=template.prompt_id,
-                )
-
-            est_sys_tokens = self._token_counter.count_tokens(system_text)
-            est_user_tokens = self._token_counter.count_tokens(user_text)
-            est_total_tokens = est_sys_tokens + est_user_tokens
-
-            if est_total_tokens > template.max_estimated_input_tokens:
-                raise PromptSizeExceededError(
-                    f"Estimated input tokens ({est_total_tokens}) exceed limit ({template.max_estimated_input_tokens}).",
-                    prompt_id=template.prompt_id,
-                )
-
-            elapsed_ms = round((time.monotonic() - start) * 1000.0, 3)
-            metrics = PromptRenderMetrics(
-                prompt_id=template.prompt_id,
-                prompt_version=template.version,
-                template_fingerprint=template.template_fingerprint,
-                purpose=template.purpose,
-                render_duration_ms=elapsed_ms,
+            return self._build_rendered_output(
+                template,
+                system_text=system_text,
+                user_text=user_text,
                 variable_count=len(variables),
-                estimated_system_tokens=est_sys_tokens,
-                estimated_user_tokens=est_user_tokens,
-                estimated_total_tokens=est_total_tokens,
-                token_estimation_method=self._token_counter.method_name,
-                is_exact_api_token_count=self._token_counter.is_exact_api_count,
-                rendered_bytes=rendered_bytes,
-                validation_passed=True,
-            )
-            self.last_render_metrics = metrics
-
-            logger.info(
-                "Prompt rendered | prompt_id=%s version=%s fingerprint=%s purpose=%s duration_ms=%.2f vars=%d est_tokens=%d",
-                template.prompt_id,
-                template.version,
-                template.template_fingerprint[:12],
-                template.purpose.value,
-                elapsed_ms,
-                len(variables),
-                est_total_tokens,
-            )
-
-            return RenderedPrompt(
-                prompt_id=template.prompt_id,
-                prompt_version=template.version,
-                template_fingerprint=template.template_fingerprint,
-                purpose=template.purpose,
-                system_instruction=system_text,
-                messages=(LLMMessage(role=LLMMessageRole.USER, content=user_text),),
-                response_schema_name=template.response_schema_name,
-                estimated_input_tokens=est_total_tokens,
-                token_estimation_method=self._token_counter.method_name,
-                is_exact_api_token_count=self._token_counter.is_exact_api_count,
-                rendering_metadata={
-                    "estimated_system_tokens": est_sys_tokens,
-                    "estimated_user_tokens": est_user_tokens,
-                    "rendered_bytes": rendered_bytes,
-                },
+                start=start,
             )
         except PromptServiceError as exc:
             elapsed_ms = round((time.monotonic() - start) * 1000.0, 3)
