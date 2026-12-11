@@ -2,25 +2,76 @@ from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 import logging
 
-from fastapi import FastAPI, status
+from fastapi import FastAPI, Request, status
+from fastapi.exceptions import RequestValidationError
+from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
+from app.ai.agents.checkpoint import PostgresCheckpointManager
+from app.api.dependencies import get_request_id
+from app.api.errors import map_exception_to_http
+from app.api.routes import interviews_router
+from app.api.runtime import build_runtime_workflow_deps
+from app.config import get_settings
 from app.database.connection import close_db_pool, get_db_connection, init_db_pool
+from app.services.interview_access_service import InterviewAccessService
+from app.services.interview_recovery_service import PersistenceRepositories
+from app.services.interview_workflow_service import InterviewWorkflowService
 
 logger = logging.getLogger(__name__)
 
 
+async def _init_interview_runtime(app_instance: FastAPI) -> None:
+    if getattr(app_instance.state, "interview_workflow_service", None) is not None:
+        return
+    settings = get_settings()
+    ckpt_mgr = PostgresCheckpointManager()
+    try:
+        saver = await ckpt_mgr.open()
+        deps = await build_runtime_workflow_deps(settings)
+        repos = PersistenceRepositories.default()
+        svc = InterviewWorkflowService(
+            deps, checkpointer=saver, persistence=repos, require_persistent_checkpointer=True
+        )
+        app_instance.state.checkpoint_manager = ckpt_mgr
+        app_instance.state.persistence_repos = repos
+        app_instance.state.interview_access_service = InterviewAccessService(settings)
+        app_instance.state.interview_workflow_service = svc
+    except Exception:  # noqa: BLE001
+        await ckpt_mgr.close()
+        logger.error("Interview runtime initialization failed; persistent checkpointer unavailable.")
+
+
 @asynccontextmanager
-async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
+async def lifespan(app_instance: FastAPI) -> AsyncIterator[None]:
     """Manage startup initialization and graceful shutdown of resources."""
     try:
         await init_db_pool()
+        await _init_interview_runtime(app_instance)
     except RuntimeError:
         logger.error("Application started without an active database pool.")
     try:
         yield
     finally:
+        svc = getattr(app_instance.state, "interview_workflow_service", None)
+        if svc is not None:
+            await svc.close()
+        ckpt = getattr(app_instance.state, "checkpoint_manager", None)
+        if ckpt is not None:
+            await ckpt.close()
         await close_db_pool()
+
+
+def _configure_app(app_instance: FastAPI) -> None:
+    settings = get_settings()
+    app_instance.add_middleware(
+        CORSMiddleware,
+        allow_origins=settings.interview_cors_origins,
+        allow_credentials=False,
+        allow_methods=["GET", "POST", "OPTIONS"],
+        allow_headers=["Authorization", "Content-Type", "X-API-Key", "X-Request-ID"],
+    )
+    app_instance.include_router(interviews_router)
 
 
 app = FastAPI(
@@ -29,6 +80,19 @@ app = FastAPI(
     description="RAG-Enhanced Agentic Adaptive Interview Simulator.",
     lifespan=lifespan,
 )
+_configure_app(app)
+
+
+@app.exception_handler(RequestValidationError)
+async def validation_exception_handler(request: Request, exc: RequestValidationError) -> JSONResponse:
+    """Return sanitized 422 APIErrorResponse for schema validation errors."""
+    return map_exception_to_http(ValueError("Invalid request payload."), get_request_id(request))
+
+
+@app.exception_handler(Exception)
+async def unhandled_exception_handler(request: Request, exc: Exception) -> JSONResponse:
+    """Map domain, auth, and dependency errors to sanitized APIErrorResponse."""
+    return map_exception_to_http(exc, get_request_id(request))
 
 
 @app.get("/", response_model=dict[str, str])

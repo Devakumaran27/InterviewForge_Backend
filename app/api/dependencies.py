@@ -1,0 +1,69 @@
+"""Phase 10 FastAPI dependency injection and authorization guards."""
+
+from __future__ import annotations
+
+from uuid import uuid4
+
+from fastapi import Depends, Header, Request
+
+from app.services.interview_access_service import (
+    AuthenticationError,
+    AuthorizationError,
+    InterviewAccessService,
+)
+from app.services.interview_recovery_service import PersistenceRepositories
+from app.services.interview_workflow_service import InterviewWorkflowService
+
+
+def get_request_id(request: Request) -> str:
+    """Return or generate a correlation request ID."""
+    rid = getattr(request.state, "request_id", None)
+    if not rid:
+        rid = request.headers.get("X-Request-ID") or f"req_{uuid4().hex[:12]}"
+        request.state.request_id = rid
+    return str(rid)
+
+
+def get_access_service(request: Request) -> InterviewAccessService:
+    """Retrieve shared InterviewAccessService from app.state."""
+    svc = getattr(request.app.state, "interview_access_service", None)
+    if svc is None:
+        svc = InterviewAccessService()
+        request.app.state.interview_access_service = svc
+    return svc
+
+
+def get_workflow_service(request: Request) -> InterviewWorkflowService:
+    """Retrieve shared InterviewWorkflowService from app.state."""
+    svc = getattr(request.app.state, "interview_workflow_service", None)
+    if svc is None:
+        raise RuntimeError("InterviewWorkflowService is not initialized.")
+    return svc
+
+
+def get_persistence_repos(request: Request) -> PersistenceRepositories:
+    """Retrieve shared PersistenceRepositories from app.state."""
+    repos = getattr(request.app.state, "persistence_repos", None)
+    if repos is None:
+        raise RuntimeError("PersistenceRepositories are not initialized.")
+    return repos
+
+
+def require_hiring_manager_auth(
+    x_api_key: str | None = Header(default=None, alias="X-API-Key"),
+    access_svc: InterviewAccessService = Depends(get_access_service),
+) -> None:
+    """Require valid X-API-Key for trusted hiring-manager session creation."""
+    access_svc.verify_hiring_manager_key(x_api_key)
+
+
+def require_candidate_session(
+    interview_id: str,
+    authorization: str | None = Header(default=None, alias="Authorization"),
+    access_svc: InterviewAccessService = Depends(get_access_service),
+) -> str:
+    """Require Bearer session token bound to the requested interview_id."""
+    if not authorization or not authorization.lower().startswith("bearer "):
+        raise AuthenticationError("Missing Bearer authorization token.")
+    token = authorization.split(" ", 1)[1].strip()
+    return access_svc.verify_session_token(token, expected_interview_id=interview_id)

@@ -113,6 +113,13 @@ class Settings(BaseSettings):
     llm_evaluation_store_raw_responses: bool = False
     llm_evaluation_live_enabled: bool = False
 
+    # Interview REST API & Session Authorization (Phase 10+)
+    interview_api_key: SecretStr | None = None
+    interview_token_secret: SecretStr | None = None
+    interview_token_ttl_seconds: int = Field(default=7200, ge=60, le=86400)
+    interview_max_scored_rounds: int = Field(default=15, ge=8, le=30)
+    interview_cors_origins: list[str] = Field(default_factory=lambda: ["http://localhost:8501"])
+
     @field_validator("database_url")
     @classmethod
     def validate_database_url(cls, value: SecretStr) -> SecretStr:

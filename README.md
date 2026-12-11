@@ -391,6 +391,12 @@ Database Unavailable (`503 Service Unavailable`):
 - **Migrations & Security:** `migrations/004_interview_sessions.sql`, `migrations/005_interview_persistence.sql`, `migrations/006_interview_security.sql`, `migrations/007_interview_turn_input_modes.sql` (private `interviewforge` schema, partial unique scored-round index, RLS deny policies).
 - **Verification & Docs:** `scripts/verify_interview_schema.py`, `scripts/demo_persistent_interview.py`, `tests/test_persistent_memory.py`, `docs/persistent_memory.md`.
 
+## Phase 10 – Interview REST APIs & Session Authorization
+
+- **API Layer (`app/api/` & `app/schemas/interview_api.py`):** Thin FastAPI `APIRouter` exposing `POST /interviews`, `POST /interviews/{interview_id}/start`, `POST /interviews/{interview_id}/answer`, `GET /interviews/{interview_id}`, and `GET /interviews/{interview_id}/report` with sanitized `APIErrorResponse` mapping and FastAPI lifespan wiring (`app/main.py`).
+- **Authorization (`app/services/interview_access_service.py`):** Separates hiring-manager `X-API-Key` creation from interview-bound HMAC-SHA256 `Bearer` session tokens.
+- **Verification & Docs:** `tests/test_interview_api.py` (3 FastAPI `TestClient` tests), `docs/interview_api.md`, `data/reports/interview_api_phase_10_report.json`.
+
 ## Coding Standards
 
 Every repository-owned Python function and method must contain no more than 60 physical source lines (target 30–60). Run `scripts/check_function_length.py` before completing every development phase.
