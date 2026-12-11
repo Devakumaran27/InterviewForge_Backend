@@ -39,7 +39,7 @@ def _make_settings(**kwargs: Any) -> Settings:
     defaults = dict(
         _env_file=None,
         database_url=TEST_DB_URL,
-        gemini_api_key="AIzaSyDummyKeyForOfflineTests1234567890",
+        gemini_api_key="offline-test-key-not-real",
         llm_provider="gemini",
         llm_model="gemini-3.5-flash-lite",
         llm_max_retries=0,

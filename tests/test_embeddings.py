@@ -21,7 +21,7 @@ from app.ai.rag.embeddings.models import (
 from app.config import Settings
 
 
-def _test_settings(api_key: str | None = "AIzaTestDummyKey12345678901234567890") -> Settings:
+def _test_settings(api_key: str | None = "offline-test-key-not-real") -> Settings:
     return Settings(
         database_url="postgresql://user:pass@localhost:5432/interviewforge",
         gemini_api_key=api_key,

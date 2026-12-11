@@ -297,7 +297,7 @@ def test_gemini_structured_hardened_live_gate_and_llm_service_logging(
                     messages=[
                         LLMMessage(
                             role=LLMMessageRole.USER,
-                            content="Secret candidate answer AIzaSySecretKey123456789012345678",
+                            content="Secret candidate answer " + "AIza" + "SySecretKey123456789012345678",
                         )
                     ],
                     response_schema=_StructuredEval,

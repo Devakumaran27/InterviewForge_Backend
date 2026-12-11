@@ -191,7 +191,7 @@ async def run_offline(
     mock_settings = Settings(
         _env_file=None,
         database_url="postgresql://user:pass@localhost:5432/db",
-        gemini_api_key="AIzaOfflineMockKey123456789012345678",
+        gemini_api_key="offline-test-key-not-real",
     )
     provider = GeminiEmbeddingService(settings=mock_settings, client=_OfflineClient(seed=seed))
     ret_svc = RetrievalService(RetrievalConfiguration(execution_mode="offline_mocked", top_k=5, max_top_k=20))

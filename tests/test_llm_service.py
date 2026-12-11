@@ -41,7 +41,7 @@ def test_llm_service_with_offline_mock_provider_and_safe_logging(
 ) -> None:
     async def _run() -> None:
         caplog.set_level(logging.INFO, logger="app.services.llm_service")
-        secret_prompt = "Candidate email is secret@example.com and key AIzaSySecretKey123456789012345678"
+        secret_prompt = "Candidate email is secret@example.com and key " + "AIza" + "SySecretKey123456789012345678"
         mock_provider = OfflineMockLLMProvider(
             model="mock-service-v1",
             canned_text="Safe response",

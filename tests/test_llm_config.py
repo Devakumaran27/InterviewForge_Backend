@@ -66,9 +66,9 @@ def test_llm_settings_range_and_blank_validation(overrides: dict) -> None:
 
 def test_llm_reuses_gemini_api_key_without_touching_embedding_settings() -> None:
     settings = _make_settings(
-        gemini_api_key="AIzaSyDummyKeyForUnitTestOnly1234567890",
+        gemini_api_key="offline-unit-test-key-not-real",
         embedding_rpm_limit=10,
     )
-    assert settings.require_gemini_api_key() == "AIzaSyDummyKeyForUnitTestOnly1234567890"
+    assert settings.require_gemini_api_key() == "offline-unit-test-key-not-real"
     assert settings.embedding_rpm_limit == 10
     assert settings.llm_live_enabled is False

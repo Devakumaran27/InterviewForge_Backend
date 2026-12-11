@@ -82,7 +82,7 @@ def test_exception_retryable_flags_and_secret_sanitization() -> None:
         assert exc_cls("fatal failure").retryable is False
 
     raw_msg = (
-        "Failed with key AIzaSySecretKeyValue123456789012345 "
+        "Failed with key " + "AIza" + "SySecretKeyValue123456789012345 "
         "and db postgresql://user:pass@localhost:5432/db "
         "and token sk-abc1234567890abcdef"
     )
