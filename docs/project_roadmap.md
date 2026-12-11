@@ -11,9 +11,9 @@
 ## Active & Planned Backend Phases
 
 - **Phase 6 (Completed & Merged `#8`):** Core AI Modules & `langchain-core==1.9.4` Runnable Integration (`JobDescriptionAnalyzer`, `CompetencyExtractor`, `InterviewQuestionGenerator`, `CandidateAnswerAnalyzer`, `RubricEvaluator`, `KnowledgeGapAnalyzer`, `AdaptiveDifficultyEngine`, `FollowUpQuestionGenerator`, `OffTopicDetector`, `DecisionExplanationGenerator`, `BatchBEvaluationPipeline`).
-- **Phase 7 (Implemented — Offline Verified):** FastMCP Tool Server (`fastmcp==4.2.8`, `stdio` transport, `search_questions`, `get_rubric`, `calculate_score`, `check_duplicate_question`, `analyze_skill_gap`, `recommend_resources`).
-- **Engineering Standards & Technical Debt:** `AGENT.md` and `SKILLS.md` enforce a 60-line maximum (`scripts/check_function_length.py`) on all new and modified Python functions (`0` Phase 7 violations). `117` pre-existing Phases 1–6 functions (61–99 lines) are documented as deferred technical debt until core functionality and approved enhancements are operational.
-- **Phase 8:** LangGraph Stateful Interview Orchestration & Adaptive Session Loop.
+- **Phase 7 (Completed & Merged `#9`):** FastMCP Tool Server (`fastmcp==4.2.8`, `stdio` transport, `search_questions`, `get_rubric`, `calculate_score`, `check_duplicate_question`, `analyze_skill_gap`, `recommend_resources`).
+- **Engineering Standards & Technical Debt:** `AGENT.md` and `SKILLS.md` enforce a 60-line maximum (`scripts/check_function_length.py`) on all new and modified Python functions (`0` Phase 7/8 violations). `117` pre-existing Phases 1–6 functions (61–99 lines) are documented as deferred technical debt until core functionality and approved enhancements are operational.
+- **Phase 8 (Implemented — Offline Verified):** LangGraph Stateful Interview Orchestration & Adaptive Session Loop (`langgraph==1.3.2`, `InMemorySaver`, `interrupt()`/`Command(resume=...)`, `MCPClientGateway`).
 - **Phase 9:** Persistent Cloud Memory, Least-Privilege `NOBYPASSRLS` Role, Principal-Bound Auth & Session APIs.
 - **Phase 10:** ReportLab PDF Assessment Reports & n8n Post-Interview Automation Hooks.
 - **Phase 13A:** Multimodal Speech Processing (Voice-to-Text & Voice-to-Voice):
