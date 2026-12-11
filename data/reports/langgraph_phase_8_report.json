@@ -1,0 +1,168 @@
+{
+  "phase": "Phase 8 \u2014 LangGraph Adaptive Interview Workflow",
+  "execution_mode": "offline_mocked_demonstration",
+  "note": "LLM and retrieval dependencies are mocked; LangGraph StateGraph, interrupt/resume, and FastMCP client protocol are real.",
+  "external_gemini_requests": 0,
+  "database_writes": 0,
+  "turns": [
+    {
+      "turn": 1,
+      "question": "[rag medium] Explain concept 1.",
+      "difficulty": "medium",
+      "candidate_answer": "Can you tell me today's cricket score?",
+      "scored_rounds_after": 0,
+      "decision_explanation": "Your response was unrelated to the current question, so the interview will remain on the same topic."
+    },
+    {
+      "turn": 2,
+      "question": "[rag medium] Explain concept 1.",
+      "difficulty": "medium",
+      "candidate_answer": "Strong technical explanation with clear trade-offs.",
+      "scored_rounds_after": 1,
+      "decision_explanation": "You demonstrated a strong understanding of the current topic, so the next question will be more advanced."
+    },
+    {
+      "turn": 3,
+      "question": "[rag hard] Explain concept 2.",
+      "difficulty": "hard",
+      "candidate_answer": "Partial explanation of the core idea.",
+      "scored_rounds_after": 2,
+      "decision_explanation": "Your answer showed partial understanding. The next question will explore this topic in more detail."
+    },
+    {
+      "turn": 4,
+      "question": "[rag hard] Explain concept 5.",
+      "difficulty": "hard",
+      "candidate_answer": "I don't know.",
+      "scored_rounds_after": 3,
+      "decision_explanation": "We are moving to another required skill to assess broader technical understanding."
+    },
+    {
+      "turn": 5,
+      "question": "[python easy] Explain concept 8.",
+      "difficulty": "easy",
+      "candidate_answer": "Strong technical explanation with clear trade-offs.",
+      "scored_rounds_after": 4,
+      "decision_explanation": "You demonstrated a strong understanding of the current topic, so the next question will be more advanced."
+    },
+    {
+      "turn": 6,
+      "question": "[python medium] Explain concept 6.",
+      "difficulty": "medium",
+      "candidate_answer": "Partial explanation of the core idea.",
+      "scored_rounds_after": 5,
+      "decision_explanation": "Your answer showed partial understanding. The next question will explore this topic in more detail."
+    },
+    {
+      "turn": 7,
+      "question": "[python medium] Explain concept 9.",
+      "difficulty": "medium",
+      "candidate_answer": "Strong technical explanation with clear trade-offs.",
+      "scored_rounds_after": 6,
+      "decision_explanation": "You demonstrated a strong understanding of the current topic, so the next question will be more advanced."
+    },
+    {
+      "turn": 8,
+      "question": "[python hard] Explain concept 7.",
+      "difficulty": "hard",
+      "candidate_answer": "Partial explanation of the core idea.",
+      "scored_rounds_after": 7,
+      "decision_explanation": "Your answer showed partial understanding. The next question will explore this topic in more detail."
+    },
+    {
+      "turn": 9,
+      "question": "[python hard] Explain concept 10.",
+      "difficulty": "hard",
+      "candidate_answer": "Strong technical explanation with clear trade-offs.",
+      "scored_rounds_after": 8,
+      "decision_explanation": "The planned interview rounds are complete. Your assessment report can now be prepared."
+    }
+  ],
+  "final_assessment": {
+    "interview_id": "demo_lg_001",
+    "overall_score": 72.5,
+    "competency_scores": [
+      {
+        "competency_id": "comp_rag",
+        "skill": "rag",
+        "rounds_assessed": 3,
+        "average_score": 53.33,
+        "assessed": true
+      },
+      {
+        "competency_id": "comp_python",
+        "skill": "python",
+        "rounds_assessed": 5,
+        "average_score": 84.0,
+        "assessed": true
+      }
+    ],
+    "unassessed_competencies": [],
+    "strengths": [],
+    "knowledge_gaps": [
+      {
+        "competency_id": "comp_rag",
+        "concept_id": "c2",
+        "concept_name": "Trade-offs",
+        "gap_type": "missing_knowledge",
+        "severity": "high",
+        "supporting_evidence": "Concept 'Trade-offs' was not addressed in the finalized answer.",
+        "improvement_focus": "Clarify and practice Trade-offs.",
+        "follow_up_recommended": true
+      },
+      {
+        "competency_id": "comp_rag",
+        "concept_id": "c1",
+        "concept_name": "Core concept",
+        "gap_type": "missing_knowledge",
+        "severity": "high",
+        "supporting_evidence": "Concept 'Core concept' was not addressed in the finalized answer.",
+        "improvement_focus": "Clarify and practice Core concept.",
+        "follow_up_recommended": true
+      },
+      {
+        "competency_id": "comp_rag",
+        "concept_id": "c2",
+        "concept_name": "Trade-offs",
+        "gap_type": "missing_knowledge",
+        "severity": "high",
+        "supporting_evidence": "Concept 'Trade-offs' was not addressed in the finalized answer.",
+        "improvement_focus": "Clarify and practice Trade-offs.",
+        "follow_up_recommended": true
+      },
+      {
+        "competency_id": "comp_python",
+        "concept_id": "c2",
+        "concept_name": "Trade-offs",
+        "gap_type": "missing_knowledge",
+        "severity": "high",
+        "supporting_evidence": "Concept 'Trade-offs' was not addressed in the finalized answer.",
+        "improvement_focus": "Clarify and practice Trade-offs.",
+        "follow_up_recommended": true
+      },
+      {
+        "competency_id": "comp_python",
+        "concept_id": "c2",
+        "concept_name": "Trade-offs",
+        "gap_type": "missing_knowledge",
+        "severity": "high",
+        "supporting_evidence": "Concept 'Trade-offs' was not addressed in the finalized answer.",
+        "improvement_focus": "Clarify and practice Trade-offs.",
+        "follow_up_recommended": true
+      }
+    ],
+    "recommended_resources": [
+      {
+        "resource_id": "res_1",
+        "title": "pgvector Docs",
+        "skill_or_domain": "pgvector",
+        "resource_type": "documentation",
+        "url": "https://github.com/pgvector/pgvector",
+        "recommendation_reason": "Verified free documentation for rag."
+      }
+    ],
+    "valid_scored_rounds": 8,
+    "planned_rounds": 8,
+    "completion_status": "completed"
+  }
+}

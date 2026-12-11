@@ -379,6 +379,12 @@ Database Unavailable (`503 Service Unavailable`):
 - **Entry Point & Docs:** `scripts/run_mcp_server.py`, `docs/mcp_integration.md`.
 - **Verification & Report:** `tests/test_mcp_integration.py` (4 protocol-level FastMCP client tests), `data/reports/mcp_phase_7_report.json`.
 
+## Phase 8 – LangGraph Adaptive Interview Workflow
+
+- **Workflow & Gateway (`app/ai/agents/` & `app/services/interview_workflow_service.py`):** Compiled `langgraph==1.3.2` `StateGraph` with `InterviewState`, `MCPClientGateway` (invoking all 6 FastMCP tools), `interrupt()`/`Command(resume=...)` pause-and-resume, off-topic redirection, adaptive routing, minimum 8 scored rounds, and `FinalInterviewAssessment` generation.
+- **Demo & Docs:** `scripts/demo_interview_workflow.py`, `docs/langgraph_workflow.md`.
+- **Verification & Report:** `tests/test_langgraph_workflow.py` (3 end-to-end LangGraph workflow tests), `data/reports/langgraph_phase_8_report.json`.
+
 ## Coding Standards
 
-Every repository-owned Python function and method must contain no more than 100 physical source lines. Run scripts/check_function_length.py before completing every development phase.
+Every repository-owned Python function and method must contain no more than 60 physical source lines (target 30–60). Run `scripts/check_function_length.py` before completing every development phase.
