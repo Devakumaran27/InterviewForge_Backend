@@ -136,6 +136,93 @@ class RetryManager:
             return bool(exc.retryable)
         return False
 
+    def _compute_retry_delay(
+        self, attempt_idx: int, retry_after: float | None, deadline: float
+    ) -> float:
+        base_delay = min(
+            self.config.max_delay_seconds,
+            self.config.initial_delay_seconds * (2 ** (attempt_idx - 1)),
+        )
+        jitter_factor = 1.0 + (self._random() * self.config.jitter_ratio)
+        computed_delay = min(self.config.max_delay_seconds, base_delay * jitter_factor)
+        delay = max(computed_delay, retry_after) if retry_after is not None else computed_delay
+        remaining = deadline - self._monotonic()
+        if delay > remaining:
+            raise LLMQuotaWaitExceededError(
+                f"Required retry delay ({delay:.2f}s) exceeds remaining execution deadline ({remaining:.2f}s)."
+            )
+        return delay
+
+    async def _run_attempt(
+        self,
+        *,
+        attempt_idx: int,
+        request_id: str,
+        estimated_tokens: int,
+        attempt_timeout_seconds: float,
+        deadline: float,
+        operation: Callable[[float], Awaitable[tuple[T, LLMUsage | None]]],
+        quota_manager: GenerationQuotaManager | None,
+        budget_controller: RequestBudgetController | None,
+        is_external: bool,
+    ) -> tuple[T, LLMUsage | None, float]:
+        now_mono = self._monotonic()
+        remaining_deadline = deadline - now_mono
+        if remaining_deadline <= 0.0:
+            raise LLMTimeoutError(
+                f"Overall execution deadline ({self.config.total_execution_timeout_seconds:.1f}s) exceeded."
+            )
+        if budget_controller is not None:
+            await budget_controller.consume_attempt(is_external=is_external)
+
+        reservation = None
+        wait_added = 0.0
+        if quota_manager is not None:
+            reservation = await quota_manager.reserve(
+                request_id=request_id,
+                estimated_tokens=estimated_tokens,
+                request_units=1,
+                max_wait_override=remaining_deadline,
+            )
+            wait_added = reservation.wait_seconds
+
+        remaining_after_quota = deadline - self._monotonic()
+        if remaining_after_quota <= 0.0:
+            if quota_manager is not None and reservation is not None:
+                await quota_manager.release(reservation.reservation_id)
+            raise LLMTimeoutError(
+                f"Overall execution deadline ({self.config.total_execution_timeout_seconds:.1f}s) exceeded during quota wait."
+            )
+
+        effective_timeout = min(attempt_timeout_seconds, remaining_after_quota)
+        reached_provider = False
+        try:
+            if quota_manager is not None and reservation is not None:
+                await quota_manager.mark_dispatched(reservation.reservation_id)
+            reached_provider = True
+            result, reported_usage = await operation(effective_timeout)
+        except asyncio.CancelledError:
+            if quota_manager is not None and reservation is not None:
+                await quota_manager.reconcile(
+                    reservation.reservation_id, None, reached_provider=reached_provider
+                )
+            raise
+        except Exception as exc:
+            if quota_manager is not None and reservation is not None:
+                exc_usage = getattr(exc, "usage", None)
+                await quota_manager.reconcile(
+                    reservation.reservation_id,
+                    exc_usage if isinstance(exc_usage, LLMUsage) else None,
+                    reached_provider=reached_provider,
+                )
+            raise
+
+        if quota_manager is not None and reservation is not None:
+            await quota_manager.reconcile(
+                reservation.reservation_id, reported_usage, reached_provider=True
+            )
+        return result, reported_usage, wait_added
+
     async def execute(
         self,
         *,
@@ -155,65 +242,24 @@ class RetryManager:
 
         for attempt_idx in range(1, self.config.max_retries + 2):
             now_mono = self._monotonic()
-            remaining_deadline = deadline - now_mono
-            if remaining_deadline <= 0.0:
-                raise LLMTimeoutError(
-                    f"Overall execution deadline ({self.config.total_execution_timeout_seconds:.1f}s) exceeded."
-                )
-
-            if budget_controller is not None:
-                await budget_controller.consume_attempt(is_external=is_external)
-
-            reservation = None
-            if quota_manager is not None:
-                reservation = await quota_manager.reserve(
+            try:
+                result, _usage, wait_added = await self._run_attempt(
+                    attempt_idx=attempt_idx,
                     request_id=request_id,
                     estimated_tokens=estimated_tokens,
-                    request_units=1,
-                    max_wait_override=remaining_deadline,
+                    attempt_timeout_seconds=attempt_timeout_seconds,
+                    deadline=deadline,
+                    operation=operation,
+                    quota_manager=quota_manager,
+                    budget_controller=budget_controller,
+                    is_external=is_external,
                 )
-                total_wait += reservation.wait_seconds
-
-            # Recompute remaining deadline after quota wait.
-            remaining_after_quota = deadline - self._monotonic()
-            if remaining_after_quota <= 0.0:
-                if quota_manager is not None and reservation is not None:
-                    await quota_manager.release(reservation.reservation_id)
-                raise LLMTimeoutError(
-                    f"Overall execution deadline ({self.config.total_execution_timeout_seconds:.1f}s) exceeded during quota wait."
-                )
-
-            effective_attempt_timeout = min(
-                attempt_timeout_seconds, remaining_after_quota
-            )
-            reached_provider = False
-            reported_usage: LLMUsage | None = None
-
-            try:
-                if quota_manager is not None and reservation is not None:
-                    await quota_manager.mark_dispatched(reservation.reservation_id)
-                reached_provider = True
-                result, reported_usage = await operation(effective_attempt_timeout)
+                total_wait += wait_added
             except asyncio.CancelledError:
-                if quota_manager is not None and reservation is not None:
-                    await quota_manager.reconcile(
-                        reservation.reservation_id,
-                        None,
-                        reached_provider=reached_provider,
-                    )
                 raise
             except Exception as exc:
-                if quota_manager is not None and reservation is not None:
-                    exc_usage = getattr(exc, "usage", None)
-                    await quota_manager.reconcile(
-                        reservation.reservation_id,
-                        exc_usage if isinstance(exc_usage, LLMUsage) else None,
-                        reached_provider=reached_provider,
-                    )
                 retryable = self.is_retryable_exception(exc)
-                retry_after = extract_retry_after_from_exception(
-                    exc, now_utc=self._utc_now()
-                )
+                retry_after = extract_retry_after_from_exception(exc, now_utc=self._utc_now())
                 attempts.append(
                     RetryAttempt(
                         attempt_number=attempt_idx,
@@ -225,40 +271,12 @@ class RetryManager:
                         retryable=retryable,
                     )
                 )
-
                 if not retryable or attempt_idx > self.config.max_retries:
                     raise
-
-                base_delay = min(
-                    self.config.max_delay_seconds,
-                    self.config.initial_delay_seconds * (2 ** (attempt_idx - 1)),
-                )
-                jitter_factor = 1.0 + (self._random() * self.config.jitter_ratio)
-                computed_delay = min(
-                    self.config.max_delay_seconds, base_delay * jitter_factor
-                )
-                delay = (
-                    max(computed_delay, retry_after)
-                    if retry_after is not None
-                    else computed_delay
-                )
-
-                remaining_for_retry = deadline - self._monotonic()
-                if delay > remaining_for_retry:
-                    raise LLMQuotaWaitExceededError(
-                        f"Required retry delay ({delay:.2f}s) exceeds remaining execution deadline ({remaining_for_retry:.2f}s)."
-                    ) from exc
-
+                delay = self._compute_retry_delay(attempt_idx, retry_after, deadline)
                 await self._sleep(delay)
                 total_wait += delay
                 continue
-
-            if quota_manager is not None and reservation is not None:
-                await quota_manager.reconcile(
-                    reservation.reservation_id,
-                    reported_usage,
-                    reached_provider=True,
-                )
 
             attempts.append(
                 RetryAttempt(

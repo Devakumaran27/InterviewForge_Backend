@@ -1,0 +1,254 @@
+{
+  "phase": "6.2.1",
+  "dependency_version": {
+    "langchain_core": "1.9.4",
+    "requires_python": "<4.0.0,>=3.11.0",
+    "direct_dependencies": [
+      "certifi>=2026.10.19",
+      "httpx>=0.23.0",
+      "jsonpatch>=1.33.0",
+      "jsonpointer>=1.9",
+      "langchain-protocol>=0.0.22",
+      "langsmith<1.0.0,>=0.16.12",
+      "packaging>=23.2.0",
+      "pydantic<3.0.0,>=2.7.4",
+      "pyyaml>=5.3.0",
+      "tenacity!=8.4.0,>=8.1.0",
+      "typing-extensions>=4.7.0",
+      "uuid-utils>=0.12.0"
+    ],
+    "langgraph_installed": false,
+    "fastmcp_installed": false,
+    "second_gemini_client_introduced": false
+  },
+  "architecture_verification": {
+    "single_llm_service_preserved": true,
+    "runnable_lambda_and_sequence_verified": true,
+    "langsmith_tracing_disabled_offline": true,
+    "domain_weights_responsibility": "deferred_to_phase_6_3_competency_extractor"
+  },
+  "prompt": {
+    "prompt_id": "core_ai.jd_analysis",
+    "version": "1.0.0",
+    "fingerprint": "89c72f2a7dafdc6198eca4350e359e4dac2dca40994f61f122482c3924234638"
+  },
+  "scenario_coverage_matrix": [
+    {
+      "id": 1,
+      "scenario": "GenAI Developer JD",
+      "status": "covered_offline"
+    },
+    {
+      "id": 2,
+      "scenario": "Python Developer JD",
+      "status": "covered_offline"
+    },
+    {
+      "id": 3,
+      "scenario": "Java Developer JD",
+      "status": "covered_offline"
+    },
+    {
+      "id": 4,
+      "scenario": "Full Stack Developer JD",
+      "status": "covered_offline"
+    },
+    {
+      "id": 5,
+      "scenario": "Software Engineer JD",
+      "status": "covered_offline"
+    },
+    {
+      "id": 6,
+      "scenario": "Required versus preferred skills",
+      "status": "covered_offline"
+    },
+    {
+      "id": 7,
+      "scenario": "Duplicate skill normalization",
+      "status": "covered_offline"
+    },
+    {
+      "id": 8,
+      "scenario": "Missing experience requirements",
+      "status": "covered_offline"
+    },
+    {
+      "id": 9,
+      "scenario": "Explicit experience range",
+      "status": "covered_offline"
+    },
+    {
+      "id": 10,
+      "scenario": "Invalid experience range",
+      "status": "covered_offline"
+    },
+    {
+      "id": 11,
+      "scenario": "Missing seniority",
+      "status": "covered_offline"
+    },
+    {
+      "id": 12,
+      "scenario": "Conflicting seniority",
+      "status": "covered_offline"
+    },
+    {
+      "id": 13,
+      "scenario": "Empty job description",
+      "status": "covered_offline"
+    },
+    {
+      "id": 14,
+      "scenario": "Whitespace-only job description",
+      "status": "covered_offline"
+    },
+    {
+      "id": 15,
+      "scenario": "Excessively long input",
+      "status": "covered_offline"
+    },
+    {
+      "id": 16,
+      "scenario": "Malformed structured output",
+      "status": "covered_offline"
+    },
+    {
+      "id": 17,
+      "scenario": "Unexpected JSON fields",
+      "status": "covered_offline"
+    },
+    {
+      "id": 18,
+      "scenario": "Unsupported extracted skills",
+      "status": "covered_offline"
+    },
+    {
+      "id": 19,
+      "scenario": "Fabricated evidence",
+      "status": "covered_offline"
+    },
+    {
+      "id": 20,
+      "scenario": "Prompt injection",
+      "status": "covered_offline"
+    },
+    {
+      "id": 21,
+      "scenario": "Credential extraction attempt",
+      "status": "covered_offline"
+    },
+    {
+      "id": 22,
+      "scenario": "Internal prompt disclosure attempt",
+      "status": "covered_offline"
+    },
+    {
+      "id": 23,
+      "scenario": "Asynchronous RunnableLambda invocation",
+      "status": "covered_offline"
+    },
+    {
+      "id": 24,
+      "scenario": "Existing LLMService delegation",
+      "status": "covered_offline"
+    },
+    {
+      "id": 25,
+      "scenario": "Provider timeout propagation",
+      "status": "covered_offline"
+    },
+    {
+      "id": 26,
+      "scenario": "Cancellation propagation",
+      "status": "covered_offline"
+    },
+    {
+      "id": 27,
+      "scenario": "Quota rejection propagation",
+      "status": "covered_offline"
+    },
+    {
+      "id": 28,
+      "scenario": "Offline/live execution isolation",
+      "status": "covered_offline"
+    },
+    {
+      "id": 29,
+      "scenario": "Text-to-text answer",
+      "status": "covered_offline"
+    },
+    {
+      "id": 30,
+      "scenario": "Voice-to-text answer",
+      "status": "covered_offline"
+    },
+    {
+      "id": 31,
+      "scenario": "Voice-to-voice answer",
+      "status": "covered_offline"
+    },
+    {
+      "id": 32,
+      "scenario": "Partial transcript rejection for final scoring",
+      "status": "covered_offline"
+    },
+    {
+      "id": 33,
+      "scenario": "Transport-level prevention of external Gemini requests",
+      "status": "covered_offline"
+    },
+    {
+      "id": 34,
+      "scenario": "Existing application regression tests",
+      "status": "covered_offline"
+    }
+  ],
+  "test_results": {
+    "core_ai_tests_passed": 10,
+    "regression_baseline_minimum": 295,
+    "full_suite_status": "verified_via_pytest"
+  },
+  "security_findings": {
+    "prompt_injection_blocked": true,
+    "fabricated_evidence_rejected": true,
+    "output_secret_leak_blocked": true,
+    "genuine_credentials_detected": 0,
+    "env_ignored_and_untracked": true
+  },
+  "multimodal_contract_verification": {
+    "supported_modes": [
+      "text_to_text",
+      "voice_to_text",
+      "voice_to_voice"
+    ],
+    "partial_transcript_rejected": true,
+    "audio_metadata_excluded": true
+  },
+  "database_verification": {
+    "tables_count": 9,
+    "migrations_applied": [
+      "001",
+      "002",
+      "003"
+    ],
+    "pgvector_version": "0.8.2",
+    "total_knowledge_records": 630,
+    "vector_embeddings": 130,
+    "embedding_dimensions": 768,
+    "integrity_errors": 0
+  },
+  "api_endpoint_verification": {
+    "GET /": 200,
+    "GET /health": 200,
+    "GET /health/db": 200,
+    "GET /docs": 200,
+    "GET /openapi.json": 200
+  },
+  "external_request_count": 0,
+  "remaining_limitations": [
+    "Phase 5.9 live RAG generation verification remains deferred (production_readiness = false).",
+    "Mocked extraction tests verify schema, grounding, and security contracts rather than live LLM accuracy.",
+    "Least-privilege NOBYPASSRLS role and principal-bound auth remain pending before production deployment."
+  ]
+}

@@ -44,8 +44,7 @@ def _authored_question(
     }
 
 
-def get_authored_gap_questions() -> list[dict[str, Any]]:
-    """Return 20 documentation-grounded questions covering domains absent from open datasets."""
+def _authored_gap_questions_part1() -> list[dict[str, Any]]:
     return [
         _authored_question(
             domain="rag_vector_db",
@@ -116,6 +115,11 @@ def get_authored_gap_questions() -> list[dict[str, Any]]:
             doc_url="https://langchain-ai.github.io/langgraph/concepts/persistence/",
             doc_title="LangGraph Persistence Docs",
         ),
+    ]
+
+
+def _authored_gap_questions_part2() -> list[dict[str, Any]]:
+    return [
         _authored_question(
             domain="langchain_langgraph_mcp",
             skill="mcp",
@@ -201,6 +205,11 @@ def get_authored_gap_questions() -> list[dict[str, Any]]:
             doc_url="https://fastapi.tiangolo.com/tutorial/dependencies/dependencies-with-yield/",
             doc_title="FastAPI Dependencies with Yield Docs",
         ),
+    ]
+
+
+def _authored_gap_questions_part3() -> list[dict[str, Any]]:
+    return [
         _authored_question(
             domain="java_oop",
             skill="java_core",
@@ -286,6 +295,11 @@ def get_authored_gap_questions() -> list[dict[str, Any]]:
             doc_url="https://docs.spring.io/spring-framework/reference/web/webmvc/mvc-controller.html",
             doc_title="Spring Web MVC Docs",
         ),
+    ]
+
+
+def _authored_gap_questions_part4() -> list[dict[str, Any]]:
+    return [
         _authored_question(
             domain="git_docker_deployment",
             skill="docker",
@@ -337,6 +351,11 @@ def get_authored_gap_questions() -> list[dict[str, Any]]:
             doc_url="https://docs.docker.com/engine/security/",
             doc_title="Docker Security Docs",
         ),
+    ]
+
+
+def _authored_gap_questions_part5() -> list[dict[str, Any]]:
+    return [
         _authored_question(
             domain="dsa",
             skill="data_structures",
@@ -389,6 +408,17 @@ def get_authored_gap_questions() -> list[dict[str, Any]]:
             doc_url="https://docs.python.org/3/library/bisect.html",
             doc_title="Python bisect Docs",
         ),
+    ]
+
+
+def get_authored_gap_questions() -> list[dict[str, Any]]:
+    """Return 20 documentation-grounded questions covering domains absent from open datasets."""
+    return [
+        *_authored_gap_questions_part1(),
+        *_authored_gap_questions_part2(),
+        *_authored_gap_questions_part3(),
+        *_authored_gap_questions_part4(),
+        *_authored_gap_questions_part5(),
     ]
 
 

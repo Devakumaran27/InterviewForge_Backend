@@ -242,6 +242,87 @@ class RetrievalEvaluator:
                     )
         return items
 
+    async def _evaluate_single_case(
+        self,
+        case: Any,
+        *,
+        conn: AsyncConnection,
+        provider: EmbeddingProvider | None,
+        quota_manager: QuotaManager | None,
+    ) -> tuple[PerQueryEvaluationResult, int, bool, bool]:
+        req_filters = RetrievalFilters(
+            domain=case.metadata_filters.domain,
+            skill=case.metadata_filters.skill,
+            difficulty=case.metadata_filters.difficulty,
+            role_tags=list(case.metadata_filters.role_tags),
+            document_type=case.metadata_filters.document_type,
+            review_status=case.metadata_filters.review_status,
+            excluded_question_ids=list(set(case.metadata_filters.excluded_question_ids) | set(case.excluded_source_ids)),
+            top_k=self.eval_config.max_k,
+            min_similarity=case.metadata_filters.min_similarity,
+        )
+        req = RetrievalRequest(
+            retrieval_purpose=case.retrieval_purpose,
+            explicit_query=case.query_text,
+            filters=req_filters,
+        )
+        res = await self.retrieval_service.retrieve(
+            request=req, conn=conn, provider=provider, quota_manager=quota_manager,
+        )
+        raw_ids = [c.source_record_id for c in res.chunks]
+        unique_ids, dup_count = deduplicate_ranked_ids(raw_ids, excluded_ids=set(case.excluded_source_ids))
+        filter_ok, leak_found = self._check_filter_and_security(case, res, raw_ids)
+        ranked_items = [
+            RankedRetrievalItem(
+                rank=idx, source_id=ch.source_record_id, similarity=ch.similarity,
+                skill=ch.skill, domain=ch.domain, difficulty=ch.difficulty,
+                role_tags=ch.role_tags, relevance_grade=case.graded_relevance.get(ch.source_record_id, 0),
+            )
+            for idx, ch in enumerate(res.chunks, start=1)
+        ]
+        metrics_by_k = {
+            str(k): compute_query_metrics_at_k(unique_ids, case.graded_relevance, k)
+            for k in self.eval_config.top_k_values
+        }
+        is_empty = len(unique_ids) == 0
+        retrieval_failed = res.status == "failed"
+        pq = PerQueryEvaluationResult(
+            evaluation_id=case.evaluation_id, split=case.split,
+            query_category=case.query_category, retrieval_purpose=case.retrieval_purpose,
+            expected_empty_result=case.expected_empty_result,
+            returned_count=len(unique_ids), relevant_count=len(case.expected_relevant_ids),
+            correct_abstention=((is_empty and not retrieval_failed) if case.expected_empty_result else None),
+            incorrect_abstention=(is_empty and not case.expected_empty_result),
+            retrieval_failed=retrieval_failed,
+            error_message=res.errors[0] if res.errors else None,
+            filter_compliant=filter_ok, duplicate_count=dup_count + res.metrics.excluded_duplicate_count,
+            leakage_detected=leak_found, query_embedding_duration_ms=res.metrics.query_embedding_duration_ms,
+            db_search_duration_ms=res.metrics.db_search_duration_ms,
+            context_build_duration_ms=res.metrics.context_build_duration_ms,
+            total_duration_ms=res.metrics.total_duration_ms, cache_hit=res.metrics.cache_hit,
+            external_api_requests=res.metrics.external_api_requests,
+            ranked_items=ranked_items, metrics_by_k=metrics_by_k,
+        )
+        return pq, res.metrics.external_api_requests, res.metrics.cache_hit, retrieval_failed
+
+    def _build_latency_summary(self, per_query: list[PerQueryEvaluationResult], cache_hits: int) -> dict[str, Any]:
+        cold_totals = sorted(r.total_duration_ms for r in per_query if not r.cache_hit)
+        warm_totals = sorted(r.total_duration_ms for r in per_query if r.cache_hit)
+        all_totals = sorted(r.total_duration_ms for r in per_query)
+        return {
+            "percentile_method": "linear_interpolation_sorted_index",
+            "is_live_measurement": self.eval_config.execution_mode == "live",
+            "mean_total_ms": round(statistics.mean(all_totals), 2) if all_totals else 0.0,
+            "median_total_ms": round(statistics.median(all_totals), 2) if all_totals else 0.0,
+            "p95_total_ms": _percentile(all_totals, 95.0),
+            "max_total_ms": round(max(all_totals), 2) if all_totals else 0.0,
+            "cold_cache_count": len(cold_totals),
+            "warm_cache_count": len(warm_totals),
+            "cold_cache_mean_ms": round(statistics.mean(cold_totals), 2) if cold_totals else 0.0,
+            "warm_cache_mean_ms": round(statistics.mean(warm_totals), 2) if warm_totals else 0.0,
+            "cache_hit_rate": round(cache_hits / float(len(per_query)), 6) if per_query else 0.0,
+        }
+
     async def evaluate(
         self,
         dataset: RetrievalBenchmarkDataset,
@@ -262,101 +343,22 @@ class RetrievalEvaluator:
         incomplete_eval = False
 
         for case in cases:
-            req_filters = RetrievalFilters(
-                domain=case.metadata_filters.domain,
-                skill=case.metadata_filters.skill,
-                difficulty=case.metadata_filters.difficulty,
-                role_tags=list(case.metadata_filters.role_tags),
-                document_type=case.metadata_filters.document_type,
-                review_status=case.metadata_filters.review_status,
-                excluded_question_ids=list(set(case.metadata_filters.excluded_question_ids) | set(case.excluded_source_ids)),
-                top_k=self.eval_config.max_k,
-                min_similarity=case.metadata_filters.min_similarity,
+            pq, api_reqs, is_hit, failed = await self._evaluate_single_case(
+                case, conn=conn, provider=provider, quota_manager=quota_manager
             )
-            req = RetrievalRequest(
-                retrieval_purpose=case.retrieval_purpose,
-                explicit_query=case.query_text,
-                filters=req_filters,
-            )
-            res = await self.retrieval_service.retrieve(
-                request=req,
-                conn=conn,
-                provider=provider,
-                quota_manager=quota_manager,
-            )
-            total_api_requests += res.metrics.external_api_requests
-            if res.metrics.cache_hit:
+            per_query.append(pq)
+            total_api_requests += api_reqs
+            if is_hit:
                 cache_hits += 1
-
-            raw_ids = [c.source_record_id for c in res.chunks]
-            unique_ids, dup_count = deduplicate_ranked_ids(raw_ids, excluded_ids=set(case.excluded_source_ids))
-            filter_ok, leak_found = self._check_filter_and_security(case, res, raw_ids)
-
-            ranked_items = [
-                RankedRetrievalItem(
-                    rank=idx,
-                    source_id=ch.source_record_id,
-                    similarity=ch.similarity,
-                    skill=ch.skill,
-                    domain=ch.domain,
-                    difficulty=ch.difficulty,
-                    role_tags=ch.role_tags,
-                    relevance_grade=case.graded_relevance.get(ch.source_record_id, 0),
-                )
-                for idx, ch in enumerate(res.chunks, start=1)
-            ]
-
-            metrics_by_k = {
-                str(k): compute_query_metrics_at_k(unique_ids, case.graded_relevance, k)
-                for k in self.eval_config.top_k_values
-            }
-
-            is_empty = len(unique_ids) == 0
-            retrieval_failed = res.status == "failed"
-            if retrieval_failed:
+            if failed:
                 incomplete_eval = True
-            per_query.append(
-                PerQueryEvaluationResult(
-                    evaluation_id=case.evaluation_id,
-                    split=case.split,
-                    query_category=case.query_category,
-                    retrieval_purpose=case.retrieval_purpose,
-                    expected_empty_result=case.expected_empty_result,
-                    returned_count=len(unique_ids),
-                    relevant_count=len(case.expected_relevant_ids),
-                    correct_abstention=(
-                        (is_empty and not retrieval_failed) if case.expected_empty_result else None
-                    ),
-                    incorrect_abstention=(is_empty and not case.expected_empty_result),
-                    retrieval_failed=retrieval_failed,
-                    error_message=res.errors[0] if res.errors else None,
-                    filter_compliant=filter_ok,
-                    duplicate_count=dup_count + res.metrics.excluded_duplicate_count,
-                    leakage_detected=leak_found,
-                    query_embedding_duration_ms=res.metrics.query_embedding_duration_ms,
-                    db_search_duration_ms=res.metrics.db_search_duration_ms,
-                    context_build_duration_ms=res.metrics.context_build_duration_ms,
-                    total_duration_ms=res.metrics.total_duration_ms,
-                    cache_hit=res.metrics.cache_hit,
-                    external_api_requests=res.metrics.external_api_requests,
-                    ranked_items=ranked_items,
-                    metrics_by_k=metrics_by_k,
-                )
-            )
 
-        top_k_comp = {
-            str(k): self.aggregate_at_k(per_query, k)
-            for k in self.eval_config.top_k_values
-        }
+        top_k_comp = {str(k): self.aggregate_at_k(per_query, k) for k in self.eval_config.top_k_values}
         dev_results = [r for r in per_query if r.split == "dev"]
         held_results = [r for r in per_query if r.split == "held_out"]
-        dev_m5 = self.aggregate_at_k(dev_results, 5) if dev_results else None
-        held_m5 = self.aggregate_at_k(held_results, 5) if held_results else None
-
-        categories = sorted({r.query_category for r in per_query})
         cat_m5 = {
             cat: self.aggregate_at_k([r for r in per_query if r.query_category == cat], 5)
-            for cat in categories
+            for cat in sorted({r.query_category for r in per_query})
         }
 
         if has_frozen_dev_threshold:
@@ -364,58 +366,21 @@ class RetrievalEvaluator:
             selected_thr = frozen_dev_threshold
             held_at_thr = (
                 SimilarityThresholdCalibrator.evaluate_threshold(
-                    cases_by_id=cases_by_id,
-                    per_query_results=per_query,
-                    min_similarity=frozen_dev_threshold,
-                    k=5,
-                    split="held_out",
-                )
-                if held_results
-                else None
+                    cases_by_id=cases_by_id, per_query_results=per_query,
+                    min_similarity=frozen_dev_threshold, k=5, split="held_out",
+                ) if held_results else None
             )
         else:
             dev_sweep, selected_thr, held_at_thr = SimilarityThresholdCalibrator.calibrate(
-                cases=cases,
-                per_query_results=per_query,
-                thresholds=self.eval_config.thresholds,
-                k=5,
+                cases=cases, per_query_results=per_query, thresholds=self.eval_config.thresholds, k=5,
             )
 
-        cold_totals = sorted(r.total_duration_ms for r in per_query if not r.cache_hit)
-        warm_totals = sorted(r.total_duration_ms for r in per_query if r.cache_hit)
-        all_totals = sorted(r.total_duration_ms for r in per_query)
-
-        latency_summary: dict[str, Any] = {
-            "percentile_method": "linear_interpolation_sorted_index",
-            "is_live_measurement": self.eval_config.execution_mode == "live",
-            "mean_total_ms": round(statistics.mean(all_totals), 2) if all_totals else 0.0,
-            "median_total_ms": round(statistics.median(all_totals), 2) if all_totals else 0.0,
-            "p95_total_ms": _percentile(all_totals, 95.0),
-            "max_total_ms": round(max(all_totals), 2) if all_totals else 0.0,
-            "cold_cache_count": len(cold_totals),
-            "warm_cache_count": len(warm_totals),
-            "cold_cache_mean_ms": round(statistics.mean(cold_totals), 2) if cold_totals else 0.0,
-            "warm_cache_mean_ms": round(statistics.mean(warm_totals), 2) if warm_totals else 0.0,
-            "cache_hit_rate": round(cache_hits / float(len(per_query)), 6) if per_query else 0.0,
-        }
-
+        first_k = top_k_comp.get("5", top_k_comp[str(self.eval_config.top_k_values[0])]) if top_k_comp else None
         security_summary = {
-            "filter_compliance_rate": top_k_comp.get("5", top_k_comp[str(self.eval_config.top_k_values[0])]).filter_compliance_rate
-            if top_k_comp
-            else 1.0,
-            "restricted_data_leakage_rate": top_k_comp.get("5", top_k_comp[str(self.eval_config.top_k_values[0])]).restricted_data_leakage_rate
-            if top_k_comp
-            else 0.0,
+            "filter_compliance_rate": first_k.filter_compliance_rate if first_k else 1.0,
+            "restricted_data_leakage_rate": first_k.restricted_data_leakage_rate if first_k else 0.0,
             "postgres_bypassrls_limitation_documented": True,
         }
-
-        total_bench_ms = round((time.perf_counter() - t_bench_start) * 1000.0, 2)
-        quota_wait_ms = (
-            round((quota_manager.total_wait_seconds - wait_before) * 1000.0, 2)
-            if quota_manager is not None
-            else 0.0
-        )
-
         return RetrievalEvaluationReport(
             execution_mode=self.eval_config.execution_mode,
             note=(
@@ -431,20 +396,23 @@ class RetrievalEvaluator:
             incomplete_evaluation=incomplete_eval,
             configuration=self.eval_config,
             top_k_comparison=top_k_comp,
-            dev_metrics_at_5=dev_m5,
-            held_out_metrics_at_5=held_m5,
+            dev_metrics_at_5=self.aggregate_at_k(dev_results, 5) if dev_results else None,
+            held_out_metrics_at_5=self.aggregate_at_k(held_results, 5) if held_results else None,
             category_metrics_at_5=cat_m5,
             threshold_sweep_dev=dev_sweep,
             selected_dev_threshold=selected_thr,
             held_out_at_selected_threshold=held_at_thr,
-            latency_summary=latency_summary,
+            latency_summary=self._build_latency_summary(per_query, cache_hits),
             security_summary=security_summary,
             error_analysis=self.diagnose_errors(cases_by_id, per_query),
             per_query_results=per_query,
             external_api_requests=total_api_requests,
             api_requests_avoided=cache_hits,
-            quota_wait_duration_ms=quota_wait_ms,
-            total_benchmark_duration_ms=total_bench_ms,
+            quota_wait_duration_ms=(
+                round((quota_manager.total_wait_seconds - wait_before) * 1000.0, 2)
+                if quota_manager is not None else 0.0
+            ),
+            total_benchmark_duration_ms=round((time.perf_counter() - t_bench_start) * 1000.0, 2),
             limitations=[
                 "Small benchmark sample size (20 dev + 10 held_out queries).",
                 "Relevance labels are provisional and require human review prior to production threshold freeze.",

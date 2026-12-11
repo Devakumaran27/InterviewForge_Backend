@@ -136,42 +136,7 @@ def _chunk(rid: str, *, dtype: str = "question_document", vis: str = "internal_a
     )
 
 
-async def run_all_scenarios() -> dict[str, Any]:
-    scenarios: list[dict[str, Any]] = []
-    totals = {"mock_retrieval_calls": 0, "mock_generation_calls": 0}
-
-    async def _run_case(sid: str, expected: str, fn: Any) -> None:
-        try:
-            res_or_coro = fn()
-            actual, m_ret, m_gen = (
-                await res_or_coro if inspect.isawaitable(res_or_coro) else res_or_coro
-            )
-            totals["mock_retrieval_calls"] += m_ret
-            totals["mock_generation_calls"] += m_gen
-            scenarios.append(
-                {
-                    "scenario": sid,
-                    "expected_result": expected,
-                    "actual_result": actual,
-                    "passed": True,
-                    "mock_retrieval_calls": m_ret,
-                    "mock_generation_calls": m_gen,
-                    "external_calls": 0,
-                }
-            )
-        except Exception as exc:  # pragma: no cover
-            scenarios.append(
-                {
-                    "scenario": sid,
-                    "expected_result": expected,
-                    "actual_result": f"{type(exc).__name__}: {exc}",
-                    "passed": False,
-                    "mock_retrieval_calls": 0,
-                    "mock_generation_calls": 0,
-                    "external_calls": 0,
-                }
-            )
-
+def _build_sample_fixtures():
     cq = CandidateQuestionItem(
         question_id="qb_1",
         title="Python GIL",
@@ -206,7 +171,10 @@ async def run_all_scenarios() -> dict[str, Any]:
         review_status="requires_human_review",
         similarity=0.9,
     )
+    return cq, iq, res_item
 
+
+def _build_rag_cases_part1(cq: CandidateQuestionItem, iq: RetrievedQuestion, res_item: RetrievedResource) -> list[tuple[str, str, Any]]:
     async def _case_a() -> tuple[str, int, int]:
         ret = _FakeRet(lambda _r: _base_res("internal_assessment", questions=[iq], chunks=[_chunk("qb_1")]))
         mock_p = OfflineMockLLMProvider(canned_structured={"status": "grounded", "answer": "GIL serializes bytecode.", "claims": [], "source_ids": ["S1"], "insufficient_evidence_reason": None})
@@ -281,6 +249,21 @@ async def run_all_scenarios() -> dict[str, Any]:
         assert res.duplicate_citations_removed == 1
         return "duplicate citations deduplicated", 0, 0
 
+    return [
+        ("A_internal_assessment_generation", "completed", _case_a),
+        ("B_candidate_question_generation", "completed", _case_b),
+        ("C_candidate_resource_generation", "completed", _case_c),
+        ("D_empty_retrieval_abstention", "insufficient_context", _case_d),
+        ("E_restricted_records_rejected", "RAGAccessPolicyError", _case_e),
+        ("F_unauthorized_internal_rejected", "RAGAccessPolicyError", _case_f),
+        ("G_visibility_override_rejected", "ValidationError", _case_g),
+        ("H_query_override_escaped", "escaped", lambda: _case_hi("H")),
+        ("I_doc_override_escaped", "escaped", lambda: _case_hi("I")),
+        ("J_duplicate_alias_dedup", "deduplicated", _case_j),
+    ]
+
+
+def _build_rag_cases_part2(cq: CandidateQuestionItem) -> list[tuple[str, str, Any]]:
     def _case_klm(bad_alias: str, label: str) -> tuple[str, int, int]:
         gv = GroundingValidator()
         reg = GroundingSourceRegistry()
@@ -360,32 +343,59 @@ async def run_all_scenarios() -> dict[str, Any]:
         assert out.context_fingerprint and len(out.context_fingerprint) == 64
         return f"{label} verified", ret.calls, len(mock_p.call_history)
 
-    await _run_case("A_internal_assessment_generation", "completed", _case_a)
-    await _run_case("B_candidate_question_generation", "completed", _case_b)
-    await _run_case("C_candidate_resource_generation", "completed", _case_c)
-    await _run_case("D_empty_retrieval_abstention", "insufficient_context", _case_d)
-    await _run_case("E_restricted_records_rejected", "RAGAccessPolicyError", _case_e)
-    await _run_case("F_unauthorized_internal_rejected", "RAGAccessPolicyError", _case_f)
-    await _run_case("G_visibility_override_rejected", "ValidationError", _case_g)
-    await _run_case("H_query_override_escaped", "escaped", lambda: _case_hi("H"))
-    await _run_case("I_doc_override_escaped", "escaped", lambda: _case_hi("I"))
-    await _run_case("J_duplicate_alias_dedup", "deduplicated", _case_j)
-    await _run_case("K_fabricated_citation_rejected", "RAGGroundingValidationError", lambda: _case_klm("S99", "fabricated"))
-    await _run_case("L_dropped_citation_rejected", "RAGGroundingValidationError", lambda: _case_klm("S2", "dropped"))
-    await _run_case("M_restricted_citation_rejected", "RAGGroundingValidationError", lambda: _case_klm("S3", "restricted"))
-    await _run_case("N_context_budget_exceeded", "insufficient_context", lambda: _case_nop("N"))
-    await _run_case("O_combined_budget_exceeded", "insufficient_context", lambda: _case_nop("O"))
-    await _run_case("P_all_blocks_dropped", "insufficient_context", lambda: _case_nop("P"))
-    await _run_case("Q_invalid_structured_json", "LLMPydanticValidationError", lambda: _case_qr({"bad": 1}, "invalid_json"))
-    await _run_case("R_unexpected_output_fields", "LLMPydanticValidationError", lambda: _case_qr({"status": "grounded", "prompt_summary": "x", "extra": 1}, "extra_field"))
-    await _run_case("S_retrieval_timeout", "RAGGenerationError", lambda: _case_stu(RAGGenerationError, "ret_timeout"))
-    await _run_case("T_llm_timeout", "LLMTimeoutError", lambda: _case_stu(LLMTimeoutError, "llm_timeout"))
-    await _run_case("U_quota_rejection", "LLMQuotaWaitExceededError", lambda: _case_stu(LLMQuotaWaitExceededError, "quota"))
-    await _run_case("V_live_execution_disabled", "LLMLiveDisabledError", _case_v)
-    await _run_case("W_cancellation_propagation", "CancelledError", _case_w)
-    await _run_case("X_candidate_safe_leakage_prevention", "no_canary", lambda: _case_xyz("X"))
-    await _run_case("Y_query_cache_reuse", "cache_hit=True", lambda: _case_xyz("Y"))
-    await _run_case("Z_deterministic_context_fingerprint", "sha256_verified", lambda: _case_xyz("Z"))
+    return [
+        ("K_fabricated_citation_rejected", "RAGGroundingValidationError", lambda: _case_klm("S99", "fabricated")),
+        ("L_dropped_citation_rejected", "RAGGroundingValidationError", lambda: _case_klm("S2", "dropped")),
+        ("M_restricted_citation_rejected", "RAGGroundingValidationError", lambda: _case_klm("S3", "restricted")),
+        ("N_context_budget_exceeded", "insufficient_context", lambda: _case_nop("N")),
+        ("O_combined_budget_exceeded", "insufficient_context", lambda: _case_nop("O")),
+        ("P_all_blocks_dropped", "insufficient_context", lambda: _case_nop("P")),
+        ("Q_invalid_structured_json", "LLMPydanticValidationError", lambda: _case_qr({"bad": 1}, "invalid_json")),
+        ("R_unexpected_output_fields", "LLMPydanticValidationError", lambda: _case_qr({"status": "grounded", "prompt_summary": "x", "extra": 1}, "extra_field")),
+        ("S_retrieval_timeout", "RAGGenerationError", lambda: _case_stu(RAGGenerationError, "ret_timeout")),
+        ("T_llm_timeout", "LLMTimeoutError", lambda: _case_stu(LLMTimeoutError, "llm_timeout")),
+        ("U_quota_rejection", "LLMQuotaWaitExceededError", lambda: _case_stu(LLMQuotaWaitExceededError, "quota")),
+        ("V_live_execution_disabled", "LLMLiveDisabledError", _case_v),
+        ("W_cancellation_propagation", "CancelledError", _case_w),
+        ("X_candidate_safe_leakage_prevention", "no_canary", lambda: _case_xyz("X")),
+        ("Y_query_cache_reuse", "cache_hit=True", lambda: _case_xyz("Y")),
+        ("Z_deterministic_context_fingerprint", "sha256_verified", lambda: _case_xyz("Z")),
+    ]
+
+
+async def run_all_scenarios() -> dict[str, Any]:
+    scenarios: list[dict[str, Any]] = []
+    totals = {"mock_retrieval_calls": 0, "mock_generation_calls": 0}
+    cq, iq, res_item = _build_sample_fixtures()
+    all_cases = _build_rag_cases_part1(cq, iq, res_item) + _build_rag_cases_part2(cq)
+
+    for sid, expected, fn in all_cases:
+        try:
+            res_or_coro = fn()
+            actual, m_ret, m_gen = (
+                await res_or_coro if inspect.isawaitable(res_or_coro) else res_or_coro
+            )
+            totals["mock_retrieval_calls"] += m_ret
+            totals["mock_generation_calls"] += m_gen
+            scenarios.append({
+                "scenario": sid,
+                "expected_result": expected,
+                "actual_result": actual,
+                "passed": True,
+                "mock_retrieval_calls": m_ret,
+                "mock_generation_calls": m_gen,
+                "external_calls": 0,
+            })
+        except Exception as exc:  # pragma: no cover
+            scenarios.append({
+                "scenario": sid,
+                "expected_result": expected,
+                "actual_result": f"{type(exc).__name__}: {exc}",
+                "passed": False,
+                "mock_retrieval_calls": 0,
+                "mock_generation_calls": 0,
+                "external_calls": 0,
+            })
 
     passed = sum(1 for s in scenarios if s["passed"])
     failed = len(scenarios) - passed

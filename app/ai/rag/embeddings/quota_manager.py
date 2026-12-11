@@ -142,6 +142,60 @@ class QuotaManager:
         async with self._lock:
             return self._build_snapshot(self._monotonic())
 
+    def _compute_wait_seconds(
+        self,
+        snap: QuotaSnapshot,
+        request_units: int,
+        estimated_tokens: int,
+        now_mono: float,
+    ) -> float:
+        wait_rpm = 0.0
+        if snap.current_rpm_used + request_units > snap.effective_rpm_limit and self._rpm_window:
+            wait_rpm = max(0.0, (self._rpm_window[0][0] + 60.0) - now_mono)
+
+        wait_tpm = 0.0
+        if snap.current_tpm_used + estimated_tokens > snap.effective_tpm_limit and self._tpm_window:
+            needed = (snap.current_tpm_used + estimated_tokens) - snap.effective_tpm_limit
+            freed = 0
+            for ts, toks in self._tpm_window:
+                freed += toks
+                if freed >= needed:
+                    wait_tpm = max(0.0, (ts + 60.0) - now_mono)
+                    break
+        return max(wait_rpm, wait_tpm)
+
+    def _commit_reservation(
+        self,
+        request_units: int,
+        estimated_tokens: int,
+        now_mono: float,
+    ) -> QuotaDecision:
+        self._rpm_window.append((now_mono, request_units))
+        self._tpm_window.append((now_mono, estimated_tokens))
+        self._usage.consumed_requests += request_units
+        self._usage.estimated_tokens_consumed += estimated_tokens
+        self._usage.last_updated_utc = self._utc_now().isoformat()
+        self._persist_usage()
+        reservation = QuotaReservation(
+            reservation_id=f"qres_{uuid.uuid4().hex[:12]}",
+            provider=self.config.provider,
+            model=self.config.model,
+            project_label=self.config.project_label,
+            reserved_requests=request_units,
+            estimated_input_tokens=estimated_tokens,
+            reserved_at_utc=self._usage.last_updated_utc,
+            monotonic_ts=now_mono,
+            status="reserved",
+        )
+        return QuotaDecision(
+            status="allowed",
+            allowed=True,
+            wait_seconds=0.0,
+            reason="Quota reserved.",
+            snapshot=self._build_snapshot(now_mono),
+            reservation=reservation,
+        )
+
     async def check_and_reserve(
         self,
         request_units: int = 1,
@@ -163,7 +217,6 @@ class QuotaManager:
                     ),
                     snapshot=snap,
                 )
-
             if request_units > snap.effective_rpm_limit:
                 return QuotaDecision(
                     status="oversized_rejected",
@@ -172,7 +225,6 @@ class QuotaManager:
                     reason=f"Request units ({request_units}) exceed effective RPM limit ({snap.effective_rpm_limit}).",
                     snapshot=snap,
                 )
-
             if snap.current_rpd_used + request_units > snap.effective_rpd_limit:
                 return QuotaDecision(
                     status="budget_exceeded",
@@ -184,22 +236,7 @@ class QuotaManager:
                     snapshot=snap,
                 )
 
-            wait_rpm = 0.0
-            if snap.current_rpm_used + request_units > snap.effective_rpm_limit and self._rpm_window:
-                wait_rpm = max(0.0, (self._rpm_window[0][0] + 60.0) - now_mono)
-
-            wait_tpm = 0.0
-            if snap.current_tpm_used + estimated_tokens > snap.effective_tpm_limit and self._tpm_window:
-                # Find earliest point where enough tokens expire
-                needed = (snap.current_tpm_used + estimated_tokens) - snap.effective_tpm_limit
-                freed = 0
-                for ts, toks in self._tpm_window:
-                    freed += toks
-                    if freed >= needed:
-                        wait_tpm = max(0.0, (ts + 60.0) - now_mono)
-                        break
-
-            wait_needed = max(wait_rpm, wait_tpm)
+            wait_needed = self._compute_wait_seconds(snap, request_units, estimated_tokens, now_mono)
             if wait_needed > 0.0:
                 if wait_needed > self.config.max_wait_seconds:
                     return QuotaDecision(
@@ -220,34 +257,7 @@ class QuotaManager:
                     snapshot=snap,
                 )
 
-            # Reserve immediately under lock
-            self._rpm_window.append((now_mono, request_units))
-            self._tpm_window.append((now_mono, estimated_tokens))
-            self._usage.consumed_requests += request_units
-            self._usage.estimated_tokens_consumed += estimated_tokens
-            self._usage.last_updated_utc = self._utc_now().isoformat()
-            self._persist_usage()
-
-            reservation = QuotaReservation(
-                reservation_id=f"qres_{uuid.uuid4().hex[:12]}",
-                provider=self.config.provider,
-                model=self.config.model,
-                project_label=self.config.project_label,
-                reserved_requests=request_units,
-                estimated_input_tokens=estimated_tokens,
-                reserved_at_utc=self._usage.last_updated_utc,
-                monotonic_ts=now_mono,
-                status="reserved",
-            )
-            updated_snap = self._build_snapshot(now_mono)
-            return QuotaDecision(
-                status="allowed",
-                allowed=True,
-                wait_seconds=0.0,
-                reason="Quota reserved.",
-                snapshot=updated_snap,
-                reservation=reservation,
-            )
+            return self._commit_reservation(request_units, estimated_tokens, now_mono)
 
     async def acquire(
         self,

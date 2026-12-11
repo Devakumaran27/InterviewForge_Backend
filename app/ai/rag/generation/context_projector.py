@@ -61,140 +61,142 @@ class GroundedContextProjector:
         self._token_counter = token_counter or TokenCounter()
         self._retrieval_config = retrieval_config or RetrievalConfiguration()
 
-    def validate_and_project(
-        self,
-        retrieval_result: RetrievalResult,
-        *,
-        purpose: RAGGenerationPurpose,
-    ) -> tuple[list[ProjectedBlock], int]:
-        """Validate retrieved records and project only purpose-authorized fields.
-
-        Returns (authorized_blocks, restricted_or_rejected_count).
-        """
-        if retrieval_result.retrieval_purpose != purpose.value:
-            raise RAGAccessPolicyError(
-                f"RetrievalResult purpose '{retrieval_result.retrieval_purpose}' does not match '{purpose.value}'."
-            )
-
+    def _build_chunk_map(self, chunks: list[RetrievedChunk]) -> dict[str, RetrievedChunk]:
         chunk_map: dict[str, RetrievedChunk] = {}
-        for chunk in retrieval_result.chunks:
+        for chunk in chunks:
             if chunk.source_record_id in chunk_map:
                 raise RAGContextValidationError(
                     f"Duplicate source_record_id '{chunk.source_record_id}' in retrieved chunks."
                 )
             if (
                 chunk.embedding_model != self._retrieval_config.embedding_model
-                or chunk.embedding_dimensions
-                != self._retrieval_config.embedding_dimensions
+                or chunk.embedding_dimensions != self._retrieval_config.embedding_dimensions
             ):
                 raise RAGContextValidationError(
                     f"Stale or mismatched embedding metadata on chunk '{chunk.chunk_id}'."
                 )
             chunk_map[chunk.source_record_id] = chunk
+        return chunk_map
 
+    def _project_internal_questions(
+        self, retrieval_result: RetrievalResult
+    ) -> tuple[list[ProjectedBlock], int]:
+        blocks: list[ProjectedBlock] = []
+        rejected = 0
+        for q in retrieval_result.questions:
+            if ContextAccessPolicy.is_evaluation_or_heldout_id(q.question_id) or q.visibility != "internal_assessment_only":
+                rejected += 1
+                continue
+            body = self._format_internal_question(q)
+            blocks.append(
+                ProjectedBlock(
+                    source_record_id=q.question_id,
+                    document_id=q.document_id,
+                    chunk_id=q.chunk_id,
+                    document_type="question_document",
+                    visibility=q.visibility,
+                    similarity=q.similarity,
+                    review_status=q.review_status,
+                    title=q.title,
+                    approved_url=None,
+                    content_hash=self._hash_text(body),
+                    block_body=body,
+                    safe_metadata={"skill": q.skill, "difficulty": q.difficulty},
+                )
+            )
+        return blocks, rejected
+
+    def _project_candidate_questions(
+        self, retrieval_result: RetrievalResult, chunk_map: dict[str, RetrievedChunk]
+    ) -> tuple[list[ProjectedBlock], int]:
+        if retrieval_result.questions:
+            raise RAGAccessPolicyError("Internal question records are forbidden in candidate_question retrieval results.")
+        blocks: list[ProjectedBlock] = []
+        rejected = 0
+        for cq in retrieval_result.candidate_questions:
+            chunk = chunk_map.get(cq.question_id)
+            if ContextAccessPolicy.is_evaluation_or_heldout_id(cq.question_id) or (
+                chunk is not None and chunk.document_type != "question_document"
+            ):
+                rejected += 1
+                continue
+            body = self._format_candidate_question(cq)
+            blocks.append(
+                ProjectedBlock(
+                    source_record_id=cq.question_id,
+                    document_id=chunk.document_id if chunk else f"doc_{cq.question_id}",
+                    chunk_id=chunk.chunk_id if chunk else f"chk_{cq.question_id}",
+                    document_type="question_document",
+                    visibility="candidate_safe",
+                    similarity=cq.similarity,
+                    review_status=chunk.review_status if chunk else "requires_human_review",
+                    title=cq.title,
+                    approved_url=None,
+                    content_hash=self._hash_text(body),
+                    block_body=body,
+                    safe_metadata={"domain": cq.domain, "skill": cq.skill, "difficulty": cq.difficulty},
+                )
+            )
+        return blocks, rejected
+
+    def _project_candidate_resources(
+        self, retrieval_result: RetrievalResult, chunk_map: dict[str, RetrievedChunk]
+    ) -> tuple[list[ProjectedBlock], int]:
+        if retrieval_result.questions:
+            raise RAGAccessPolicyError("Internal question records are forbidden in candidate_resource retrieval results.")
+        blocks: list[ProjectedBlock] = []
+        rejected = 0
+        for res in retrieval_result.resources:
+            chunk = chunk_map.get(res.resource_id)
+            if ContextAccessPolicy.is_evaluation_or_heldout_id(res.resource_id) or (
+                chunk is not None and (chunk.visibility != "candidate_safe" or chunk.document_type != "resource_document")
+            ):
+                rejected += 1
+                continue
+            body = self._format_candidate_resource(res)
+            blocks.append(
+                ProjectedBlock(
+                    source_record_id=res.resource_id,
+                    document_id=chunk.document_id if chunk else f"doc_{res.resource_id}",
+                    chunk_id=chunk.chunk_id if chunk else f"chk_{res.resource_id}",
+                    document_type="resource_document",
+                    visibility="candidate_safe",
+                    similarity=res.similarity,
+                    review_status=res.review_status,
+                    title=res.title,
+                    approved_url=res.url,
+                    content_hash=self._hash_text(body),
+                    block_body=body,
+                    safe_metadata={
+                        "skill": res.skill,
+                        "difficulty": res.difficulty,
+                        "resource_type": res.resource_type,
+                        "cost": res.cost,
+                    },
+                )
+            )
+        return blocks, rejected
+
+    def validate_and_project(
+        self,
+        retrieval_result: RetrievalResult,
+        *,
+        purpose: RAGGenerationPurpose,
+    ) -> tuple[list[ProjectedBlock], int]:
+        """Validate retrieved records and project only purpose-authorized fields."""
+        if retrieval_result.retrieval_purpose != purpose.value:
+            raise RAGAccessPolicyError(
+                f"RetrievalResult purpose '{retrieval_result.retrieval_purpose}' does not match '{purpose.value}'."
+            )
+        chunk_map = self._build_chunk_map(retrieval_result.chunks)
         blocks: list[ProjectedBlock] = []
         rejected_count = 0
-
         if purpose == RAGGenerationPurpose.INTERNAL_ASSESSMENT:
-            for q in retrieval_result.questions:
-                if ContextAccessPolicy.is_evaluation_or_heldout_id(q.question_id):
-                    rejected_count += 1
-                    continue
-                if q.visibility != "internal_assessment_only":
-                    rejected_count += 1
-                    continue
-                body = self._format_internal_question(q)
-                blocks.append(
-                    ProjectedBlock(
-                        source_record_id=q.question_id,
-                        document_id=q.document_id,
-                        chunk_id=q.chunk_id,
-                        document_type="question_document",
-                        visibility=q.visibility,
-                        similarity=q.similarity,
-                        review_status=q.review_status,
-                        title=q.title,
-                        approved_url=None,
-                        content_hash=self._hash_text(body),
-                        block_body=body,
-                        safe_metadata={"skill": q.skill, "difficulty": q.difficulty},
-                    )
-                )
+            blocks, rejected_count = self._project_internal_questions(retrieval_result)
         elif purpose == RAGGenerationPurpose.CANDIDATE_QUESTION:
-            # Candidate-facing questions must NEVER receive internal RetrievedQuestion rows.
-            if retrieval_result.questions:
-                raise RAGAccessPolicyError(
-                    "Internal question records are forbidden in candidate_question retrieval results."
-                )
-            for cq in retrieval_result.candidate_questions:
-                if ContextAccessPolicy.is_evaluation_or_heldout_id(cq.question_id):
-                    rejected_count += 1
-                    continue
-                chunk = chunk_map.get(cq.question_id)
-                if chunk is not None and chunk.document_type != "question_document":
-                    rejected_count += 1
-                    continue
-                body = self._format_candidate_question(cq)
-                blocks.append(
-                    ProjectedBlock(
-                        source_record_id=cq.question_id,
-                        document_id=chunk.document_id if chunk else f"doc_{cq.question_id}",
-                        chunk_id=chunk.chunk_id if chunk else f"chk_{cq.question_id}",
-                        document_type="question_document",
-                        visibility="candidate_safe",
-                        similarity=cq.similarity,
-                        review_status=chunk.review_status if chunk else "requires_human_review",
-                        title=cq.title,
-                        approved_url=None,
-                        content_hash=self._hash_text(body),
-                        block_body=body,
-                        safe_metadata={
-                            "domain": cq.domain,
-                            "skill": cq.skill,
-                            "difficulty": cq.difficulty,
-                        },
-                    )
-                )
+            blocks, rejected_count = self._project_candidate_questions(retrieval_result, chunk_map)
         elif purpose == RAGGenerationPurpose.CANDIDATE_RESOURCE:
-            if retrieval_result.questions:
-                raise RAGAccessPolicyError(
-                    "Internal question records are forbidden in candidate_resource retrieval results."
-                )
-            for res in retrieval_result.resources:
-                if ContextAccessPolicy.is_evaluation_or_heldout_id(res.resource_id):
-                    rejected_count += 1
-                    continue
-                chunk = chunk_map.get(res.resource_id)
-                if chunk is not None and (
-                    chunk.visibility != "candidate_safe"
-                    or chunk.document_type != "resource_document"
-                ):
-                    rejected_count += 1
-                    continue
-                body = self._format_candidate_resource(res)
-                blocks.append(
-                    ProjectedBlock(
-                        source_record_id=res.resource_id,
-                        document_id=chunk.document_id if chunk else f"doc_{res.resource_id}",
-                        chunk_id=chunk.chunk_id if chunk else f"chk_{res.resource_id}",
-                        document_type="resource_document",
-                        visibility="candidate_safe",
-                        similarity=res.similarity,
-                        review_status=res.review_status,
-                        title=res.title,
-                        approved_url=res.url,
-                        content_hash=self._hash_text(body),
-                        block_body=body,
-                        safe_metadata={
-                            "skill": res.skill,
-                            "difficulty": res.difficulty,
-                            "resource_type": res.resource_type,
-                            "cost": res.cost,
-                        },
-                    )
-                )
-
-        # Deterministic ranking: highest similarity first, tie-break by source_record_id.
+            blocks, rejected_count = self._project_candidate_resources(retrieval_result, chunk_map)
         blocks.sort(key=lambda b: (-b.similarity, b.source_record_id))
         return blocks, rejected_count
 

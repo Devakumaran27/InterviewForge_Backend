@@ -101,110 +101,91 @@ def test_max_tokens_preserves_usage_metadata_and_rejects_partial_or_complete_jso
     assert fake_client.aio.models.generate_content.await_count == 1
 
 
+class _CaptureMaxOutputProvider(BaseLLMProvider):
+    def __init__(self, captured: list[int | None]) -> None:
+        self._captured = captured
+
+    @property
+    def provider_name(self) -> LLMProviderName:
+        return LLMProviderName.MOCK
+
+    @property
+    def model_name(self) -> str:
+        return "mock-offline-v1"
+
+    async def generate_text(self, request):  # type: ignore[no-untyped-def]
+        raise NotImplementedError
+
+    async def generate_structured(self, request):  # type: ignore[no-untyped-def]
+        self._captured.append(request.max_output_tokens)
+        payload = {
+            "status": "grounded",
+            "guidance_summary": "Summary [S1].",
+            "recommended_source_ids": ["S1"],
+            "claims": [{"claim_text": "Covers Python.", "supporting_source_ids": ["S1"]}],
+        }
+        return LLMStructuredResponse(
+            provider=LLMProviderName.MOCK,
+            model="mock-offline-v1",
+            parsed=request.response_schema.model_validate(payload),
+            raw_text=json.dumps(payload),
+            finish_reason=LLMFinishReason.STOP,
+            usage=LLMUsage(total_tokens=200),
+            latency_ms=1.0,
+        )
+
+    def get_model_info(self) -> LLMModelInfo:
+        return LLMModelInfo(provider=LLMProviderName.MOCK, model="mock-offline-v1", supports_structured_output=True)
+
+    async def close(self) -> None:
+        return None
+
+
 def test_purpose_specific_output_budget_and_hard_token_ceiling() -> None:
-    cfg = RAGGenerationConfiguration(
-        candidate_resource_max_output_tokens=1024,
-        candidate_question_max_output_tokens=1024,
-    )
+    cfg = RAGGenerationConfiguration(candidate_resource_max_output_tokens=1024, candidate_question_max_output_tokens=1024)
     assert cfg.resolve_output_token_budget(RAGGenerationPurpose.CANDIDATE_RESOURCE) == 1024
     assert cfg.resolve_output_token_budget(RAGGenerationPurpose.CANDIDATE_QUESTION) == 1024
 
     captured_max_output: list[int | None] = []
-
-    class _CaptureProvider(BaseLLMProvider):
-        @property
-        def provider_name(self) -> LLMProviderName:
-            return LLMProviderName.MOCK
-
-        @property
-        def model_name(self) -> str:
-            return "mock-offline-v1"
-
-        async def generate_text(self, request):  # type: ignore[no-untyped-def]
-            raise NotImplementedError
-
-        async def generate_structured(self, request):  # type: ignore[no-untyped-def]
-            captured_max_output.append(request.max_output_tokens)
-            payload = {
-                "status": "grounded",
-                "guidance_summary": "Summary [S1].",
-                "recommended_source_ids": ["S1"],
-                "claims": [{"claim_text": "Covers Python.", "supporting_source_ids": ["S1"]}],
-            }
-            return LLMStructuredResponse(
-                provider=LLMProviderName.MOCK,
-                model="mock-offline-v1",
-                parsed=request.response_schema.model_validate(payload),
-                raw_text=json.dumps(payload),
-                finish_reason=LLMFinishReason.STOP,
-                usage=LLMUsage(total_tokens=200),
-                latency_ms=1.0,
-            )
-
-        def get_model_info(self) -> LLMModelInfo:
-            return LLMModelInfo(provider=LLMProviderName.MOCK, model="mock-offline-v1", supports_structured_output=True)
-
-        async def close(self) -> None:
-            return None
-
     ret = RetrievalResult(
-        retrieval_purpose="candidate_resource",
-        status="completed",
-        execution_mode="offline_mocked",
+        retrieval_purpose="candidate_resource", status="completed", execution_mode="offline_mocked",
         query=RetrievalQuery(query_text="Python docs", query_text_hash="0" * 64, retrieval_purpose="candidate_resource"),
         context=RetrievalContext(retrieval_purpose="candidate_resource", token_budget=2000),
         resources=[
             RetrievedResource(
-                resource_id="res-01",
-                title="Python Docs",
-                url="https://docs.python.org/3/",
-                description="Official Python documentation.",
-                skill="Python",
-                difficulty="medium",
-                resource_type="docs",
-                cost="free",
-                review_status="verified_open_source",
-                similarity=0.95,
+                resource_id="res-01", title="Python Docs", url="https://docs.python.org/3/",
+                description="Official Python documentation.", skill="Python", difficulty="medium",
+                resource_type="docs", cost="free", review_status="verified_open_source", similarity=0.95,
             )
         ],
         metrics=RetrievalMetrics(requested_top_k=3, total_duration_ms=1.0),
     )
     ret_svc = SimpleNamespace(
         token_counter=SimpleNamespace(count_tokens=lambda txt: max(1, len(txt) // 4)),
-        config=RetrievalConfiguration(),
-        retrieve=AsyncMock(return_value=ret),
+        config=RetrievalConfiguration(), retrieve=AsyncMock(return_value=ret),
     )
     mock_settings = Settings(
         database_url="postgresql://user:pass@localhost:5432/interviewforge",
-        llm_provider="mock",
-        llm_model="mock-offline-v1",
-        llm_live_enabled=False,
+        llm_provider="mock", llm_model="mock-offline-v1", llm_live_enabled=False,
     )
     svc = RAGGenerationService(
         retrieval_service=ret_svc,  # type: ignore[arg-type]
-        llm_service=LLMService(settings=mock_settings, provider=_CaptureProvider()),
+        llm_service=LLMService(settings=mock_settings, provider=_CaptureMaxOutputProvider(captured_max_output)),
         config=cfg,
     )
-
-    # Succeeds with 1024 output budget when hard ceiling is sufficient
     asyncio.run(
         svc.generate(
             RAGGenerationRequest(query="Summarize Python docs."),
-            purpose=RAGGenerationPurpose.CANDIDATE_RESOURCE,
-            conn=AsyncMock(),
-            hard_token_ceiling=4000,
+            purpose=RAGGenerationPurpose.CANDIDATE_RESOURCE, conn=AsyncMock(), hard_token_ceiling=4000,
         )
     )
     assert captured_max_output == [1024]
 
-    # Fails closed BEFORE provider dispatch if reserved tokens exceed hard ceiling
     with pytest.raises(LLMTokenBudgetExceededError):
         asyncio.run(
             svc.generate(
                 RAGGenerationRequest(query="Summarize Python docs."),
-                purpose=RAGGenerationPurpose.CANDIDATE_RESOURCE,
-                conn=AsyncMock(),
-                hard_token_ceiling=500,
+                purpose=RAGGenerationPurpose.CANDIDATE_RESOURCE, conn=AsyncMock(), hard_token_ceiling=500,
             )
         )
     assert len(captured_max_output) == 1

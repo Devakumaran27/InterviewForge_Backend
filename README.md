@@ -338,3 +338,41 @@ Database Unavailable (`503 Service Unavailable`):
 - **Implemented:** Provider abstraction, async `GeminiLLMProvider` (`gemini-3.5-flash-lite`), `StructuredOutputParser`, versioned `PromptRegistry`, `TokenBudgetManager` / `GenerationQuotaManager` / `RetryManager` / `PersistedCombinedRequestBudget` / `PersistedConsumedAuthorizationRegistry`, `RAGGenerationService`, `app/ai/security/`, `app/ai/evaluation/`, and `read_only_transaction` (`transaction_read_only=on`).
 - **Deferred Live Verification:** Live RAG generation (`rag-live-d1a2dcd91e`) stopped on Gemini HTTP `503`; live structured output, grounding, citation quality, and assessment scoring remain `not_evaluated`.
 - **Closure & Handoff Docs:** `docs/phase_5_completion_report.md`, `docs/phase_5_deferred_live_verification.md`, `docs/phase_5_llm_architecture.md`, `docs/phase_6_handoff.md`.
+
+## Phase 6.1 – Core AI Architecture & Multimodal Design
+
+- **Active Branch:** `feature/core-ai-modules` (branched from `main` at `f4ec435`).
+- **Architecture & Contracts:** `docs/core_ai_architecture.md`, `docs/core_ai_module_contracts.md`, `docs/project_roadmap.md`.
+- **LangChain Plan:** Minimum dependency `langchain-core` wrapping existing `LLMService` / `RAGGenerationService` / `RetrievalService` (`RunnableLambda`, `RunnableSequence`, `@tool`) without duplicating Gemini clients.
+- **Multimodal Modes (Phase 13A):** Designed for Text-to-Text, Voice-to-Text, and Voice-to-Voice via a unified finalized transcript contract (parallel mic capture, VAD + manual fallback, local concept tracking, final evaluation only after completion).
+
+## Phase 6.2 – LangChain Integration & Job Description Analyzer
+
+- **Implemented:** `langchain-core==1.9.4` `RunnableLambda` / `RunnableSequence` adapter over `LLMService` (`app/ai/core/langchain_adapter.py`), `UnifiedCandidateAnswer` contracts (`app/schemas/core_ai.py`), versioned `core_ai.jd_analysis` (`1.0.0`) prompt (`app/ai/prompts/templates/core_ai.py`), and hardened `JobDescriptionAnalyzer` (`app/ai/core/jd_analyzer.py`).
+- **Verification & Docs:** `docs/core_ai_jd_analysis.md`, `scripts/test_core_ai.py`, `tests/test_core_ai_jd_analyzer.py`, `data/reports/core_ai_phase_6_2_report.json`.
+
+## Phase 6 Batch A – Competency Extractor & RAG Question Generator
+
+- **Phase 6.3 (`CompetencyExtractor`):** `app/ai/core/competency_extractor.py` normalizes skills, maps domains, enforces required > preferred weights (normalized to `1.0`), assigns seniority-based difficulty, and reports unsupported skills and coverage warnings.
+- **Phase 6.4 (`InterviewQuestionGenerator`):** `app/ai/core/question_generator.py` retrieves `internal_assessment` questions via `RetrievalService`, enforces rubric linkage and duplicate prevention, supports difficulty fallback and `core_ai.question_generation` (`v1.0.0`) LLM formulation, and projects candidate-safe `CandidateQuestion`.
+- **Verification & Report:** `tests/test_core_ai_competency_extractor.py`, `tests/test_core_ai_question_generator.py`, `tests/test_core_ai_batch_a_integration.py`, `data/reports/core_ai_batch_a_report.json`.
+
+## Phase 6 Batch B – Answer Analyzer, Rubric Evaluator, Knowledge-Gap Analyzer & Adaptive Difficulty Engine
+
+- **Phase 6.5 (`CandidateAnswerAnalyzer`):** `app/ai/core/answer_analyzer.py` evaluates finalized `UnifiedCandidateAnswer` inputs (`text_to_text`, `voice_to_text`, `voice_to_voice`) via `core_ai.answer_analysis` (`v1.0.0`), `PromptRegistry`, `LLMService`, `InputSecurityValidator`, and `OutputSecurityValidator` with strict concept and verbatim evidence-quote grounding.
+- **Phase 6.6 (`RubricEvaluator`):** `app/ai/core/rubric_evaluator.py` deterministically scores validated concept assessments against linked `RubricRecord` criteria, enforces bounds and partial-credit rules, and classifies `strong` (`>= 80`), `moderate` (`50 <= score < 80`), and `weak` (`< 50`) bands.
+- **Phase 6.7 (`KnowledgeGapAnalyzer`):** `app/ai/core/knowledge_gap_analyzer.py` deterministically identifies and prioritizes `missing_knowledge`, `partial_understanding`, and `misconception` gaps without extra LLM calls.
+- **Phase 6.8 (`AdaptiveDifficultyEngine` & `BatchBEvaluationPipeline`):** `app/ai/core/adaptive_difficulty.py` and `app/ai/core/evaluation_pipeline.py` enforce `easy -> medium -> hard` boundaries, competency coverage switching, and the minimum 8 scored rounds gate.
+- **Verification & Demo:** `tests/test_core_ai_answer_analyzer.py`, `tests/test_core_ai_rubric_evaluator.py`, `tests/test_core_ai_knowledge_gap_analyzer.py`, `tests/test_core_ai_adaptive_difficulty.py`, `tests/test_core_ai_batch_b_integration.py`, `scripts/demo_core_ai_batch_b.py`, `data/reports/core_ai_batch_b_report.json`.
+
+## Phase 6 Batch C – Follow-Up Generator, Off-Topic Detector & Decision Explanations
+
+- **Phase 6.9 (`FollowUpQuestionGenerator`):** `app/ai/core/follow_up_generator.py` routes `AdaptiveDifficultyDecision` through `InterviewQuestionGenerator` with duplicate exclusion, rubric linkage, and exhaustion handling.
+- **Phase 6.10 (`OffTopicDetector`):** `app/ai/core/off_topic_detector.py` deterministically redirects `off_topic` / `empty_or_invalid` responses without consuming scored rounds while allowing `explicit_unknown` ("I don't know") to be scored fairly.
+- **Phase 6.11 (`DecisionExplanationGenerator`):** `app/ai/core/decision_explanation.py` produces candidate-safe adaptive decision explanations without exposing reference answers or rubrics.
+- **Phase 6.12 (`BatchBEvaluationPipeline.process_turn`):** `app/ai/core/evaluation_pipeline.py` integrates the complete turn flow (`InterviewTurnResult` and `CandidateSafeTurnProjection`).
+- **Verification & Report:** `tests/test_core_ai_batch_c_integration.py`, `data/reports/core_ai_phase_6_final_report.json`.
+
+## Coding Standards
+
+Every repository-owned Python function and method must contain no more than 100 physical source lines. Run scripts/check_function_length.py before completing every development phase.

@@ -159,6 +159,78 @@ class LLMService:
                 provider=provider.provider_name.value,
             ) from exc
 
+    def _record_failure_metrics(
+        self,
+        *,
+        correlation_id: str,
+        provider: BaseLLMProvider,
+        validated_request: LLMRequest | LLMStructuredRequest,
+        execution_mode: str,
+        schema_label: str | None,
+        is_structured: bool,
+        budget: Any,
+        start: float,
+        exc: Exception,
+    ) -> None:
+        self._record_metrics(
+            GenerationExecutionMetrics(
+                request_id=correlation_id,
+                provider=provider.provider_name.value,
+                model=validated_request.model or provider.model_name,
+                purpose=validated_request.purpose.value,
+                execution_mode=execution_mode,
+                schema_name=schema_label,
+                validation_success=False if is_structured else None,
+                estimated_input_tokens=budget.estimated_input_tokens,
+                reserved_tokens=budget.reserved_tokens,
+                total_execution_latency_ms=round((time.monotonic() - start) * 1000.0, 3),
+                request_budget_consumed=self._request_budget.consumed_external_requests,
+                finish_reason="error",
+                error_category=type(exc).__name__,
+                final_status="failed",
+            )
+        )
+
+    def _record_success_metrics(
+        self,
+        *,
+        correlation_id: str,
+        response: Any,
+        validated_request: LLMRequest | LLMStructuredRequest,
+        execution_mode: str,
+        schema_label: str | None,
+        is_structured: bool,
+        budget: Any,
+        retry_result: Any,
+        start: float,
+    ) -> None:
+        self._record_metrics(
+            GenerationExecutionMetrics(
+                request_id=response.request_id or correlation_id,
+                provider=response.provider.value,
+                model=response.model,
+                purpose=validated_request.purpose.value,
+                execution_mode=execution_mode,
+                schema_name=(getattr(response, "schema_name", None) or schema_label if is_structured else None),
+                validation_success=True if is_structured else None,
+                estimated_input_tokens=budget.estimated_input_tokens,
+                reserved_tokens=budget.reserved_tokens,
+                actual_input_tokens=response.usage.prompt_tokens,
+                actual_output_tokens=response.usage.completion_tokens,
+                actual_total_tokens=response.usage.total_tokens,
+                cached_input_tokens=response.usage.cached_input_tokens,
+                reasoning_tokens=response.usage.reasoning_tokens,
+                quota_wait_seconds=retry_result.total_wait_seconds,
+                provider_latency_ms=response.latency_ms,
+                total_execution_latency_ms=round((time.monotonic() - start) * 1000.0, 3),
+                retry_count=retry_result.retries_performed,
+                request_budget_consumed=self._request_budget.consumed_external_requests,
+                finish_reason=response.finish_reason.value,
+                error_category=None,
+                final_status="completed",
+            )
+        )
+
     async def _execute_pipeline(
         self,
         *,
@@ -170,21 +242,14 @@ class LLMService:
         provider = self._get_provider()
         correlation_id = f"llm-{uuid.uuid4().hex[:12]}"
         start = time.monotonic()
-
         budget = self._token_budget_manager.estimate_budget(
-            validated_request,
-            default_max_output_tokens=self._settings.llm_max_output_tokens,
+            validated_request, default_max_output_tokens=self._settings.llm_max_output_tokens,
         )
         auth = self._execution_guard.authorize(
-            settings=self._settings,
-            provider=provider,
-            quota_config=self._quota_config,
-            quota_manager=self._quota_manager,
-            request_budget=self._request_budget,
+            settings=self._settings, provider=provider, quota_config=self._quota_config,
+            quota_manager=self._quota_manager, request_budget=self._request_budget,
         )
         execution_mode = auth.execution_mode
-        is_external = execution_mode == "live"
-
         attempt_timeout = (
             validated_request.timeout_seconds
             if validated_request.timeout_seconds is not None
@@ -192,111 +257,53 @@ class LLMService:
         )
 
         async def _attempt(effective_timeout: float) -> tuple[Any, LLMUsage | None]:
-            req_for_attempt = validated_request
-            if getattr(provider, "manages_own_timeout", False):
-                req_for_attempt = validated_request.model_copy(
-                    update={"timeout_seconds": effective_timeout}
-                )
+            req_for_attempt = (
+                validated_request.model_copy(update={"timeout_seconds": effective_timeout})
+                if getattr(provider, "manages_own_timeout", False)
+                else validated_request
+            )
             async with self._maybe_acquire_semaphore(provider):
                 coro = (
                     provider.generate_structured(req_for_attempt)  # type: ignore[arg-type]
                     if is_structured
                     else provider.generate_text(req_for_attempt)
                 )
-                resp = await self._execute_with_timeout(
-                    provider, coro, effective_timeout
-                )
+                resp = await self._execute_with_timeout(provider, coro, effective_timeout)
                 return resp, resp.usage
 
         try:
             response, retry_result = await self._retry_manager.execute(
-                request_id=correlation_id,
-                estimated_tokens=budget.reserved_tokens,
-                attempt_timeout_seconds=attempt_timeout,
-                operation=_attempt,
-                quota_manager=self._quota_manager,
-                budget_controller=self._budget_controller,
-                is_external=is_external,
+                request_id=correlation_id, estimated_tokens=budget.reserved_tokens,
+                attempt_timeout_seconds=attempt_timeout, operation=_attempt,
+                quota_manager=self._quota_manager, budget_controller=self._budget_controller,
+                is_external=(execution_mode == "live"),
             )
         except asyncio.CancelledError:
             raise
         except LLMServiceError as exc:
-            total_ms = round((time.monotonic() - start) * 1000.0, 3)
-            self._record_metrics(
-                GenerationExecutionMetrics(
-                    request_id=correlation_id,
-                    provider=provider.provider_name.value,
-                    model=validated_request.model or provider.model_name,
-                    purpose=validated_request.purpose.value,
-                    execution_mode=execution_mode,
-                    schema_name=schema_label,
-                    validation_success=False if is_structured else None,
-                    estimated_input_tokens=budget.estimated_input_tokens,
-                    reserved_tokens=budget.reserved_tokens,
-                    total_execution_latency_ms=total_ms,
-                    request_budget_consumed=self._request_budget.consumed_external_requests,
-                    finish_reason="error",
-                    error_category=type(exc).__name__,
-                    final_status="failed",
-                )
+            self._record_failure_metrics(
+                correlation_id=correlation_id, provider=provider, validated_request=validated_request,
+                execution_mode=execution_mode, schema_label=schema_label, is_structured=is_structured,
+                budget=budget, start=start, exc=exc,
             )
             raise
         except Exception as exc:
-            total_ms = round((time.monotonic() - start) * 1000.0, 3)
             wrapped = LLMServiceError(
                 f"Unexpected LLMService failure: {type(exc).__name__}.",
                 provider=provider.provider_name.value,
             )
-            self._record_metrics(
-                GenerationExecutionMetrics(
-                    request_id=correlation_id,
-                    provider=provider.provider_name.value,
-                    model=validated_request.model or provider.model_name,
-                    purpose=validated_request.purpose.value,
-                    execution_mode=execution_mode,
-                    schema_name=schema_label,
-                    validation_success=False if is_structured else None,
-                    estimated_input_tokens=budget.estimated_input_tokens,
-                    reserved_tokens=budget.reserved_tokens,
-                    total_execution_latency_ms=total_ms,
-                    request_budget_consumed=self._request_budget.consumed_external_requests,
-                    finish_reason="error",
-                    error_category=type(wrapped).__name__,
-                    final_status="failed",
-                )
+            self._record_failure_metrics(
+                correlation_id=correlation_id, provider=provider, validated_request=validated_request,
+                execution_mode=execution_mode, schema_label=schema_label, is_structured=is_structured,
+                budget=budget, start=start, exc=wrapped,
             )
             raise wrapped from exc
 
-        total_ms = round((time.monotonic() - start) * 1000.0, 3)
-        metrics = GenerationExecutionMetrics(
-            request_id=response.request_id or correlation_id,
-            provider=response.provider.value,
-            model=response.model,
-            purpose=validated_request.purpose.value,
-            execution_mode=execution_mode,
-            schema_name=(
-                getattr(response, "schema_name", None) or schema_label
-                if is_structured
-                else None
-            ),
-            validation_success=True if is_structured else None,
-            estimated_input_tokens=budget.estimated_input_tokens,
-            reserved_tokens=budget.reserved_tokens,
-            actual_input_tokens=response.usage.prompt_tokens,
-            actual_output_tokens=response.usage.completion_tokens,
-            actual_total_tokens=response.usage.total_tokens,
-            cached_input_tokens=response.usage.cached_input_tokens,
-            reasoning_tokens=response.usage.reasoning_tokens,
-            quota_wait_seconds=retry_result.total_wait_seconds,
-            provider_latency_ms=response.latency_ms,
-            total_execution_latency_ms=total_ms,
-            retry_count=retry_result.retries_performed,
-            request_budget_consumed=self._request_budget.consumed_external_requests,
-            finish_reason=response.finish_reason.value,
-            error_category=None,
-            final_status="completed",
+        self._record_success_metrics(
+            correlation_id=correlation_id, response=response, validated_request=validated_request,
+            execution_mode=execution_mode, schema_label=schema_label, is_structured=is_structured,
+            budget=budget, retry_result=retry_result, start=start,
         )
-        self._record_metrics(metrics)
         return response
 
     def _record_metrics(self, metrics: GenerationExecutionMetrics) -> None:

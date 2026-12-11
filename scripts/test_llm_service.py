@@ -90,161 +90,165 @@ class _MockSDKClient:
         return result
 
 
-async def run_offline_scenarios() -> dict[str, Any]:
-    counter = {"mocked_sdk_invocations": 0}
-    scenarios: list[dict[str, Any]] = []
-    error_classification: dict[str, str] = {}
-
-    async def _run_case(name: str, fn: Any) -> None:
-        try:
-            detail = await fn()
-            scenarios.append({"name": name, "passed": True, "detail": detail})
-        except Exception as exc:  # pragma: no cover - defensive report capture
-            scenarios.append(
-                {"name": name, "passed": False, "detail": f"{type(exc).__name__}: {exc}"}
-            )
-
-    req = LLMRequest(
+def _build_default_test_request() -> LLMRequest:
+    return LLMRequest(
         system_instruction="Synthetic verification system instruction.",
         messages=[LLMMessage(role=LLMMessageRole.USER, content="Synthetic test prompt.")],
         purpose=LLMGenerationPurpose.GENERAL,
     )
 
-    # 1. Successful text response
-    async def _case_success() -> str:
-        provider = GeminiLLMProvider(
-            _make_settings(),
-            mock_sdk_client=_MockSDKClient(lambda _kw: _make_sdk_response(), counter),
-            is_test_mock_client=True,
-        )
-        async with LLMService(_make_settings(), provider=provider) as svc:
-            resp = await svc.generate_text(req)
-            assert resp.content == "Synthetic offline response."
-            assert resp.usage.total_tokens == 23
-            return f"finish_reason={resp.finish_reason.value}, mocked_latency_ms={resp.latency_ms}"
 
-    # 2. Missing usage metadata
-    async def _case_missing_usage() -> str:
-        provider = GeminiLLMProvider(
-            _make_settings(),
-            mock_sdk_client=_MockSDKClient(
-                lambda _kw: _make_sdk_response(with_usage=False), counter
-            ),
-            is_test_mock_client=True,
-        )
-        resp = await provider.generate_text(req)
-        assert resp.usage.prompt_tokens is None
-        assert resp.usage.total_tokens is None
-        return "missing usage preserved as None"
+async def _case_success(req: LLMRequest, counter: dict[str, int], _err: dict[str, str]) -> str:
+    provider = GeminiLLMProvider(
+        _make_settings(),
+        mock_sdk_client=_MockSDKClient(lambda _kw: _make_sdk_response(), counter),
+        is_test_mock_client=True,
+    )
+    async with LLMService(_make_settings(), provider=provider) as svc:
+        resp = await svc.generate_text(req)
+        assert resp.content == "Synthetic offline response."
+        assert resp.usage.total_tokens == 23
+        return f"finish_reason={resp.finish_reason.value}, mocked_latency_ms={resp.latency_ms}"
 
-    # 3. Rate-limit failure
-    async def _case_rate_limit() -> str:
-        def _raise(_kw: Any) -> None:
-            raise genai_errors.APIError(
-                code=429,
-                response_json={"error": {"message": "Rate limit exceeded"}},
+
+async def _case_missing_usage(req: LLMRequest, counter: dict[str, int], _err: dict[str, str]) -> str:
+    provider = GeminiLLMProvider(
+        _make_settings(),
+        mock_sdk_client=_MockSDKClient(
+            lambda _kw: _make_sdk_response(with_usage=False), counter
+        ),
+        is_test_mock_client=True,
+    )
+    resp = await provider.generate_text(req)
+    assert resp.usage.prompt_tokens is None
+    assert resp.usage.total_tokens is None
+    return "missing usage preserved as None"
+
+
+async def _case_rate_limit(req: LLMRequest, counter: dict[str, int], error_classification: dict[str, str]) -> str:
+    def _raise(_kw: Any) -> None:
+        raise genai_errors.APIError(
+            code=429,
+            response_json={"error": {"message": "Rate limit exceeded"}},
+        )
+
+    provider = GeminiLLMProvider(
+        _make_settings(),
+        mock_sdk_client=_MockSDKClient(_raise, counter),
+        is_test_mock_client=True,
+    )
+    try:
+        await provider.generate_text(req)
+    except LLMRateLimitError as exc:
+        error_classification["http_429_rate_limit"] = type(exc).__name__
+        assert exc.retryable is True
+        return "classified as LLMRateLimitError (retryable=True)"
+    raise AssertionError("Expected LLMRateLimitError")
+
+
+async def _case_timeout(req: LLMRequest, counter: dict[str, int], error_classification: dict[str, str]) -> str:
+    async def _slow(_kw: Any) -> Any:
+        await asyncio.sleep(0.3)
+        return _make_sdk_response()
+
+    provider = GeminiLLMProvider(
+        _make_settings(llm_timeout_seconds=0.03),
+        mock_sdk_client=_MockSDKClient(_slow, counter),
+        is_test_mock_client=True,
+    )
+    try:
+        await provider.generate_text(req)
+    except LLMTimeoutError as exc:
+        error_classification["timeout"] = type(exc).__name__
+        assert exc.retryable is True
+        return "classified as LLMTimeoutError (retryable=True)"
+    raise AssertionError("Expected LLMTimeoutError")
+
+
+async def _case_http_503(req: LLMRequest, counter: dict[str, int], error_classification: dict[str, str]) -> str:
+    def _raise(_kw: Any) -> None:
+        raise genai_errors.APIError(
+            code=503,
+            response_json={"error": {"message": "Service unavailable"}},
+        )
+
+    provider = GeminiLLMProvider(
+        _make_settings(),
+        mock_sdk_client=_MockSDKClient(_raise, counter),
+        is_test_mock_client=True,
+    )
+    try:
+        await provider.generate_text(req)
+    except LLMTransientError as exc:
+        error_classification["http_503"] = type(exc).__name__
+        assert exc.retryable is True
+        return "classified as LLMTransientError (retryable=True)"
+    raise AssertionError("Expected LLMTransientError")
+
+
+async def _case_safety(req: LLMRequest, counter: dict[str, int], error_classification: dict[str, str]) -> str:
+    provider = GeminiLLMProvider(
+        _make_settings(),
+        mock_sdk_client=_MockSDKClient(
+            lambda _kw: _make_sdk_response(finish_reason="SAFETY"), counter
+        ),
+        is_test_mock_client=True,
+    )
+    try:
+        await provider.generate_text(req)
+    except LLMContentFilteredError as exc:
+        error_classification["safety_refusal"] = type(exc).__name__
+        assert exc.retryable is False
+        return "classified as LLMContentFilteredError (retryable=False)"
+    raise AssertionError("Expected LLMContentFilteredError")
+
+
+async def _case_live_disabled(req: LLMRequest, _counter: dict[str, int], error_classification: dict[str, str]) -> str:
+    provider = GeminiLLMProvider(_make_settings(llm_live_enabled=False))
+    try:
+        await provider.generate_text(req)
+    except LLMLiveDisabledError as exc:
+        error_classification["live_disabled"] = type(exc).__name__
+        return "fail-closed LLMLiveDisabledError raised before SDK init"
+    raise AssertionError("Expected LLMLiveDisabledError")
+
+
+async def _case_cleanup(req: LLMRequest, _counter: dict[str, int], _err: dict[str, str]) -> str:
+    provider = GeminiLLMProvider(_make_settings())
+    await provider.close()
+    await provider.close()
+    assert provider.is_closed is True
+    try:
+        await provider.generate_text(req)
+    except LLMConfigurationError:
+        return "idempotent close() and post-close rejection verified"
+    raise AssertionError("Expected LLMConfigurationError after close")
+
+
+async def run_offline_scenarios() -> dict[str, Any]:
+    counter = {"mocked_sdk_invocations": 0}
+    scenarios: list[dict[str, Any]] = []
+    error_classification: dict[str, str] = {}
+    req = _build_default_test_request()
+
+    cases = [
+        ("successful_text_response", _case_success),
+        ("missing_usage_metadata", _case_missing_usage),
+        ("rate_limit_failure", _case_rate_limit),
+        ("timeout_failure", _case_timeout),
+        ("provider_http_503_failure", _case_http_503),
+        ("safety_refusal", _case_safety),
+        ("disabled_live_execution", _case_live_disabled),
+        ("resource_cleanup", _case_cleanup),
+    ]
+    for name, fn in cases:
+        try:
+            detail = await fn(req, counter, error_classification)
+            scenarios.append({"name": name, "passed": True, "detail": detail})
+        except Exception as exc:  # pragma: no cover - defensive report capture
+            scenarios.append(
+                {"name": name, "passed": False, "detail": f"{type(exc).__name__}: {exc}"}
             )
-
-        provider = GeminiLLMProvider(
-            _make_settings(),
-            mock_sdk_client=_MockSDKClient(_raise, counter),
-            is_test_mock_client=True,
-        )
-        try:
-            await provider.generate_text(req)
-        except LLMRateLimitError as exc:
-            error_classification["http_429_rate_limit"] = type(exc).__name__
-            assert exc.retryable is True
-            return "classified as LLMRateLimitError (retryable=True)"
-        raise AssertionError("Expected LLMRateLimitError")
-
-    # 4. Timeout failure
-    async def _case_timeout() -> str:
-        async def _slow(_kw: Any) -> Any:
-            await asyncio.sleep(0.3)
-            return _make_sdk_response()
-
-        provider = GeminiLLMProvider(
-            _make_settings(llm_timeout_seconds=0.03),
-            mock_sdk_client=_MockSDKClient(_slow, counter),
-            is_test_mock_client=True,
-        )
-        try:
-            await provider.generate_text(req)
-        except LLMTimeoutError as exc:
-            error_classification["timeout"] = type(exc).__name__
-            assert exc.retryable is True
-            return "classified as LLMTimeoutError (retryable=True)"
-        raise AssertionError("Expected LLMTimeoutError")
-
-    # 5. Provider HTTP 503 failure
-    async def _case_http_503() -> str:
-        def _raise(_kw: Any) -> None:
-            raise genai_errors.APIError(
-                code=503,
-                response_json={"error": {"message": "Service unavailable"}},
-            )
-
-        provider = GeminiLLMProvider(
-            _make_settings(),
-            mock_sdk_client=_MockSDKClient(_raise, counter),
-            is_test_mock_client=True,
-        )
-        try:
-            await provider.generate_text(req)
-        except LLMTransientError as exc:
-            error_classification["http_503"] = type(exc).__name__
-            assert exc.retryable is True
-            return "classified as LLMTransientError (retryable=True)"
-        raise AssertionError("Expected LLMTransientError")
-
-    # 6. Safety refusal
-    async def _case_safety() -> str:
-        provider = GeminiLLMProvider(
-            _make_settings(),
-            mock_sdk_client=_MockSDKClient(
-                lambda _kw: _make_sdk_response(finish_reason="SAFETY"), counter
-            ),
-            is_test_mock_client=True,
-        )
-        try:
-            await provider.generate_text(req)
-        except LLMContentFilteredError as exc:
-            error_classification["safety_refusal"] = type(exc).__name__
-            assert exc.retryable is False
-            return "classified as LLMContentFilteredError (retryable=False)"
-        raise AssertionError("Expected LLMContentFilteredError")
-
-    # 7. Disabled live execution
-    async def _case_live_disabled() -> str:
-        provider = GeminiLLMProvider(_make_settings(llm_live_enabled=False))
-        try:
-            await provider.generate_text(req)
-        except LLMLiveDisabledError as exc:
-            error_classification["live_disabled"] = type(exc).__name__
-            return "fail-closed LLMLiveDisabledError raised before SDK init"
-        raise AssertionError("Expected LLMLiveDisabledError")
-
-    # 8. Resource cleanup
-    async def _case_cleanup() -> str:
-        provider = GeminiLLMProvider(_make_settings())
-        await provider.close()
-        await provider.close()
-        assert provider.is_closed is True
-        try:
-            await provider.generate_text(req)
-        except LLMConfigurationError:
-            return "idempotent close() and post-close rejection verified"
-        raise AssertionError("Expected LLMConfigurationError after close")
-
-    await _run_case("successful_text_response", _case_success)
-    await _run_case("missing_usage_metadata", _case_missing_usage)
-    await _run_case("rate_limit_failure", _case_rate_limit)
-    await _run_case("timeout_failure", _case_timeout)
-    await _run_case("provider_http_503_failure", _case_http_503)
-    await _run_case("safety_refusal", _case_safety)
-    await _run_case("disabled_live_execution", _case_live_disabled)
-    await _run_case("resource_cleanup", _case_cleanup)
 
     passed_count = sum(1 for s in scenarios if s["passed"])
     failed_count = len(scenarios) - passed_count

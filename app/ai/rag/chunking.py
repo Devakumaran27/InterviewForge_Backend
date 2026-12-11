@@ -169,6 +169,50 @@ class DocumentChunker:
         spans.append((span_start, span_end))
         return spans
 
+    def _build_chunk_record(
+        self,
+        doc: DocumentRecord,
+        *,
+        chunk_index: int,
+        total_chunks: int,
+        content: str,
+        embedding_text: str,
+        token_count: int,
+        char_start: int,
+        char_end: int,
+        injected_prefix: str,
+        strategy: str,
+    ) -> dict[str, Any]:
+        chunk = ChunkRecord(
+            chunk_id=f"{doc.document_id}_c{chunk_index:03d}",
+            document_id=doc.document_id,
+            source_record_id=doc.source_record_id,
+            document_type=doc.document_type,
+            chunk_index=chunk_index,
+            total_chunks=total_chunks,
+            content=content,
+            embedding_text=embedding_text,
+            token_count=token_count,
+            token_count_method=self.token_counter.method_name,
+            char_start=char_start,
+            char_end=char_end,
+            injected_context_prefix=injected_prefix,
+            domain=doc.domain,
+            skill=doc.skill,
+            difficulty=doc.difficulty,
+            role_tags=doc.role_tags,
+            source=doc.source,
+            review_status=doc.review_status,
+            visibility=doc.visibility,
+            contains_reference_answer=doc.contains_reference_answer,
+            content_hash=compute_sha256(content),
+            embedding_text_hash=compute_sha256(embedding_text),
+            parent_document_hash=doc.content_hash,
+            chunking_strategy=strategy,
+            schema_version=SCHEMA_VERSION,
+        )
+        return chunk.model_dump(mode="json")
+
     def chunk_document(self, raw_doc: dict[str, Any]) -> tuple[list[dict[str, Any]], bool]:
         """Chunk one DocumentRecord atomically or via structure-aware fallback splitting."""
         doc = DocumentRecord.model_validate(raw_doc)
@@ -178,40 +222,22 @@ class DocumentChunker:
 
         if total_tokens <= self.soft_max_chunk_tokens:
             emb_text = self.build_embedding_text(doc_dict)
-            chunk = ChunkRecord(
-                chunk_id=f"{doc.document_id}_c000",
-                document_id=doc.document_id,
-                source_record_id=doc.source_record_id,
-                document_type=doc.document_type,
+            atomic = self._build_chunk_record(
+                doc,
                 chunk_index=0,
                 total_chunks=1,
                 content=content,
                 embedding_text=emb_text,
                 token_count=max(1, total_tokens),
-                token_count_method=self.token_counter.method_name,
                 char_start=0,
                 char_end=len(content),
-                injected_context_prefix="",
-                domain=doc.domain,
-                skill=doc.skill,
-                difficulty=doc.difficulty,
-                role_tags=doc.role_tags,
-                source=doc.source,
-                review_status=doc.review_status,
-                visibility=doc.visibility,
-                contains_reference_answer=doc.contains_reference_answer,
-                content_hash=compute_sha256(content),
-                embedding_text_hash=compute_sha256(emb_text),
-                parent_document_hash=doc.content_hash,
-                chunking_strategy="atomic_record",
-                schema_version=SCHEMA_VERSION,
+                injected_prefix="",
+                strategy="atomic_record",
             )
-            return [chunk.model_dump(mode="json")], False
+            return [atomic], False
 
-        # Oversized document -> structure-aware fallback splitting
         spans = self._fallback_split_spans(content)
         oversized_unsplit = len(spans) == 1 and total_tokens > self.soft_max_chunk_tokens
-
         chunks: list[dict[str, Any]] = []
         total_chunks = len(spans)
         prev_tail = ""
@@ -220,7 +246,6 @@ class DocumentChunker:
             raw_slice = content[char_start:char_end].strip()
             if not raw_slice:
                 continue
-
             prefix_parts: list[str] = []
             if idx > 0:
                 prefix_parts.append(f"[Context: {doc.title} | {doc.domain}/{doc.skill}]")
@@ -228,46 +253,27 @@ class DocumentChunker:
                     prefix_parts.append(f"[Overlap: {prev_tail}]")
             injected_prefix = ("\n".join(prefix_parts) + "\n\n") if prefix_parts else ""
             chunk_content = f"{injected_prefix}{raw_slice}".strip()
-
             first_line = raw_slice.splitlines()[0].lstrip("# ").strip()[:80]
             emb_text = self.build_embedding_text(doc_dict, slice_hint=first_line if total_chunks > 1 else "")
             tok_count = max(1, self.token_counter.count_tokens(chunk_content))
-
-            chunk = ChunkRecord(
-                chunk_id=f"{doc.document_id}_c{idx:03d}",
-                document_id=doc.document_id,
-                source_record_id=doc.source_record_id,
-                document_type=doc.document_type,
-                chunk_index=idx,
-                total_chunks=total_chunks,
-                content=chunk_content,
-                embedding_text=emb_text,
-                token_count=tok_count,
-                token_count_method=self.token_counter.method_name,
-                char_start=char_start,
-                char_end=char_end,
-                injected_context_prefix=injected_prefix,
-                domain=doc.domain,
-                skill=doc.skill,
-                difficulty=doc.difficulty,
-                role_tags=doc.role_tags,
-                source=doc.source,
-                review_status=doc.review_status,
-                visibility=doc.visibility,
-                contains_reference_answer=doc.contains_reference_answer,
-                content_hash=compute_sha256(chunk_content),
-                embedding_text_hash=compute_sha256(emb_text),
-                parent_document_hash=doc.content_hash,
-                chunking_strategy="structure_aware_fallback" if total_chunks > 1 else "atomic_record",
-                schema_version=SCHEMA_VERSION,
+            chunks.append(
+                self._build_chunk_record(
+                    doc,
+                    chunk_index=idx,
+                    total_chunks=total_chunks,
+                    content=chunk_content,
+                    embedding_text=emb_text,
+                    token_count=tok_count,
+                    char_start=char_start,
+                    char_end=char_end,
+                    injected_prefix=injected_prefix,
+                    strategy="structure_aware_fallback" if total_chunks > 1 else "atomic_record",
+                )
             )
-            chunks.append(chunk.model_dump(mode="json"))
-
             if self.fallback_overlap_tokens > 0:
-                clean_for_overlap = raw_slice.replace("```", "")
-                words = clean_for_overlap.split()
-                overlap_word_cap = max(1, min(len(words), self.fallback_overlap_tokens))
-                prev_tail = " ".join(words[-overlap_word_cap:]) if words else ""
+                words = raw_slice.replace("```", "").split()
+                cap = max(1, min(len(words), self.fallback_overlap_tokens))
+                prev_tail = " ".join(words[-cap:]) if words else ""
 
         return chunks, oversized_unsplit
 
