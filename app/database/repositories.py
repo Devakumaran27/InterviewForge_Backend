@@ -154,6 +154,38 @@ class CatalogRepository:
                 )
             return list(await cur.fetchall())
 
+    @staticmethod
+    async def get_rubric_by_question(
+        conn: AsyncConnection,
+        question_id: str,
+        rubric_id: str | None = None,
+    ) -> dict[str, Any] | None:
+        """Read-only lookup of an internal evaluation rubric linked to a question."""
+        async with conn.cursor(row_factory=dict_row) as cur:
+            if rubric_id:
+                await cur.execute(
+                    """
+                    SELECT rubric_id, question_id, criteria, maximum_score, requires_human_review
+                    FROM interviewforge.evaluation_rubrics
+                    WHERE question_id = %s AND rubric_id = %s
+                    LIMIT 1;
+                    """,
+                    (question_id, rubric_id),
+                )
+            else:
+                await cur.execute(
+                    """
+                    SELECT rubric_id, question_id, criteria, maximum_score, requires_human_review
+                    FROM interviewforge.evaluation_rubrics
+                    WHERE question_id = %s
+                    ORDER BY rubric_id
+                    LIMIT 1;
+                    """,
+                    (question_id,),
+                )
+            row = await cur.fetchone()
+            return dict(row) if row is not None else None
+
 
 class RAGStorageRepository:
     """Parameterized async repository for rag_documents and rag_chunks."""

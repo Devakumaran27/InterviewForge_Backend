@@ -1,11 +1,16 @@
 # Environment
 .env
+.env.*
+!.env.example
 .venv/
+venv/
 
 # Python cache
 __pycache__/
-*.pyc
+*.py[cod]
 .pytest_cache/
+.mypy_cache/
+.ruff_cache/
 
 # Logs and temporary files
 *.log
@@ -28,3 +33,8 @@ data/embeddings/**/*.npy
 
 # Historical live authorization drafts
 /evaluation/*authorization_plan.draft.json
+
+# Private speech, transcripts, and local n8n state
+/data/audio/
+/data/transcripts/
+/data/n8n/

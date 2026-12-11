@@ -373,6 +373,12 @@ Database Unavailable (`503 Service Unavailable`):
 - **Phase 6.12 (`BatchBEvaluationPipeline.process_turn`):** `app/ai/core/evaluation_pipeline.py` integrates the complete turn flow (`InterviewTurnResult` and `CandidateSafeTurnProjection`).
 - **Verification & Report:** `tests/test_core_ai_batch_c_integration.py`, `data/reports/core_ai_phase_6_final_report.json`.
 
+## Phase 7 – FastMCP Server & Assessment Tools
+
+- **Server & Tools (`app/mcp/`):** `InterviewForge AI MCP Server` (`fastmcp==4.2.8`, local `stdio` transport) exposing `search_questions`, `get_rubric`, `calculate_score`, `check_duplicate_question`, `analyze_skill_gap`, and `recommend_resources` (`app/schemas/mcp_tools.py`).
+- **Entry Point & Docs:** `scripts/run_mcp_server.py`, `docs/mcp_integration.md`.
+- **Verification & Report:** `tests/test_mcp_integration.py` (4 protocol-level FastMCP client tests), `data/reports/mcp_phase_7_report.json`.
+
 ## Coding Standards
 
 Every repository-owned Python function and method must contain no more than 100 physical source lines. Run scripts/check_function_length.py before completing every development phase.

@@ -17,10 +17,10 @@ def test_boundary_line_counts_and_async_methods(tmp_path: Path) -> None:
     (tmp_path / "sample.py").write_text(
         "\n\n".join(
             [
-                _make_func("f_99", 99),
-                _make_func("f_100", 100),
-                _make_func("f_101", 101),
-                _make_func("af_101", 101, is_async=True),
+                _make_func("f_59", 59),
+                _make_func("f_60", 60),
+                _make_func("f_61", 61),
+                _make_func("af_61", 61, is_async=True),
             ]
         )
         + "\n",
@@ -31,13 +31,13 @@ def test_boundary_line_counts_and_async_methods(tmp_path: Path) -> None:
     assert len(all_funcs) == 4
     assert errors == []
     assert [(v.qualified_name, v.length) for v in violations] == [
-        ("f_101", 101),
-        ("af_101", 101),
+        ("f_61", 61),
+        ("af_61", 61),
     ]
 
 
 def test_class_methods_nested_functions_and_excluded_dirs(tmp_path: Path) -> None:
-    nested_body = "\n".join(["            y = 1" for _ in range(99)])
+    nested_body = "\n".join(["            y = 1" for _ in range(59)])
     (tmp_path / "mod.py").write_text(
         "class Outer:\n"
         "    def method(self) -> int:\n"
@@ -50,14 +50,14 @@ def test_class_methods_nested_functions_and_excluded_dirs(tmp_path: Path) -> Non
     for excluded in (".venv", ".git", "__pycache__", ".pytest_cache"):
         d = tmp_path / excluded
         d.mkdir()
-        (d / "ignored.py").write_text(_make_func("too_long", 120) + "\n", encoding="utf-8")
+        (d / "ignored.py").write_text(_make_func("too_long", 75) + "\n", encoding="utf-8")
 
     files, all_funcs, violations, errors = audit_directory(tmp_path)
     assert files == 1
     assert errors == []
     assert [(v.qualified_name, v.length) for v in violations] == [
-        ("Outer.method", 103),
-        ("Outer.method.inner", 101),
+        ("Outer.method", 63),
+        ("Outer.method.inner", 61),
     ]
     assert main([str(tmp_path)]) == 1
 

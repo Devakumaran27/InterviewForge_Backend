@@ -1,4 +1,4 @@
-"""AST-based repository audit enforcing <= 100 physical lines per Python function/method."""
+"""AST-based repository audit enforcing <= 60 physical lines per Python function/method."""
 
 from __future__ import annotations
 
@@ -7,7 +7,7 @@ from dataclasses import dataclass
 from pathlib import Path
 import sys
 
-MAX_FUNCTION_LINES = 100
+MAX_FUNCTION_LINES = 60
 EXCLUDED_DIRS = frozenset({".venv", ".git", "__pycache__", ".pytest_cache", "node_modules"})
 
 
