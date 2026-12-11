@@ -60,7 +60,7 @@ def _test_settings() -> Settings:
     return Settings(
         _env_file=None,
         database_url="postgresql://user:pass@localhost:5432/db",
-        gemini_api_key="AIzaTestDummyKey12345678901234567890",
+        gemini_api_key="offline-test-key-not-real",
     )
 
 

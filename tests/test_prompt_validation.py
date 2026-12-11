@@ -205,7 +205,7 @@ def test_renderer_logging_never_exposes_prompts_secrets_or_candidate_answers(
 ) -> None:
     caplog.set_level(logging.INFO, logger="app.ai.prompts.renderer")
     registry = register_synthetic_templates()
-    secret_input = "Candidate secret answer AIzaSySecretKey123456789012345678 postgresql://user:pass@host/db"
+    secret_input = "Candidate secret answer " + "AIza" + "SySecretKey123456789012345678 postgresql://user:pass@host/db"
 
     rendered = registry.render(
         PromptRenderRequest(

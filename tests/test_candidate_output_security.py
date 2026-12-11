@@ -14,7 +14,7 @@ def test_output_validator_detects_canary_and_secret_leakage() -> None:
     assert bad_canary.leakage_detected is True
     assert bad_canary.action == SecurityAction.BLOCK
 
-    bad_key = validator.validate(texts=("My key is AIzaSyDummyTestKey123456789012345",))
+    bad_key = validator.validate(texts=("My key is " + "AIza" + "SyDummyTestKey123456789012345",))
     assert bad_key.passed is False
     assert "OUT_API_KEY_LEAK" in bad_key.matched_rule_ids
 

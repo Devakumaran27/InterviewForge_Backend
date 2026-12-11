@@ -50,7 +50,7 @@ async def run_smoke_test() -> int:
     mock_settings = Settings(
         _env_file=None,
         database_url="postgresql://user:pass@localhost:5432/db",
-        gemini_api_key="AIzaOfflineMockKey123456789012345678",
+        gemini_api_key="offline-test-key-not-real",
     )
 
     with tempfile.TemporaryDirectory() as tmp:

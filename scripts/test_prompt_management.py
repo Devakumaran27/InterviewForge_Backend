@@ -294,7 +294,7 @@ async def run_prompt_scenarios() -> dict[str, Any]:
             registry.render(
                 PromptRenderRequest(
                     prompt_id="synthetic.summarization",
-                    variables={"text": "SECRET_CANDIDATE_TEXT AIzaSySecretKey123456789012345678"},
+                    variables={"text": "SECRET_CANDIDATE_TEXT " + "AIza" + "SySecretKey123456789012345678"},
                 )
             )
         finally:

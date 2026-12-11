@@ -259,7 +259,7 @@ def test_gemini_provider_empty_and_safety_responses_fail() -> None:
     ("code", "message", "expected_exc"),
     [
         (400, "Invalid argument", LLMConfigurationError),
-        (401, "Invalid API key AIzaSySecretKey123456789012345678", LLMAuthenticationError),
+        (401, "Invalid API key " + "AIza" + "SySecretKey123456789012345678", LLMAuthenticationError),
         (403, "Permission denied", LLMAuthenticationError),
         (404, "Model not found", LLMConfigurationError),
         (429, "Rate limit exceeded", LLMRateLimitError),

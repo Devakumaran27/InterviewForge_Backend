@@ -48,7 +48,7 @@ from app.services.rag_generation_service import RAGGenerationService
 def _settings() -> Settings:
     return Settings(
         database_url="postgresql://user:pass@localhost:5432/interviewforge",
-        gemini_api_key="AIzaSyFakeTestKeyForUnitTestsOnly1234567890",
+        gemini_api_key="offline-test-key-not-real",
         llm_provider="gemini",
         llm_model="gemini-3.5-flash-lite",
         llm_live_enabled=False,
