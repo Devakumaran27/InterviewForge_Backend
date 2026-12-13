@@ -18,6 +18,7 @@
 - Read AGENT.md and SKILLS.md before every phase. Inspect actual source and package metadata before coding. Backend first; frontend in a separate repository.
 - Start from synchronized main on a feature branch. Implement, run targeted tests, full regression, function audit, pip check and git diff --check. Review staged files and reports for secrets.
 - Stop for user approval before commit/push; open PR, review, squash merge, delete remote branch, sync main, verify tree equality before deleting local branch. Preserve existing documentation stash unless separately approved.
+- **Phase 13B — Manual Backend Acceptance Testing (Mandatory Gate):** After completing Phase 12, Phase 13 (n8n), and Phase 13A (speech), the project owner must personally test the entire backend (REST APIs, AI interview workflow, RAG retrieval, 6 MCP tools, PostgreSQL persistence, restart recovery, n8n workflow/fallback, text-to-text, voice-to-text, voice-to-voice, parallel listening, JSON assessment, PDF download/visual inspection, and security/error handling) before initializing the frontend repository or starting Streamlit development.
 - Report actual results, changed files, blockers and deferred checks. Do not claim live or production readiness from mocked tests.
 
 ## Current transition

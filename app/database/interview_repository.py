@@ -133,30 +133,29 @@ class PostgresInterviewRepository:
         *,
         timeout_seconds: float = 10.0,
     ) -> AsyncIterator[None]:
-        """Acquire a durable session-level PostgreSQL advisory lock for an interview."""
+        """Acquire a durable session-level PostgreSQL advisory lock without holding pool connections while waiting."""
         deadline = asyncio.get_running_loop().time() + timeout_seconds
-        async with self._conn_provider() as conn:
-            acquired = False
-            try:
-                while not acquired:
-                    async with conn.cursor() as cur:
-                        await cur.execute(
-                            "SELECT pg_try_advisory_lock(hashtextextended(%s, 0));",
-                            (interview_id,),
-                        )
-                        row = await cur.fetchone()
-                        acquired = bool(row and row[0])
-                    if acquired:
-                        break
-                    if asyncio.get_running_loop().time() >= deadline:
-                        raise InterviewLockTimeoutError(
-                            f"Timed out waiting for interview lock '{interview_id}'."
-                        )
-                    await asyncio.sleep(0.05)
-                yield
-            finally:
+        while True:
+            async with self._conn_provider() as conn:
+                acquired = await _try_lock_once(conn, interview_id)
                 if acquired:
-                    await _release_lock_safe(conn, interview_id)
+                    try:
+                        yield
+                    finally:
+                        await _release_lock_safe(conn, interview_id)
+                    return
+            if asyncio.get_running_loop().time() >= deadline:
+                raise InterviewLockTimeoutError(
+                    f"Timed out waiting for interview lock '{interview_id}'."
+                )
+            await asyncio.sleep(0.05)
+
+
+async def _try_lock_once(conn: AsyncConnection, interview_id: str) -> bool:
+    async with conn.cursor() as cur:
+        await cur.execute("SELECT pg_try_advisory_lock(hashtextextended(%s, 0));", (interview_id,))
+        row = await cur.fetchone()
+        return bool(row and row[0])
 
 
 async def _release_lock_safe(conn: AsyncConnection, interview_id: str) -> None:
