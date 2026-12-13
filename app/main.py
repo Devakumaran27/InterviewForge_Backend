@@ -17,6 +17,7 @@ from app.database.connection import close_db_pool, get_db_connection, init_db_po
 from app.services.interview_access_service import InterviewAccessService
 from app.services.interview_recovery_service import PersistenceRepositories
 from app.services.interview_workflow_service import InterviewWorkflowService
+from app.services.pdf_report_service import PDFReportService
 
 logger = logging.getLogger(__name__)
 
@@ -37,6 +38,7 @@ async def _init_interview_runtime(app_instance: FastAPI) -> None:
         app_instance.state.persistence_repos = repos
         app_instance.state.interview_access_service = InterviewAccessService(settings)
         app_instance.state.interview_workflow_service = svc
+        app_instance.state.pdf_report_service = PDFReportService()
     except Exception:  # noqa: BLE001
         await ckpt_mgr.close()
         logger.error("Interview runtime initialization failed; persistent checkpointer unavailable.")
@@ -56,6 +58,9 @@ async def lifespan(app_instance: FastAPI) -> AsyncIterator[None]:
         svc = getattr(app_instance.state, "interview_workflow_service", None)
         if svc is not None:
             await svc.close()
+        pdf_svc = getattr(app_instance.state, "pdf_report_service", None)
+        if pdf_svc is not None:
+            pdf_svc.close()
         ckpt = getattr(app_instance.state, "checkpoint_manager", None)
         if ckpt is not None:
             await ckpt.close()

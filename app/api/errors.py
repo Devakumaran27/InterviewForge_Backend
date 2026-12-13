@@ -24,6 +24,7 @@ from app.schemas.interview import (
 )
 from app.schemas.interview_api import APIErrorResponse
 from app.services.interview_access_service import AuthenticationError, AuthorizationError
+from app.services.pdf_report_service import PDFRenderError
 
 logger = logging.getLogger(__name__)
 
@@ -71,6 +72,9 @@ def map_exception_to_http(exc: Exception, request_id: str) -> JSONResponse:
         return _error_response(status.HTTP_429_TOO_MANY_REQUESTS, error_code="rate_limited", message="AI service quota or rate limit reached. Please retry shortly.", request_id=request_id, retryable=True)
     if isinstance(exc, (TimeoutError, LLMTimeoutError)):
         return _error_response(status.HTTP_504_GATEWAY_TIMEOUT, error_code="dependency_timeout", message="Upstream operation timed out.", request_id=request_id, retryable=True)
+    if isinstance(exc, PDFRenderError):
+        logger.error("PDF rendering failure [%s]: %s", request_id, type(exc).__name__)
+        return _error_response(status.HTTP_500_INTERNAL_SERVER_ERROR, error_code="pdf_render_error", message="Failed to generate PDF assessment report.", request_id=request_id, retryable=False)
     if isinstance(exc, (LLMTransientError, MCPToolInvocationError, InterviewLockTimeoutError, RuntimeError)):
         logger.warning("Transient dependency failure [%s]: %s", request_id, type(exc).__name__)
         return _error_response(status.HTTP_503_SERVICE_UNAVAILABLE, error_code="service_unavailable", message="Temporary backend dependency failure. Please retry safely.", request_id=request_id, retryable=True)

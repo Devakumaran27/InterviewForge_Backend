@@ -397,6 +397,11 @@ Database Unavailable (`503 Service Unavailable`):
 - **Authorization (`app/services/interview_access_service.py`):** Separates hiring-manager `X-API-Key` creation from interview-bound HMAC-SHA256 `Bearer` session tokens.
 - **Verification & Docs:** `tests/test_interview_api.py` (3 FastAPI `TestClient` tests), `docs/interview_api.md`, `data/reports/interview_api_phase_10_report.json`.
 
+## Phase 11 – PDF Assessment Report Generation
+
+- **PDF Service & Endpoint (`app/services/pdf_report_service.py` & `app/api/routes/interviews.py`):** In-memory A4 ReportLab Platypus generator (`reportlab==5.1.3`) exposed via `GET /interviews/{interview_id}/report/pdf` with bounded worker-thread rendering, XML markup escaping, safe `http`/`https` link filtering, `Cache-Control: no-store`, and `InterviewForge_Assessment_<interview_id>.pdf` attachment headers.
+- **Verification & Docs:** `tests/test_pdf_report.py` (3 `pypdf`-verified tests), `scripts/demo_pdf_report.py`, `docs/pdf_report.md`, `data/reports/pdf_report_phase_11_report.json`.
+
 ## Coding Standards
 
 Every repository-owned Python function and method must contain no more than 60 physical source lines (target 30–60). Run `scripts/check_function_length.py` before completing every development phase.

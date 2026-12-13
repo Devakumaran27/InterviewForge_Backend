@@ -11,6 +11,7 @@ Phase 10 exposes a thin asynchronous FastAPI REST layer (`app/api/routes/intervi
 3. `POST /interviews/{interview_id}/answer` (`200 OK`): Submits finalized text/transcript (`text_to_text`, `voice_to_text`, `voice_to_voice`; rejects `is_finalized=false`). Uses durable `submission_id` idempotency, per-interview PostgreSQL advisory locking, off-topic redirection without consuming scored rounds, and `409` on conflicting payloads or stale `question_id`.
 4. `GET /interviews/{interview_id}` (`200 OK`): Reconciles and returns candidate-safe status, current question, round progress, and `CandidateTurnProjection` history (never exposing reference answers, expected concepts, or rubrics).
 5. `GET /interviews/{interview_id}/report` (`200 OK`): Returns the persisted final assessment (`409` if the interview is not yet completed).
+6. `GET /interviews/{interview_id}/report/pdf` (`200 OK`): Streams an in-memory A4 PDF (`Content-Type: application/pdf`, `Content-Disposition: attachment`, `Cache-Control: no-store`; `409` if incomplete).
 
 ## Authentication, CORS & Future Integrations
 
