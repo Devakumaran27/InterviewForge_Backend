@@ -28,6 +28,7 @@ Read alongside AGENT.md. The original CFRSI requirements take precedence over op
 ## Speech, UI and reports
 - Preserve text-to-text, voice-to-text and voice-to-voice. Capture audio continuously while previous chunks are processed; display partial transcript and track preliminary concepts locally. Evaluate only finalized text; do not score accent, pitch or emotion. Provide manual completion and controlled speech failure recovery.
 - Use Streamlit in a separate frontend repository. Preserve the core text interview when speech fails, with explicit user feedback. Produce candidate-safe competency dashboard and downloadable PDF from actual scores.
+- **Phase 13B — Manual Backend Acceptance Testing:** Do not initialize the frontend repository or start Streamlit development until Phase 12, Phase 13 (n8n), and Phase 13A (speech) are complete and the project owner has personally tested and approved the full backend (REST APIs, AI workflow, RAG, 6 MCP tools, PostgreSQL persistence, restart recovery, n8n workflow/fallback, all 3 modes + parallel listening, JSON/PDF reports, and security/error handling).
 
 ## Three-test strategy
 For each future feature batch add three focused tests: (1) successful core behavior, (2) invalid input or dependency/security failure, (3) integration, boundary or recovery. Mock external calls by default; preserve existing regression tests. Report any uncovered critical risks and request approval for extra tests. Never weaken existing tests to meet the count.

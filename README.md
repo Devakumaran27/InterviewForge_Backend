@@ -402,6 +402,12 @@ Database Unavailable (`503 Service Unavailable`):
 - **PDF Service & Endpoint (`app/services/pdf_report_service.py` & `app/api/routes/interviews.py`):** In-memory A4 ReportLab Platypus generator (`reportlab==5.1.3`) exposed via `GET /interviews/{interview_id}/report/pdf` with bounded worker-thread rendering, XML markup escaping, safe `http`/`https` link filtering, `Cache-Control: no-store`, and `InterviewForge_Assessment_<interview_id>.pdf` attachment headers.
 - **Verification & Docs:** `tests/test_pdf_report.py` (3 `pypdf`-verified tests), `scripts/demo_pdf_report.py`, `docs/pdf_report.md`, `data/reports/pdf_report_phase_11_report.json`.
 
+## Phase 12 – Backend Integration Testing
+
+- **End-to-End Verification (`tests/test_backend_integration.py` & `scripts/demo_backend_integration.py`):** Verifies all 9 FastAPI endpoints, 8+ scored adaptive rounds, off-topic redirection, all 6 FastMCP protocol tools, all 3 finalized input modes, restart recovery, concurrency/idempotency, and dependency failure mapping (`500`/`503`/`504`). Passed `3/3` in both offline mode and live PostgreSQL integration mode (`INTERVIEWFORGE_RUN_BACKEND_PG_INTEGRATION=1`, mocked Gemini).
+- **Mandatory Acceptance Gate (Phase 13B):** Frontend initialization remains gated until Phase 13 (n8n), Phase 13A (speech), and personal end-to-end backend acceptance testing by the project owner are complete.
+- **Docs & Report:** `docs/backend_integration_testing.md`, `data/reports/backend_integration_phase_12_report.json`.
+
 ## Coding Standards
 
 Every repository-owned Python function and method must contain no more than 60 physical source lines (target 30–60). Run `scripts/check_function_length.py` before completing every development phase.

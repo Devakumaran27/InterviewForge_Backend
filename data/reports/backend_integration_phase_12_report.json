@@ -1,0 +1,18 @@
+{
+  "phase": "Phase 12 — Backend Integration Testing",
+  "execution_mode": "offline_and_live_postgresql_verified_mocked_llm",
+  "external_gemini_requests": 0,
+  "application_endpoints": 9,
+  "interview_endpoints": 6,
+  "mcp_tools_verified": 6,
+  "input_modes_verified": ["text_to_text", "voice_to_text", "voice_to_voice"],
+  "live_pg_integration_tests_passed": 3,
+  "full_offline_regression_tests_passed": 366,
+  "new_function_length_violations": 0,
+  "legacy_function_length_violations": 117,
+  "cleanup_leftover_rows": 0,
+  "knowledge_records_preserved": 630,
+  "vector_embeddings_preserved": 130,
+  "live_gemini_gate_status": "awaiting_approval",
+  "phase_13b_manual_acceptance_gate": "mandatory_before_frontend"
+}
