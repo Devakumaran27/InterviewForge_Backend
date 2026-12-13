@@ -6,11 +6,12 @@ import hashlib
 from typing import Any
 from uuid import uuid4
 
-from fastapi import APIRouter, Depends, status
+from fastapi import APIRouter, Depends, Response, status
 
 from app.ai.security import PromptInjectionBlockedError, PromptInjectionDetector
 from app.api.dependencies import (
     get_access_service,
+    get_pdf_report_service,
     get_persistence_repos,
     get_workflow_service,
     require_candidate_session,
@@ -39,6 +40,7 @@ from app.services.interview_recovery_service import (
     PersistenceRepositories,
 )
 from app.services.interview_workflow_service import InterviewWorkflowService
+from app.services.pdf_report_service import PDFReportService, safe_pdf_filename
 
 router = APIRouter(
     prefix="/interviews",
@@ -303,4 +305,41 @@ async def get_interview_report(
         recommended_resources=report.recommended_resources,
         completed_scored_rounds=record.completed_scored_rounds,
         completion_status=report.completion_status,
+    )
+
+
+@router.get(
+    "/{interview_id}/report/pdf",
+    responses={
+        200: {
+            "description": "Downloadable A4 assessment PDF report.",
+            "content": {"application/pdf": {}},
+        }
+    },
+)
+async def download_interview_report_pdf(
+    interview_id: str,
+    _: str = Depends(require_candidate_session),
+    repos: PersistenceRepositories = Depends(get_persistence_repos),
+    pdf_svc: PDFReportService = Depends(get_pdf_report_service),
+) -> Response:
+    """Generate and stream a candidate-safe A4 PDF assessment report."""
+    record = await repos.interviews.get_interview(interview_id)
+    if record is None:
+        raise ResourceNotFoundError(f"Interview '{interview_id}' not found.")
+    if record.interview_status != InterviewStatus.COMPLETED:
+        raise InterviewStateConflictError("Final PDF report is not ready until the interview is completed.")
+    report = await repos.assessments.get_assessment_report(interview_id)
+    if report is None:
+        raise InterviewStateConflictError("Final assessment report is not yet persisted.")
+    turns = await repos.turns.get_conversation_history(interview_id)
+    pdf_bytes = await pdf_svc.render_report_pdf(interview=record, report=report, turns=turns)
+    filename = safe_pdf_filename(interview_id)
+    return Response(
+        content=pdf_bytes,
+        media_type="application/pdf",
+        headers={
+            "Content-Disposition": f'attachment; filename="{filename}"',
+            "Cache-Control": "no-store",
+        },
     )

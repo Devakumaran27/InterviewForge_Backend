@@ -30,6 +30,7 @@ data/embeddings/**/*.npy
 
 # Generated verification reports
 /data/reports/*.json
+/data/reports/samples/
 
 # Historical live authorization drafts
 /evaluation/*authorization_plan.draft.json

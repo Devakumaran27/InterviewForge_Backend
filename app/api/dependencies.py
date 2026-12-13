@@ -13,6 +13,7 @@ from app.services.interview_access_service import (
 )
 from app.services.interview_recovery_service import PersistenceRepositories
 from app.services.interview_workflow_service import InterviewWorkflowService
+from app.services.pdf_report_service import PDFReportService
 
 
 def get_request_id(request: Request) -> str:
@@ -47,6 +48,15 @@ def get_persistence_repos(request: Request) -> PersistenceRepositories:
     if repos is None:
         raise RuntimeError("PersistenceRepositories are not initialized.")
     return repos
+
+
+def get_pdf_report_service(request: Request) -> PDFReportService:
+    """Retrieve or lazily initialize shared PDFReportService from app.state."""
+    svc = getattr(request.app.state, "pdf_report_service", None)
+    if svc is None:
+        svc = PDFReportService()
+        request.app.state.pdf_report_service = svc
+    return svc
 
 
 def require_hiring_manager_auth(
