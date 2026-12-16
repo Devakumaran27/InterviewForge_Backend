@@ -1,0 +1,255 @@
+{
+  "name": "InterviewForge AI — Hiring Manager Interview Setup",
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "saveDataErrorExecution": "none",
+    "saveDataSuccessExecution": "none",
+    "saveManualExecutions": false,
+    "errorWorkflow": "InterviewForge AI — Automation Error Handler"
+  },
+  "nodes": [
+    {
+      "id": "form_trigger",
+      "name": "Hiring Manager Form Trigger",
+      "type": "n8n-nodes-base.formTrigger",
+      "typeVersion": 2.2,
+      "position": [100, 300],
+      "parameters": {
+        "formTitle": "InterviewForge AI — Create Adaptive Interview",
+        "formDescription": "Submit job requirements to create a persistent adaptive interview session (minimum 8 scored rounds).",
+        "responseMode": "lastNode",
+        "formFields": {
+          "values": [
+            {
+              "fieldLabel": "job_description",
+              "fieldType": "textarea",
+              "requiredField": true,
+              "placeholder": "Paste the full job description (20-12000 characters)..."
+            },
+            {
+              "fieldLabel": "target_role",
+              "fieldType": "text",
+              "requiredField": false,
+              "placeholder": "e.g. Generative AI Developer"
+            },
+            {
+              "fieldLabel": "seniority",
+              "fieldType": "dropdown",
+              "requiredField": true,
+              "fieldOptions": {
+                "values": [
+                  { "option": "junior" },
+                  { "option": "mid" },
+                  { "option": "senior" }
+                ]
+              }
+            },
+            {
+              "fieldLabel": "planned_rounds",
+              "fieldType": "number",
+              "requiredField": true,
+              "placeholder": "8 (minimum 8, maximum 15)"
+            },
+            {
+              "fieldLabel": "hiring_request_id",
+              "fieldType": "text",
+              "requiredField": true,
+              "placeholder": "Stable request ID for retry/idempotency, e.g. req-2026-001"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "validate_input",
+      "name": "Validate and Normalize Input",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [340, 300],
+      "parameters": {
+        "jsCode": "const raw = $input.first().json || {};\nconst norm = (v) => String(v ?? '').replace(/\\s+/g, ' ').trim();\nconst jd = norm(raw.job_description);\nconst role = norm(raw.target_role) || null;\nconst seniority = norm(raw.seniority).toLowerCase();\nconst rounds = Number(raw.planned_rounds ?? 8);\nconst reqId = norm(raw.hiring_request_id);\n\nlet err = null;\nif (jd.length < 20 || jd.length > 12000) {\n  err = 'Job description must be between 20 and 12000 non-whitespace characters.';\n} else if (role && role.length > 160) {\n  err = 'Target role must be at most 160 characters.';\n} else if (!['junior', 'mid', 'senior'].includes(seniority)) {\n  err = 'Seniority must be one of: junior, mid, senior.';\n} else if (!Number.isInteger(rounds) || rounds < 8 || rounds > 15) {\n  err = 'Planned rounds must be an integer between 8 and 15.';\n} else if (reqId.length < 4 || reqId.length > 128) {\n  err = 'Hiring request ID must be between 4 and 128 characters.';\n}\n\nreturn [{\n  json: {\n    is_valid: err === null,\n    validation_error: err,\n    hiring_request_id: reqId || 'missing-request-id',\n    retry_count: 0,\n    max_retries: 2,\n    request_body: {\n      job_description: jd,\n      target_role: role,\n      seniority,\n      planned_rounds: rounds,\n      idempotency_key: reqId\n    }\n  }\n}];"
+      }
+    },
+    {
+      "id": "check_valid",
+      "name": "Input Valid?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [560, 300],
+      "parameters": {
+        "conditions": {
+          "conditions": [
+            {
+              "leftValue": "={{ $json.is_valid }}",
+              "rightValue": true,
+              "operator": { "type": "boolean", "operation": "true" }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "create_interview_http",
+      "name": "Create Interview (FastAPI)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [800, 220],
+      "onError": "continueErrorOutput",
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "CONFIGURE_IN_N8N",
+          "name": "InterviewForge Hiring Manager API Key"
+        }
+      },
+      "parameters": {
+        "method": "POST",
+        "url": "https://REPLACE-WITH-YOUR-TUNNEL-URL.trycloudflare.com/interviews",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($('Validate and Normalize Input').first().json.request_body) }}",
+        "options": {
+          "timeout": 15000,
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "neverError": true
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "classify_response",
+      "name": "Classify HTTP Response",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [1040, 220],
+      "parameters": {
+        "jsCode": "const prev = $('Validate and Normalize Input').first().json;\nconst curr = $input.first().json || {};\nconst retryCount = Number(typeof $runIndex !== 'undefined' ? $runIndex : 0);\nconst maxRetries = Number(prev.max_retries ?? 2);\nconst status = Number(curr.statusCode ?? curr.error?.statusCode ?? 0);\nlet body = {};\ntry {\n  body = typeof curr.body === 'string' ? JSON.parse(curr.body || '{}') : (curr.body || {});\n} catch {\n  body = {};\n}\nconst headers = curr.headers || {};\n\nif ((status === 200 || status === 201) && body.interview_id && body.interview_status && body.access_token) {\n  return [{ json: { outcome: 'success', interview_id: body.interview_id, interview_status: body.interview_status, planned_rounds: body.planned_rounds, hiring_request_id: prev.hiring_request_id, attempts: retryCount + 1 } }];\n}\n\nconst permanent = [400, 401, 403, 404, 409, 422];\nif (permanent.includes(status)) {\n  return [{ json: { outcome: 'permanent_failure', error_category: `http_${status}`, safe_message: `Request rejected (HTTP ${status}). Verify inputs, credentials, or idempotency key.`, hiring_request_id: prev.hiring_request_id, attempts: retryCount + 1 } }];\n}\n\nconst retryable = !status || status === 429 || status >= 500;\nif (retryable && retryCount < maxRetries) {\n  const ra = Number(headers['retry-after'] ?? headers['Retry-After'] ?? 0);\n  const waitSeconds = ra > 0 ? Math.min(ra, 15) : Math.min(2 * (retryCount + 1), 10);\n  return [{ json: { outcome: 'retry', retry_count: retryCount, wait_seconds: waitSeconds, request_body: prev.request_body, hiring_request_id: prev.hiring_request_id } }];\n}\n\nreturn [{ json: { outcome: 'retry_exhausted', error_category: status ? `http_${status}_exhausted` : 'network_or_timeout_exhausted', safe_message: 'Backend temporarily unavailable after bounded retries. Reuse the same hiring_request_id for manual recovery.', hiring_request_id: prev.hiring_request_id, attempts: retryCount + 1 } }];"
+      }
+    },
+    {
+      "id": "route_outcome",
+      "name": "Route Outcome",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.2,
+      "position": [1280, 220],
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "conditions": [
+                  {
+                    "leftValue": "={{ $json.outcome }}",
+                    "rightValue": "success",
+                    "operator": { "type": "string", "operation": "equals" }
+                  }
+                ]
+              },
+              "outputKey": "success"
+            },
+            {
+              "conditions": {
+                "conditions": [
+                  {
+                    "leftValue": "={{ $json.outcome }}",
+                    "rightValue": "retry",
+                    "operator": { "type": "string", "operation": "equals" }
+                  }
+                ]
+              },
+              "outputKey": "retry"
+            }
+          ]
+        },
+        "options": {
+          "fallbackOutput": "extra"
+        }
+      }
+    },
+    {
+      "id": "retry_wait",
+      "name": "Bounded Retry Wait",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [1040, 420],
+      "parameters": {
+        "unit": "seconds",
+        "amount": "={{ $json.wait_seconds }}"
+      }
+    },
+    {
+      "id": "form_end_validation_error",
+      "name": "Form Ending - Validation Error",
+      "type": "n8n-nodes-base.form",
+      "typeVersion": 1,
+      "position": [800, 460],
+      "parameters": {
+        "operation": "completion",
+        "completionTitle": "Invalid Hiring Request",
+        "completionMessage": "={{ $json.validation_error + ' (Request ID: ' + $json.hiring_request_id + ')' }}"
+      }
+    },
+    {
+      "id": "form_end_success",
+      "name": "Form Ending - Interview Created",
+      "type": "n8n-nodes-base.form",
+      "typeVersion": 1,
+      "position": [1540, 120],
+      "parameters": {
+        "operation": "completion",
+        "completionTitle": "Interview Session Created",
+        "completionMessage": "={{ 'Interview ID: ' + $json.interview_id + ' | Status: ' + $json.interview_status + ' | Planned Rounds: ' + $json.planned_rounds + ' | Request ID: ' + $json.hiring_request_id + '. Backend API ready for candidate start via POST /interviews/' + $json.interview_id + '/start (frontend UI pending Phase 14).' }}"
+      }
+    },
+    {
+      "id": "form_end_failure",
+      "name": "Form Ending - Controlled Failure",
+      "type": "n8n-nodes-base.form",
+      "typeVersion": 1,
+      "position": [1540, 340],
+      "parameters": {
+        "operation": "completion",
+        "completionTitle": "Interview Creation Failed",
+        "completionMessage": "={{ $json.safe_message + ' | Category: ' + $json.error_category + ' | Request ID: ' + $json.hiring_request_id }}"
+      }
+    }
+  ],
+  "connections": {
+    "Hiring Manager Form Trigger": {
+      "main": [[{ "node": "Validate and Normalize Input", "type": "main", "index": 0 }]]
+    },
+    "Validate and Normalize Input": {
+      "main": [[{ "node": "Input Valid?", "type": "main", "index": 0 }]]
+    },
+    "Input Valid?": {
+      "main": [
+        [{ "node": "Create Interview (FastAPI)", "type": "main", "index": 0 }],
+        [{ "node": "Form Ending - Validation Error", "type": "main", "index": 0 }]
+      ]
+    },
+    "Create Interview (FastAPI)": {
+      "main": [
+        [{ "node": "Classify HTTP Response", "type": "main", "index": 0 }],
+        [{ "node": "Classify HTTP Response", "type": "main", "index": 0 }]
+      ]
+    },
+    "Classify HTTP Response": {
+      "main": [[{ "node": "Route Outcome", "type": "main", "index": 0 }]]
+    },
+    "Route Outcome": {
+      "main": [
+        [{ "node": "Form Ending - Interview Created", "type": "main", "index": 0 }],
+        [{ "node": "Bounded Retry Wait", "type": "main", "index": 0 }],
+        [{ "node": "Form Ending - Controlled Failure", "type": "main", "index": 0 }]
+      ]
+    },
+    "Bounded Retry Wait": {
+      "main": [[{ "node": "Create Interview (FastAPI)", "type": "main", "index": 0 }]]
+    }
+  }
+}

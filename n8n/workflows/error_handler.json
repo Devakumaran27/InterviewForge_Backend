@@ -1,0 +1,35 @@
+{
+  "name": "InterviewForge AI — Automation Error Handler",
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "saveDataErrorExecution": "none",
+    "saveDataSuccessExecution": "none",
+    "saveManualExecutions": false
+  },
+  "nodes": [
+    {
+      "id": "error_trigger",
+      "name": "Workflow Error Trigger",
+      "type": "n8n-nodes-base.errorTrigger",
+      "typeVersion": 1,
+      "position": [120, 260],
+      "parameters": {}
+    },
+    {
+      "id": "sanitize_error",
+      "name": "Sanitize Error Context",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [380, 260],
+      "parameters": {
+        "jsCode": "const payload = $input.first().json || {};\nconst wf = payload.workflow || {};\nconst exec = payload.execution || {};\nconst err = exec.error || {};\nconst category = String(err.name || err.code || 'unhandled_workflow_error').slice(0, 64);\nreturn [{\n  json: {\n    workflow_name: String(wf.name || 'InterviewForge Automation').slice(0, 120),\n    execution_id: String(exec.id || 'unknown').slice(0, 64),\n    error_category: category,\n    safe_timestamp: new Date().toISOString(),\n    request_id: String(payload.hiring_request_id || 'unavailable').slice(0, 128)\n  }\n}];"
+      }
+    }
+  ],
+  "connections": {
+    "Workflow Error Trigger": {
+      "main": [[{ "node": "Sanitize Error Context", "type": "main", "index": 0 }]]
+    }
+  }
+}

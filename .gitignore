@@ -30,6 +30,7 @@ data/embeddings/**/*.npy
 
 # Generated verification reports
 /data/reports/*.json
+!/data/reports/n8n_phase_13_report.json
 /data/reports/samples/
 
 # Historical live authorization drafts
@@ -39,3 +40,9 @@ data/embeddings/**/*.npy
 /data/audio/
 /data/transcripts/
 /data/n8n/
+.n8n/
+/n8n/credentials/
+/n8n/executions/
+/n8n/private/
+/data/tunnel/
+*.tunnel.log

@@ -2,7 +2,7 @@
 
 ## Mission and priorities
 - Complete the original CFRSI Adaptive Interview Simulator (Project 09) first. Consult the original assignment before changing scope; its requirements take precedence over enhancements.
-- Deliver hiring-manager JD and seniority intake through n8n Form Trigger, adaptive interview based on actual answers, at least eight valid scored Q&A rounds, visible concise follow-up explanations, graceful off-topic redirection, competency scores and downloadable PDF.
+- Deliver hiring-manager JD and seniority intake through n8n Cloud Form Trigger, adaptive interview based on actual answers, at least eight valid scored Q&A rounds, visible concise follow-up explanations, graceful off-topic redirection, competency scores and downloadable PDF.
 - Preserve the approved enhancements: RAG, LangChain, LangGraph, six FastMCP tools, persistent Supabase memory, Streamlit, text-to-text, voice-to-text, voice-to-voice and parallel listening. Implement enhancements after the corresponding core requirement works.
 - Target completion by 16 December 2026. Use free-tier or local tools only. Gemini substitution for the assignment's Claude API requires trainer approval; do not claim approval or enable paid billing.
 

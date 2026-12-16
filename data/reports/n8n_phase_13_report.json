@@ -1,0 +1,35 @@
+{
+  "phase": "Phase 13 — n8n Cloud Automation",
+  "execution_mode": "offline_contract_and_live_n8n_cloud_verified",
+  "n8n_deployment_target": "n8n_cloud",
+  "local_n8n_removed": true,
+  "node_version": "v22.11.0",
+  "npm_version": "10.9.0",
+  "workflows_exported": [
+    "n8n/workflows/interview_setup.json",
+    "n8n/workflows/error_handler.json"
+  ],
+  "restricted_gateway": "app/api/tunnel_gateway.py",
+  "temporary_tunnel_note": "Cloudflare Quick Tunnel is temporary for Phase 13 demonstration and will be replaced or reconsidered during Phase 19 deployment.",
+  "retry_loop_bug_fixed": true,
+  "retry_counter_mechanism": "execution_local_$runIndex",
+  "max_http_attempts_enforced": 3,
+  "live_n8n_cloud_evidence": {
+    "creation_and_idempotency": "IF-CLOUD-TEST-001 -> int_530369a2b52ff6d2 (1 record, created, 8 planned rounds, 0 completed rounds, 503 retry recovered)",
+    "validation_rejection": "IF-CLOUD-INVALID-001 (planned_rounds=5) -> Form Ending - Validation Error (0 Supabase records)",
+    "controlled_502_exhaustion": "IF-CLOUD-FAILURE-002 -> 3 HTTP attempts, 2 waits, http_502_exhausted (0 Supabase records)",
+    "manual_recovery_after_gateway_restart": "IF-CLOUD-FAILURE-002 -> int_bd9dd2b05c415c76 (1 HTTP attempt, 0 retries, created, 8 planned rounds, 0 completed rounds)"
+  },
+  "supabase_final_interview_count": 2,
+  "error_handler_verification": {
+    "exported_and_valid": true,
+    "live_unhandled_error_trigger_tested": false,
+    "mandatory_phase_13b_acceptance_item": true,
+    "note": "All tested failures in interview_setup.json were handled inline; live active-workflow unhandled error trigger execution is a mandatory Phase 13B manual backend acceptance item."
+  },
+  "external_gemini_requests": 0,
+  "targeted_n8n_tests_passed": 3,
+  "full_regression_tests_passed": 369,
+  "new_function_length_violations": 0,
+  "legacy_function_length_violations": 117
+}
