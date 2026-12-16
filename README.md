@@ -406,6 +406,12 @@ Database Unavailable (`503 Service Unavailable`):
 
 - **End-to-End Verification (`tests/test_backend_integration.py` & `scripts/demo_backend_integration.py`):** Verifies all 9 FastAPI endpoints, 8+ scored adaptive rounds, off-topic redirection, all 6 FastMCP protocol tools, all 3 finalized input modes, restart recovery, concurrency/idempotency, and dependency failure mapping (`500`/`503`/`504`). Passed `3/3` in both offline mode and live PostgreSQL integration mode (`INTERVIEWFORGE_RUN_BACKEND_PG_INTEGRATION=1`, mocked Gemini).
 - **Mandatory Acceptance Gate (Phase 13B):** Frontend initialization remains gated until Phase 13 (n8n), Phase 13A (speech), and personal end-to-end backend acceptance testing by the project owner are complete.
+
+## Phase 13 – n8n Cloud Automation & Restricted HTTPS Gateway
+
+- **Cloud Workflows (`n8n/workflows/`):** `interview_setup.json` (`InterviewForge AI — Hiring Manager Interview Setup` with Form Trigger, input validation, Header Auth `X-API-Key`, `onError: "continueErrorOutput"`, `idempotency_key`, bounded retries max 2, Form Endings, configurable HTTPS Quick Tunnel placeholder) and `error_handler.json` (`InterviewForge AI — Automation Error Handler`).
+- **Restricted Ingress Gateway (`app/api/tunnel_gateway.py`):** Exposes only `POST /interviews` with payload size and rate limits, denying `/docs`, `/openapi.json`, `/health/db`, and downstream interview routes (`403`). Cloudflare Quick Tunnel is temporary for Phase 13 demonstration and will be replaced or reconsidered during Phase 19 deployment.
+- **Verification & Docs:** `tests/test_n8n_integration.py` (`3/3` passed; `369/369` total regression tests passed), live n8n Cloud manual verification (`IF-CLOUD-TEST-001` -> `int_530369a2b52ff6d2`, `IF-CLOUD-INVALID-001`, `IF-CLOUD-FAILURE-002` bounded `502` exhaustion + manual recovery -> `int_bd9dd2b05c415c76`), `docs/n8n_automation.md`, `data/reports/n8n_phase_13_report.json`.
 - **Docs & Report:** `docs/backend_integration_testing.md`, `data/reports/backend_integration_phase_12_report.json`.
 
 ## Coding Standards

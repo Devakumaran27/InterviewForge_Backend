@@ -17,8 +17,8 @@ Read alongside AGENT.md. The original CFRSI requirements take precedence over op
 - Reuse six tools: search_questions, get_rubric, calculate_score, check_duplicate_question, analyze_skill_gap, recommend_resources. Keep internal tools private; validate inputs and outputs. Use local stdio initially and shared lifecycle resources.
 - Use parameterized SQL, migrations, pgvector and least-privilege roles. Enforce session ownership and candidate-safe projections. No raw rubrics, reference answers, credentials or vectors in candidate responses. Public deployment remains blocked until authentication and least-privilege controls are verified.
 
-## n8n workflow and fallback
-- Core path: Form Trigger (JD + seniority) → validate/normalize → HTTP Request to FastAPI → inspect status and response → Form Ending with interview URL.
+## n8n Cloud workflow and fallback
+- Core path: n8n Cloud Form Trigger (JD + seniority) → validate/normalize → HTTPS Request (via restricted tunnel gateway exposing only `POST /interviews`) → inspect status and response → Form Ending.
 - Use credentials/environment configuration rather than embedded secrets. Set request timeouts. Use a stable idempotency key for each submission; backend must enforce uniqueness before retries are enabled.
 - Retry transient network failures, 429 and appropriate 5xx responses with bounded backoff (suggested maximum two retries, honor Retry-After). Do not retry invalid input, authentication errors or other permanent failures blindly.
 - Route failures using the installed n8n version's supported error-output mechanism. Use an Error Trigger workflow for unhandled execution failures where supported; do not assume it handles every manual/test execution or handled error.
