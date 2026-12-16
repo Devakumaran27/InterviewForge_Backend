@@ -120,6 +120,36 @@ class Settings(BaseSettings):
     interview_max_scored_rounds: int = Field(default=15, ge=8, le=30)
     interview_cors_origins: list[str] = Field(default_factory=lambda: ["http://localhost:8501"])
 
+    # Multimodal Voice Streaming Configuration (Phase 13A — Fail-Closed Defaults)
+    voice_provider: str = Field(default="gemini")
+    voice_stt_model: str = Field(default="gemini-transcribe-live-1")
+    voice_tts_model: str = Field(default="gemini-3.8-flash-lite-tts")
+    voice_tts_voice_name: str = Field(default="Kore")
+    voice_api_version: str = Field(default="v1beta")
+    voice_max_audio_seconds: int = Field(default=180, ge=10, le=600)
+    voice_max_audio_frame_bytes: int = Field(default=65536, ge=1024, le=262144)
+    voice_max_concurrent_sessions: int = Field(default=1, ge=1, le=20)
+    voice_connect_timeout_seconds: int = Field(default=15, ge=3, le=60)
+    voice_auth_timeout_seconds: int = Field(default=5, ge=1, le=30)
+    voice_idle_timeout_seconds: int = Field(default=120, ge=10, le=600)
+    voice_audio_queue_maxsize: int = Field(default=32, ge=4, le=256)
+    voice_stt_rpm_limit: int | None = Field(default=None, ge=1, le=10000)
+    voice_stt_rpd_limit: int | None = Field(default=None, ge=1, le=100000)
+    voice_tts_rpm_limit: int | None = Field(default=None, ge=1, le=10000)
+    voice_tts_rpd_limit: int | None = Field(default=None, ge=1, le=100000)
+    voice_tts_max_input_chars: int = Field(default=2000, ge=50, le=8192)
+    voice_tts_max_output_bytes: int = Field(default=2_500_000, ge=8192, le=10_000_000)
+    voice_tts_timeout_seconds: int = Field(default=20, ge=3, le=60)
+    voice_tts_max_concurrency: int = Field(default=1, ge=1, le=5)
+    voice_tts_cache_max_bytes: int = Field(default=10_000_000, ge=65536, le=50_000_000)
+    voice_tts_cache_ttl_seconds: int = Field(default=900, ge=30, le=86400)
+    voice_usage_ledger_path: str = Field(default="data/llm/voice_usage")
+    voice_stt_max_audio_seconds_per_day: int = Field(default=1800, ge=60, le=86400)
+    voice_tts_max_input_chars_per_day: int = Field(default=20000, ge=100, le=500000)
+    voice_quota_timezone: str = Field(default="America/Los_Angeles")
+    voice_quota_verified: bool = Field(default=False)
+    voice_live_enabled: bool = Field(default=False)
+
     @field_validator("database_url")
     @classmethod
     def validate_database_url(cls, value: SecretStr) -> SecretStr:
@@ -161,6 +191,35 @@ class Settings(BaseSettings):
             raise ValueError("LLM_PROVIDER must not be blank.")
         if not self.llm_model:
             raise ValueError("LLM_MODEL must not be blank.")
+        return self
+
+    @model_validator(mode="after")
+    def validate_voice_settings(self) -> "Settings":
+        """Validate voice streaming bounds and fail-closed live execution requirements."""
+        self.voice_provider = self.voice_provider.strip().lower()
+        self.voice_stt_model = self.voice_stt_model.strip()
+        self.voice_tts_model = self.voice_tts_model.strip()
+        self.voice_tts_voice_name = self.voice_tts_voice_name.strip()
+        self.voice_api_version = self.voice_api_version.strip()
+        for name, val in (
+            ("VOICE_PROVIDER", self.voice_provider),
+            ("VOICE_STT_MODEL", self.voice_stt_model),
+            ("VOICE_TTS_MODEL", self.voice_tts_model),
+            ("VOICE_TTS_VOICE_NAME", self.voice_tts_voice_name),
+            ("VOICE_API_VERSION", self.voice_api_version),
+        ):
+            if not val:
+                raise ValueError(f"{name} must not be blank.")
+        if self.voice_auth_timeout_seconds > self.voice_connect_timeout_seconds:
+            raise ValueError("VOICE_AUTH_TIMEOUT_SECONDS must be <= VOICE_CONNECT_TIMEOUT_SECONDS.")
+        if self.voice_connect_timeout_seconds > self.voice_idle_timeout_seconds:
+            raise ValueError("VOICE_CONNECT_TIMEOUT_SECONDS must be <= VOICE_IDLE_TIMEOUT_SECONDS.")
+        if self.voice_live_enabled:
+            if self.voice_provider != "gemini":
+                raise ValueError("VOICE_LIVE_ENABLED requires VOICE_PROVIDER='gemini'.")
+            if not self.voice_quota_verified or self.voice_stt_rpd_limit is None or self.voice_tts_rpd_limit is None:
+                raise ValueError("VOICE_LIVE_ENABLED requires VOICE_QUOTA_VERIFIED=true and confirmed RPD limits.")
+            self.require_gemini_api_key()
         return self
 
     def require_gemini_api_key(self) -> str:

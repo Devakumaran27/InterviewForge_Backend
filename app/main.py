@@ -1,6 +1,7 @@
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 import logging
+import os
 
 from fastapi import FastAPI, Request, status
 from fastapi.exceptions import RequestValidationError
@@ -8,9 +9,11 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
 from app.ai.agents.checkpoint import PostgresCheckpointManager
+from app.ai.speech.gemini_stt import VoiceExecutionGuard
+from app.ai.speech.provider_factory import create_tts_provider
 from app.api.dependencies import get_request_id
 from app.api.errors import map_exception_to_http
-from app.api.routes import interviews_router
+from app.api.routes import interviews_router, voice_router
 from app.api.runtime import build_runtime_workflow_deps
 from app.config import get_settings
 from app.database.connection import close_db_pool, get_db_connection, init_db_pool
@@ -18,6 +21,9 @@ from app.services.interview_access_service import InterviewAccessService
 from app.services.interview_recovery_service import PersistenceRepositories
 from app.services.interview_workflow_service import InterviewWorkflowService
 from app.services.pdf_report_service import PDFReportService
+from app.services.voice_interview_bridge import VoiceInterviewBridge
+from app.services.voice_session_service import VoiceSessionManager
+from app.services.voice_synthesis_service import VoiceSynthesisService
 
 logger = logging.getLogger(__name__)
 
@@ -39,6 +45,26 @@ async def _init_interview_runtime(app_instance: FastAPI) -> None:
         app_instance.state.interview_access_service = InterviewAccessService(settings)
         app_instance.state.interview_workflow_service = svc
         app_instance.state.pdf_report_service = PDFReportService()
+        if settings.voice_live_enabled and int(os.environ.get("WEB_CONCURRENCY", "1")) > 1:
+            raise RuntimeError("Live voice streaming requires a single Uvicorn worker (WEB_CONCURRENCY=1).")
+        voice_guard = VoiceExecutionGuard(
+            settings,
+            ledger_dir=settings.voice_usage_ledger_path,
+            require_persistent_ledger=settings.voice_live_enabled,
+        )
+        synth_svc = VoiceSynthesisService(
+            settings=settings,
+            tts_provider=create_tts_provider(settings, use_mock=not settings.voice_live_enabled, guard=voice_guard),
+        ) if settings.voice_live_enabled else None
+        bridge = VoiceInterviewBridge(workflow_service=svc, synthesis_service=synth_svc)
+        app_instance.state.voice_execution_guard = voice_guard
+        app_instance.state.voice_synthesis_service = synth_svc
+        app_instance.state.voice_session_manager = VoiceSessionManager(
+            settings=settings,
+            access_service=app_instance.state.interview_access_service,
+            emit_transcript_events=True,
+            bridge=bridge,
+        )
     except Exception:  # noqa: BLE001
         await ckpt_mgr.close()
         logger.error("Interview runtime initialization failed; persistent checkpointer unavailable.")
@@ -61,6 +87,12 @@ async def lifespan(app_instance: FastAPI) -> AsyncIterator[None]:
         pdf_svc = getattr(app_instance.state, "pdf_report_service", None)
         if pdf_svc is not None:
             pdf_svc.close()
+        synth_svc = getattr(app_instance.state, "voice_synthesis_service", None)
+        if synth_svc is not None:
+            await synth_svc.close()
+        voice_guard = getattr(app_instance.state, "voice_execution_guard", None)
+        if voice_guard is not None:
+            voice_guard.close()
         ckpt = getattr(app_instance.state, "checkpoint_manager", None)
         if ckpt is not None:
             await ckpt.close()
@@ -77,6 +109,7 @@ def _configure_app(app_instance: FastAPI) -> None:
         allow_headers=["Authorization", "Content-Type", "X-API-Key", "X-Request-ID"],
     )
     app_instance.include_router(interviews_router)
+    app_instance.include_router(voice_router)
 
 
 app = FastAPI(
