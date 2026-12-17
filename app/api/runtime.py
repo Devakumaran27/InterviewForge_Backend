@@ -184,21 +184,26 @@ def build_authorized_live_llm_service(
         quota_verified=settings.llm_generation_quota_verified,
     )
     qm = quota_manager or GenerationQuotaManager(quota_cfg, ledger_dir=settings.llm_usage_ledger_path, execution_mode="live")
-    store = _PersistentAcceptanceBudget(Path(settings.llm_usage_ledger_path) / "live_acceptance_budget.json")
-    budget = GenerationRequestBudget(
-        scope_id="live-acceptance", max_requests=settings.llm_live_max_requests,
-        consumed_external_requests=store.generation_consumed,
-    )
-    guard = LiveExecutionGuard(
-        explicit_live_authorized=True, phase_5_6_live_activation_unlocked=True, no_paid_billing_confirmed=True,
-        require_zero_retries=(settings.llm_max_retries == 0), max_live_requests_cap=settings.llm_live_max_requests,
-    )
-    raw_provider = provider or LLMProviderFactory().create(settings)
-    wrapped_provider = _PersistentBudgetLLMProvider(raw_provider, store=store, max_requests=settings.llm_live_max_requests)
-    svc = LLMService(
-        settings=settings, provider=wrapped_provider, quota_config=quota_cfg,
-        quota_manager=qm, request_budget=budget, execution_guard=guard,
-    )
+    try:
+        store = _PersistentAcceptanceBudget(Path(settings.llm_usage_ledger_path) / "live_acceptance_budget.json")
+        budget = GenerationRequestBudget(
+            scope_id="live-acceptance", max_requests=settings.llm_live_max_requests,
+            consumed_external_requests=store.generation_consumed,
+        )
+        guard = LiveExecutionGuard(
+            explicit_live_authorized=True, phase_5_6_live_activation_unlocked=True, no_paid_billing_confirmed=True,
+            require_zero_retries=(settings.llm_max_retries == 0), max_live_requests_cap=settings.llm_live_max_requests,
+        )
+        raw_provider = provider or LLMProviderFactory().create_provider(settings)
+        wrapped_provider = _PersistentBudgetLLMProvider(raw_provider, store=store, max_requests=settings.llm_live_max_requests)
+        svc = LLMService(
+            settings=settings, provider=wrapped_provider, quota_config=quota_cfg,
+            quota_manager=qm, request_budget=budget, execution_guard=guard,
+        )
+    except Exception:
+        if quota_manager is None:
+            qm.close()
+        raise
     if quota_manager is None:
         svc._owns_quota_manager = True
     return svc
@@ -207,22 +212,41 @@ def build_authorized_live_llm_service(
 async def build_runtime_workflow_deps(settings: Settings) -> WorkflowDependencies:
     """Assemble shared WorkflowDependencies for FastAPI lifespan."""
     llm_service = build_authorized_live_llm_service(settings)
-    mcp_deps = await create_mcp_dependencies(initialize_db=False)
-    if settings.llm_live_enabled and mcp_deps.embedding_provider is not None:
-        store = _PersistentAcceptanceBudget(Path(settings.llm_usage_ledger_path) / "live_acceptance_budget.json")
-        mcp_deps.embedding_provider = _BoundedEmbeddingProvider(
-            mcp_deps.embedding_provider,
-            max_requests=settings.embedding_live_max_requests,
-            store=store,
+    try:
+        mcp_deps = await create_mcp_dependencies(initialize_db=False)
+        if settings.llm_live_enabled and mcp_deps.embedding_provider is not None:
+            store = _PersistentAcceptanceBudget(Path(settings.llm_usage_ledger_path) / "live_acceptance_budget.json")
+            mcp_deps.embedding_provider = _BoundedEmbeddingProvider(
+                mcp_deps.embedding_provider,
+                max_requests=settings.embedding_live_max_requests,
+                store=store,
+            )
+        mcp_gateway = MCPClientGateway(create_mcp_server(deps=mcp_deps))
+        return WorkflowDependencies(
+            jd_analyzer=JobDescriptionAnalyzer(llm_service=llm_service),
+            competency_extractor=CompetencyExtractor(),
+            answer_analyzer=CandidateAnswerAnalyzer(llm_service=llm_service),
+            rubric_evaluator=RubricEvaluator(),
+            difficulty_engine=AdaptiveDifficultyEngine(),
+            off_topic_detector=OffTopicDetector(),
+            explanation_generator=DecisionExplanationGenerator(),
+            mcp_gateway=mcp_gateway,
         )
-    mcp_gateway = MCPClientGateway(create_mcp_server(deps=mcp_deps))
-    return WorkflowDependencies(
-        jd_analyzer=JobDescriptionAnalyzer(llm_service=llm_service),
-        competency_extractor=CompetencyExtractor(),
-        answer_analyzer=CandidateAnswerAnalyzer(llm_service=llm_service),
-        rubric_evaluator=RubricEvaluator(),
-        difficulty_engine=AdaptiveDifficultyEngine(),
-        off_topic_detector=OffTopicDetector(),
-        explanation_generator=DecisionExplanationGenerator(),
-        mcp_gateway=mcp_gateway,
-    )
+    except Exception:
+        await llm_service.close()
+        raise
+
+
+def verify_interview_runtime_readiness(app_instance: Any) -> dict[str, bool]:
+    """Verify all required interview runtime components are initialized on app.state."""
+    checks = {
+        "interview_workflow_service": getattr(app_instance.state, "interview_workflow_service", None) is not None,
+        "checkpoint_manager": getattr(app_instance.state, "checkpoint_manager", None) is not None,
+        "persistence_repos": getattr(app_instance.state, "persistence_repos", None) is not None,
+        "interview_access_service": getattr(app_instance.state, "interview_access_service", None) is not None,
+        "voice_session_manager": getattr(app_instance.state, "voice_session_manager", None) is not None,
+    }
+    missing = [name for name, ok in checks.items() if not ok]
+    if missing:
+        raise RuntimeError(f"Interview runtime incomplete; missing: {', '.join(missing)}.")
+    return checks
