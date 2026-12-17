@@ -5,6 +5,7 @@ from __future__ import annotations
 from uuid import uuid4
 
 from fastapi import Depends, Header, Request
+from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 
 from app.services.interview_access_service import (
     AuthenticationError,
@@ -67,13 +68,22 @@ def require_hiring_manager_auth(
     access_svc.verify_hiring_manager_key(x_api_key)
 
 
+_candidate_bearer = HTTPBearer(
+    auto_error=False,
+    scheme_name="CandidateBearerAuth",
+    description="Interview-bound candidate Bearer session token.",
+)
+
+
 def require_candidate_session(
     interview_id: str,
-    authorization: str | None = Header(default=None, alias="Authorization"),
+    credentials: HTTPAuthorizationCredentials | None = Depends(_candidate_bearer),
     access_svc: InterviewAccessService = Depends(get_access_service),
 ) -> str:
     """Require Bearer session token bound to the requested interview_id."""
-    if not authorization or not authorization.lower().startswith("bearer "):
+    if credentials is None or credentials.scheme.lower() != "bearer" or not credentials.credentials.strip():
         raise AuthenticationError("Missing Bearer authorization token.")
-    token = authorization.split(" ", 1)[1].strip()
-    return access_svc.verify_session_token(token, expected_interview_id=interview_id)
+    return access_svc.verify_session_token(
+        credentials.credentials.strip(),
+        expected_interview_id=interview_id,
+    )
