@@ -10,8 +10,12 @@ from fastapi.responses import JSONResponse
 
 from app.ai.agents.mcp_client import MCPToolInvocationError
 from app.ai.llm.exceptions import (
+    LLMConfigurationError,
     LLMDailyQuotaExhaustedError,
+    LLMLiveDisabledError,
+    LLMQuotaWaitExceededError,
     LLMRateLimitError,
+    LLMRequestBudgetExhaustedError,
     LLMTimeoutError,
     LLMTransientError,
 )
@@ -59,8 +63,10 @@ def map_exception_to_http(exc: Exception, request_id: str) -> JSONResponse:
     if isinstance(exc, asyncio.CancelledError):
         raise exc
     if isinstance(exc, AuthenticationError):
+        logger.warning("Interview authentication failed [%s]: %s", request_id, type(exc).__name__)
         return _error_response(status.HTTP_401_UNAUTHORIZED, error_code="unauthorized", message=str(exc), request_id=request_id)
     if isinstance(exc, AuthorizationError):
+        logger.warning("Interview authorization denied [%s]: %s", request_id, type(exc).__name__)
         return _error_response(status.HTTP_403_FORBIDDEN, error_code="forbidden", message="Access denied for this interview.", request_id=request_id)
     if isinstance(exc, (KeyError, ResourceNotFoundError)):
         return _error_response(status.HTTP_404_NOT_FOUND, error_code="not_found", message="Requested interview resource was not found.", request_id=request_id)
@@ -68,14 +74,17 @@ def map_exception_to_http(exc: Exception, request_id: str) -> JSONResponse:
         return _error_response(status.HTTP_409_CONFLICT, error_code="conflict", message=str(exc), request_id=request_id)
     if isinstance(exc, (PromptInjectionBlockedError, InputSecurityError, ValueError)):
         return _error_response(status.HTTP_422_UNPROCESSABLE_CONTENT, error_code="invalid_request", message=str(exc), request_id=request_id)
-    if isinstance(exc, (LLMRateLimitError, LLMDailyQuotaExhaustedError)):
+    if isinstance(exc, LLMLiveDisabledError):
+        logger.warning("Live LLM disabled [%s]: %s", request_id, type(exc).__name__)
+        return _error_response(status.HTTP_503_SERVICE_UNAVAILABLE, error_code="llm_live_disabled", message="Live AI generation is currently disabled in this environment.", request_id=request_id, retryable=False)
+    if isinstance(exc, (LLMRateLimitError, LLMDailyQuotaExhaustedError, LLMQuotaWaitExceededError)):
         return _error_response(status.HTTP_429_TOO_MANY_REQUESTS, error_code="rate_limited", message="AI service quota or rate limit reached. Please retry shortly.", request_id=request_id, retryable=True)
     if isinstance(exc, (TimeoutError, LLMTimeoutError)):
         return _error_response(status.HTTP_504_GATEWAY_TIMEOUT, error_code="dependency_timeout", message="Upstream operation timed out.", request_id=request_id, retryable=True)
     if isinstance(exc, PDFRenderError):
         logger.error("PDF rendering failure [%s]: %s", request_id, type(exc).__name__)
         return _error_response(status.HTTP_500_INTERNAL_SERVER_ERROR, error_code="pdf_render_error", message="Failed to generate PDF assessment report.", request_id=request_id, retryable=False)
-    if isinstance(exc, (LLMTransientError, MCPToolInvocationError, InterviewLockTimeoutError, RuntimeError)):
+    if isinstance(exc, (LLMConfigurationError, LLMRequestBudgetExhaustedError, LLMTransientError, MCPToolInvocationError, InterviewLockTimeoutError, RuntimeError)):
         logger.warning("Transient dependency failure [%s]: %s", request_id, type(exc).__name__)
         return _error_response(status.HTTP_503_SERVICE_UNAVAILABLE, error_code="service_unavailable", message="Temporary backend dependency failure. Please retry safely.", request_id=request_id, retryable=True)
     logger.error("Unhandled interview API error [%s]: %s", request_id, type(exc).__name__)

@@ -9,18 +9,40 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
 from app.ai.agents.checkpoint import PostgresCheckpointManager
+from app.ai.agents.mcp_client import MCPToolInvocationError
+from app.ai.llm.exceptions import (
+    LLMConfigurationError,
+    LLMDailyQuotaExhaustedError,
+    LLMLiveDisabledError,
+    LLMQuotaWaitExceededError,
+    LLMRateLimitError,
+    LLMRequestBudgetExhaustedError,
+    LLMTimeoutError,
+    LLMTransientError,
+)
+from app.ai.security.exceptions import InputSecurityError, PromptInjectionBlockedError
 from app.ai.speech.gemini_stt import VoiceExecutionGuard
 from app.ai.speech.provider_factory import create_tts_provider
 from app.api.dependencies import get_request_id
-from app.api.errors import map_exception_to_http
+from app.api.errors import InterviewStateConflictError, ResourceNotFoundError, map_exception_to_http
 from app.api.routes import interviews_router, voice_router
 from app.api.runtime import build_runtime_workflow_deps
 from app.config import get_settings
 from app.database.connection import close_db_pool, get_db_connection, init_db_pool
-from app.services.interview_access_service import InterviewAccessService
+from app.schemas.interview import (
+    InterviewCompletedError,
+    InterviewLockTimeoutError,
+    StaleQuestionError,
+    SubmissionConflictError,
+)
+from app.services.interview_access_service import (
+    AuthenticationError,
+    AuthorizationError,
+    InterviewAccessService,
+)
 from app.services.interview_recovery_service import PersistenceRepositories
 from app.services.interview_workflow_service import InterviewWorkflowService
-from app.services.pdf_report_service import PDFReportService
+from app.services.pdf_report_service import PDFRenderError, PDFReportService
 from app.services.voice_interview_bridge import VoiceInterviewBridge
 from app.services.voice_session_service import VoiceSessionManager
 from app.services.voice_synthesis_service import VoiceSynthesisService
@@ -99,6 +121,34 @@ async def lifespan(app_instance: FastAPI) -> AsyncIterator[None]:
         await close_db_pool()
 
 
+_EXPECTED_API_EXCEPTIONS: tuple[type[Exception], ...] = (
+    AuthenticationError,
+    AuthorizationError,
+    ResourceNotFoundError,
+    SubmissionConflictError,
+    StaleQuestionError,
+    InterviewCompletedError,
+    InterviewStateConflictError,
+    PromptInjectionBlockedError,
+    InputSecurityError,
+    LLMLiveDisabledError,
+    LLMRateLimitError,
+    LLMDailyQuotaExhaustedError,
+    LLMQuotaWaitExceededError,
+    LLMTimeoutError,
+    LLMTransientError,
+    LLMConfigurationError,
+    LLMRequestBudgetExhaustedError,
+    MCPToolInvocationError,
+    InterviewLockTimeoutError,
+    PDFRenderError,
+)
+
+
+async def _expected_api_error_handler(request: Request, exc: Exception) -> JSONResponse:
+    return map_exception_to_http(exc, get_request_id(request))
+
+
 def _configure_app(app_instance: FastAPI) -> None:
     settings = get_settings()
     app_instance.add_middleware(
@@ -108,6 +158,8 @@ def _configure_app(app_instance: FastAPI) -> None:
         allow_methods=["GET", "POST", "OPTIONS"],
         allow_headers=["Authorization", "Content-Type", "X-API-Key", "X-Request-ID"],
     )
+    for exc_cls in _EXPECTED_API_EXCEPTIONS:
+        app_instance.add_exception_handler(exc_cls, _expected_api_error_handler)
     app_instance.include_router(interviews_router)
     app_instance.include_router(voice_router)
 
@@ -129,7 +181,7 @@ async def validation_exception_handler(request: Request, exc: RequestValidationE
 
 @app.exception_handler(Exception)
 async def unhandled_exception_handler(request: Request, exc: Exception) -> JSONResponse:
-    """Map domain, auth, and dependency errors to sanitized APIErrorResponse."""
+    """Map unexpected errors to sanitized 500 APIErrorResponse."""
     return map_exception_to_http(exc, get_request_id(request))
 
 
