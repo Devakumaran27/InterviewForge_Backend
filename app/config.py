@@ -38,6 +38,8 @@ class Settings(BaseSettings):
     embedding_tpm_limit: int = Field(default=10000, ge=1)
     embedding_rpd_limit: int = Field(default=100, ge=1)
     embedding_quota_safety_margin: float = Field(default=0.20, ge=0.0, lt=1.0)
+    embedding_quota_verified: bool = False
+    embedding_live_max_requests: int = Field(default=0, ge=0, le=100)
     embedding_max_quota_wait_seconds: float = Field(default=120.0, ge=0.0)
     embedding_checkpoint_enabled: bool = True
     embedding_cache_enabled: bool = True
@@ -64,9 +66,12 @@ class Settings(BaseSettings):
     llm_max_retry_delay: float = Field(default=30.0, gt=0.0, le=300.0)
     llm_auto_fallback_enabled: bool = False
     llm_live_enabled: bool = False
+    llm_live_explicit_authorized: bool = False
     llm_free_tier_only: bool = True
     llm_free_tier_confirmed: bool = False
+    llm_no_paid_billing_confirmed: bool = False
     llm_generation_quota_verified: bool = False
+    llm_live_max_requests: int = Field(default=0, ge=0, le=100)
     llm_generation_rpm_limit: int | None = Field(default=None, ge=1)
     llm_generation_tpm_limit: int | None = Field(default=None, ge=1)
     llm_generation_rpd_limit: int | None = Field(default=None, ge=1)
