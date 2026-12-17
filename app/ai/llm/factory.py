@@ -180,6 +180,9 @@ class LLMProviderFactory:
 
     def __init__(self, *, register_defaults: bool = True) -> None:
         self._registry: dict[LLMProviderName, ProviderBuilder] = {}
+        self._default_gemini_builder: ProviderBuilder = (
+            lambda settings: GeminiLLMProvider(settings=settings)
+        )
         if register_defaults:
             self.register_provider(
                 LLMProviderName.MOCK,
@@ -187,7 +190,7 @@ class LLMProviderFactory:
             )
             self.register_provider(
                 LLMProviderName.GEMINI,
-                lambda settings: GeminiLLMProvider(settings=settings),
+                self._default_gemini_builder,
             )
             self.register_provider(
                 LLMProviderName.OPENAI,
@@ -216,6 +219,7 @@ class LLMProviderFactory:
         settings: Settings,
         *,
         provider_override: LLMProviderName | str | None = None,
+        live_quota_authorized: bool = False,
     ) -> BaseLLMProvider:
         """Instantiate the configured LLM provider lazily without silent fallback."""
         raw_provider = (
@@ -231,6 +235,8 @@ class LLMProviderFactory:
                 f"No builder registered for LLM provider '{normalized.value}'.",
                 provider=normalized.value,
             )
+        if normalized == LLMProviderName.GEMINI and live_quota_authorized and builder is self._default_gemini_builder:
+            return GeminiLLMProvider(settings=settings, live_quota_authorized=True)
         return builder(settings)
 
     @staticmethod
