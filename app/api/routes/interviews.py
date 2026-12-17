@@ -70,8 +70,11 @@ def _to_candidate_question(prompt: dict[str, Any] | None) -> CandidateQuestionPa
 
 def _extract_explanation_text(val: Any) -> str:
     if isinstance(val, dict):
-        return str(val.get("candidate_message") or val.get("summary") or val.get("decision_type") or "")
-    return str(val or "")
+        text = val.get("explanation") or val.get("candidate_message") or val.get("summary") or val.get("decision_type") or ""
+        return str(text).strip() if isinstance(text, str) else ""
+    if hasattr(val, "explanation") and isinstance(getattr(val, "explanation", None), str):
+        return str(val.explanation).strip()
+    return val.strip() if isinstance(val, str) else ""
 
 
 def _build_create_response(
