@@ -87,9 +87,11 @@ async def _init_interview_runtime(app_instance: FastAPI) -> None:
             emit_transcript_events=True,
             bridge=bridge,
         )
-    except Exception:  # noqa: BLE001
+    except Exception as exc:  # noqa: BLE001
         await ckpt_mgr.close()
-        logger.error("Interview runtime initialization failed; persistent checkpointer unavailable.")
+        logger.error("Interview runtime initialization failed: %s", type(exc).__name__)
+        if settings.llm_live_enabled:
+            raise
 
 
 @asynccontextmanager
@@ -246,6 +248,7 @@ async def database_health_check() -> JSONResponse:
                 "database": "connected",
                 "pgvector": "available",
                 "pgvector_version": str(vector_row[0]),
+                "interview_runtime_ready": getattr(app.state, "interview_workflow_service", None) is not None,
             },
         )
     except Exception:  # noqa: BLE001
