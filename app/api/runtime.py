@@ -194,7 +194,10 @@ def build_authorized_live_llm_service(
             explicit_live_authorized=True, phase_5_6_live_activation_unlocked=True, no_paid_billing_confirmed=True,
             require_zero_retries=(settings.llm_max_retries == 0), max_live_requests_cap=settings.llm_live_max_requests,
         )
-        raw_provider = provider or LLMProviderFactory().create_provider(settings)
+        raw_provider = provider or LLMProviderFactory().create_provider(
+            settings,
+            live_quota_authorized=True,
+        )
         wrapped_provider = _PersistentBudgetLLMProvider(raw_provider, store=store, max_requests=settings.llm_live_max_requests)
         svc = LLMService(
             settings=settings, provider=wrapped_provider, quota_config=quota_cfg,
