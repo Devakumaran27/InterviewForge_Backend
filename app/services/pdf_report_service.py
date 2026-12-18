@@ -48,7 +48,7 @@ def safe_pdf_filename(interview_id: str) -> str:
 
 
 def _plain_text(value: Any, max_len: int = _MAX_CHARS) -> str:
-    return str(value or "").replace("\x00", "").strip()[:max_len]
+    return ("" if value is None else str(value)).replace("\x00", "").strip()[:max_len]
 
 
 def _safe_text(value: Any, max_len: int = _MAX_CHARS) -> str:
@@ -91,9 +91,10 @@ def _build_styles() -> dict[str, ParagraphStyle]:
     return {
         "title": ParagraphStyle("IFTitle", parent=base["Heading1"], fontName=font_bold, fontSize=18, textColor=_NAVY, spaceAfter=4),
         "subtitle": ParagraphStyle("IFSub", parent=base["Normal"], fontName=font_reg, fontSize=10, textColor=_TEAL, spaceAfter=10),
-        "h2": ParagraphStyle("IFH2", parent=base["Heading2"], fontName=font_bold, fontSize=12, textColor=_NAVY, spaceBefore=10, spaceAfter=5),
-        "body": ParagraphStyle("IFBody", parent=base["Normal"], fontName=font_reg, fontSize=9.5, leading=13, textColor=_TEXT),
-        "muted": ParagraphStyle("IFMuted", parent=base["Normal"], fontName=font_reg, fontSize=8.5, leading=11, textColor=colors.HexColor("#475569")),
+        "h2": ParagraphStyle("IFH2", parent=base["Heading2"], fontName=font_bold, fontSize=11.5, textColor=_NAVY, spaceBefore=7, spaceAfter=3),
+        "body": ParagraphStyle("IFBody", parent=base["Normal"], fontName=font_reg, fontSize=9.0, leading=11.5, textColor=_TEXT),
+        "cell": ParagraphStyle("IFCell", parent=base["Normal"], fontName=font_reg, fontSize=8.5, leading=10.5, textColor=_TEXT),
+        "muted": ParagraphStyle("IFMuted", parent=base["Normal"], fontName=font_reg, fontSize=8.0, leading=10.5, textColor=colors.HexColor("#475569")),
     }
 
 
@@ -126,25 +127,28 @@ def _append_summary_section(
     story.append(Paragraph("InterviewForge AI", styles["title"]))
     story.append(Paragraph("Adaptive Technical Interview Assessment Report", styles["subtitle"]))
     rows = [
-        ["Interview ID", _plain_text(interview.interview_id, 128), "Completion Status", _plain_text(report.completion_status, 64)],
-        ["Target Role", _plain_text(interview.target_role or "Not specified", 160), "Seniority Level", _plain_text(interview.seniority, 64)],
+        ["Interview ID", Paragraph(_safe_text(interview.interview_id, 128), styles["cell"]), "Completion Status", Paragraph(_safe_text(report.completion_status, 64), styles["cell"])],
+        ["Target Role", Paragraph(_safe_text(interview.target_role or "Not specified", 160), styles["cell"]), "Seniority Level", Paragraph(_safe_text(interview.seniority, 64), styles["cell"])],
         ["Overall Score", f"{report.overall_score:.1f} / 100", "Completed Rounds", f"{interview.completed_scored_rounds} / {interview.planned_rounds}"],
-        ["Difficulty Path", _plain_text(_difficulty_progression(turns), 240), "Generated At", datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC")],
+        ["Generated At", datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC"), "", ""],
+        ["Difficulty Path", Paragraph(_safe_text(_difficulty_progression(turns), 240), styles["cell"]), "", ""],
     ]
     tbl = Table(rows, colWidths=[30 * mm, 60 * mm, 32 * mm, 52 * mm])
     tbl.setStyle(TableStyle([
         ("BACKGROUND", (0, 0), (0, -1), _LIGHT_BG),
-        ("BACKGROUND", (2, 0), (2, -1), _LIGHT_BG),
+        ("BACKGROUND", (2, 0), (2, 2), _LIGHT_BG),
+        ("SPAN", (1, 3), (3, 3)),
+        ("SPAN", (1, 4), (3, 4)),
         ("TEXTCOLOR", (0, 0), (-1, -1), _TEXT),
         ("FONTNAME", (0, 0), (0, -1), "Helvetica-Bold"),
-        ("FONTNAME", (2, 0), (2, -1), "Helvetica-Bold"),
+        ("FONTNAME", (2, 0), (2, 2), "Helvetica-Bold"),
         ("FONTSIZE", (0, 0), (-1, -1), 8.5),
         ("GRID", (0, 0), (-1, -1), 0.5, _BORDER),
         ("VALIGN", (0, 0), (-1, -1), "TOP"),
-        ("TOPPADDING", (0, 0), (-1, -1), 5),
-        ("BOTTOMPADDING", (0, 0), (-1, -1), 5),
+        ("TOPPADDING", (0, 0), (-1, -1), 3.5),
+        ("BOTTOMPADDING", (0, 0), (-1, -1), 3.5),
     ]))
-    story.extend([tbl, Spacer(1, 8)])
+    story.extend([tbl, Spacer(1, 5)])
 
 
 def _append_competency_table(
@@ -173,10 +177,10 @@ def _append_competency_table(
         ("FONTSIZE", (0, 0), (-1, -1), 8.5),
         ("ROWBACKGROUNDS", (0, 1), (-1, -1), [colors.white, _LIGHT_BG]),
         ("GRID", (0, 0), (-1, -1), 0.5, _BORDER),
-        ("TOPPADDING", (0, 0), (-1, -1), 5),
-        ("BOTTOMPADDING", (0, 0), (-1, -1), 5),
+        ("TOPPADDING", (0, 0), (-1, -1), 3.5),
+        ("BOTTOMPADDING", (0, 0), (-1, -1), 3.5),
     ]))
-    story.extend([tbl, Spacer(1, 6)])
+    story.extend([tbl, Spacer(1, 4)])
 
 
 def _format_gap_or_strength(item: Any) -> str:
@@ -250,8 +254,8 @@ class PDFReportService:
             pagesize=A4,
             leftMargin=18 * mm,
             rightMargin=18 * mm,
-            topMargin=20 * mm,
-            bottomMargin=20 * mm,
+            topMargin=16 * mm,
+            bottomMargin=16 * mm,
             title=f"InterviewForge Assessment {interview.interview_id}",
             author="InterviewForge AI",
         )
