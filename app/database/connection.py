@@ -26,6 +26,8 @@ async def init_db_pool() -> AsyncConnectionPool:
         min_size=settings.db_pool_min_size,
         max_size=settings.db_pool_max_size,
         timeout=settings.db_connect_timeout,
+        max_idle=180.0,
+        check=AsyncConnectionPool.check_connection,
         kwargs={"connect_timeout": int(settings.db_connect_timeout)},
         open=False,
     )

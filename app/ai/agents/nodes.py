@@ -443,8 +443,65 @@ async def generate_follow_up_node(state: InterviewState, deps: WorkflowDependenc
     }
 
 
+def _derive_assessed_strengths(
+    summaries: list[CompetencyScoreSummary],
+    threshold: float = 80.0,
+) -> list[str]:
+    """Derive deterministic candidate strengths from assessed competencies >= threshold."""
+    strong = [
+        s for s in summaries
+        if s.assessed and s.average_score is not None and s.average_score >= threshold
+    ]
+    strong.sort(key=lambda s: (-float(s.average_score or 0.0), s.skill))
+    return [
+        f"{s.skill}: {float(s.average_score):.1f}/100 ({s.rounds_assessed} round{'s' if s.rounds_assessed != 1 else ''} assessed)"
+        for s in strong
+    ]
+
+
+async def _collect_gap_resources(
+    profile: CompetencyProfile,
+    gap_list: list[dict[str, Any]],
+    deps: WorkflowDependencies,
+    *,
+    max_resources: int = 6,
+) -> list[dict[str, Any]]:
+    """Collect deduplicated MCP resources across distinct knowledge-gap skills."""
+    comp_skill = {c.competency_id: c.skill for c in profile.competencies}
+    sev_rank = {"high": 0, "medium": 1, "low": 2}
+    ordered_gaps = sorted(gap_list, key=lambda g: sev_rank.get(str(g.get("severity", "medium")).lower(), 1))
+    skill_concepts: dict[str, list[str]] = {}
+    for g in ordered_gaps:
+        skill = comp_skill.get(str(g.get("competency_id", "")))
+        if not skill:
+            continue
+        concepts = skill_concepts.setdefault(skill, [])
+        cname = g.get("concept_name")
+        if isinstance(cname, str) and cname and cname not in concepts:
+            concepts.append(cname)
+    if not skill_concepts and profile.competencies:
+        skill_concepts[profile.competencies[0].skill] = []
+    seen_keys: set[str] = set()
+    collected: list[dict[str, Any]] = []
+    for skill, concepts in list(skill_concepts.items())[:3]:
+        try:
+            out = await deps.mcp_gateway.recommend_resources(
+                RecommendResourcesInput(competency_or_skill=skill, target_concepts=concepts[:3], limit=3)
+            )
+        except Exception:  # noqa: BLE001
+            continue
+        for res in out.resources:
+            key = str(getattr(res, "resource_id", "") or getattr(res, "url", "") or getattr(res, "title", ""))
+            if key and key not in seen_keys:
+                seen_keys.add(key)
+                collected.append(res.model_dump())
+            if len(collected) >= max_resources:
+                return collected
+    return collected
+
+
 async def generate_report_node(state: InterviewState, deps: WorkflowDependencies) -> dict[str, Any]:
-    """Aggregate scores, gaps, unassessed skills, and MCP resource recommendations."""
+    """Aggregate scores, gaps, unassessed skills, strengths, and MCP resource recommendations."""
     profile = CompetencyProfile.model_validate(state["competency_profile"])
     comp_scores_map = state.get("competency_scores") or {}
     summaries: list[CompetencyScoreSummary] = []
@@ -469,24 +526,17 @@ async def generate_report_node(state: InterviewState, deps: WorkflowDependencies
 
     overall = round(sum(all_round_scores) / len(all_round_scores), 2) if all_round_scores else 0.0
     gap_list = list(state.get("all_knowledge_gaps", []))
-    target_skill = profile.competencies[0].skill
-    gap_concepts = [g["concept_name"] for g in gap_list[:3] if "concept_name" in g]
-    rec_out = await deps.mcp_gateway.recommend_resources(
-        RecommendResourcesInput(
-            competency_or_skill=target_skill,
-            target_concepts=gap_concepts,
-            limit=3,
-        )
-    )
+    strengths = _derive_assessed_strengths(summaries, threshold=80.0)
+    resources = await _collect_gap_resources(profile, gap_list, deps)
     status = "completed" if state.get("is_completed") else "questions_exhausted"
     report = FinalInterviewAssessment(
         interview_id=state["interview_id"],
         overall_score=overall,
         competency_scores=summaries,
         unassessed_competencies=unassessed,
-        strengths=[],
+        strengths=strengths,
         knowledge_gaps=gap_list,
-        recommended_resources=[r.model_dump() for r in rec_out.resources],
+        recommended_resources=resources,
         valid_scored_rounds=int(state.get("current_round", 0)),
         planned_rounds=int(state.get("total_rounds", 8)),
         completion_status=status,
