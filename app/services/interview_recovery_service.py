@@ -68,7 +68,10 @@ def build_report_record(interview_id: str, final_report: dict[str, Any]) -> Asse
         interview_id=interview_id,
         overall_score=float(final_report.get("overall_score", 0.0)),
         competency_breakdown=list(final_report.get("competency_scores", [])),
-        strengths=list(final_report.get("strengths", [])),
+        strengths=[
+            s if isinstance(s, dict) else {"summary": str(s)}
+            for s in (final_report.get("strengths") or [])
+        ],
         knowledge_gaps=list(final_report.get("knowledge_gaps", [])),
         recommended_resources=list(final_report.get("recommended_resources", [])),
         completion_status=str(final_report.get("completion_status", "completed")),

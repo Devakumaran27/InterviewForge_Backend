@@ -58,6 +58,8 @@ class PostgresCheckpointManager:
             min_size=self._min_size,
             max_size=self._max_size,
             timeout=self._connect_timeout,
+            max_idle=180.0,
+            check=AsyncConnectionPool.check_connection,
             kwargs=conn_kwargs,
             open=False,
         )

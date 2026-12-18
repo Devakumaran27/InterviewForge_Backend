@@ -161,8 +161,10 @@ def _append_competency_table(
     for item in items:
         skill = _plain_text(item.get("skill") or item.get("competency_id") or "Unknown", 120)
         rounds = _plain_text(item.get("rounds_assessed", 0), 16)
-        score = item.get("average_score", 0.0)
-        rows.append([skill, rounds, f"{float(score):.1f}"])
+        score = item.get("average_score")
+        assessed = item.get("assessed", score is not None)
+        score_text = "Not assessed" if (score is None or not assessed) else f"{float(score):.1f}"
+        rows.append([skill, rounds, score_text])
     tbl = Table(rows, colWidths=[96 * mm, 40 * mm, 38 * mm], repeatRows=1)
     tbl.setStyle(TableStyle([
         ("BACKGROUND", (0, 0), (-1, 0), _NAVY),
