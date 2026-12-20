@@ -88,6 +88,7 @@ class VoiceSessionState:
     pending_confirmation: PendingTranscriptConfirmation | None = None
     synthesized_response_ids: set[str] = field(default_factory=set)
     recording: bool = False
+    recording_cancelled: bool = False
     consent_accepted: bool = False
     active_question_id: str | None = None
     input_mode: AnswerInputMode | None = None
@@ -332,6 +333,7 @@ class VoiceSessionManager:
         state.active_question_id = event.question_id
         state.input_mode = event.input_mode
         state.recording = True
+        state.recording_cancelled = False
         if state.stt_provider_factory is not None:
             state.stt_provider = state.stt_provider_factory()
         await self._open_recording_pipeline(websocket, state, event.question_id)
@@ -340,6 +342,9 @@ class VoiceSessionManager:
         self, websocket: WebSocket, state: VoiceSessionState, event: ClientStartRecordingEvent
     ) -> bool:
         assert self._bridge is not None
+        if state.recording_cancelled:
+            await self._send_error(websocket, VoicePayloadError("Cancelled recording cannot be evaluated.", error_code="recording_cancelled"), state=state)
+            return
         try:
             binding = await self._bridge.resolve_active_turn(state.interview_id)
         except (KeyError, InterviewCompletedError, StaleQuestionError) as exc:
@@ -428,6 +433,9 @@ class VoiceSessionManager:
             return
         state.recording = False
         is_manual = isinstance(event, ClientManualCompleteEvent)
+        if not is_manual:
+            state.recording_cancelled = True
+            state.pending_confirmation = None
         if self._bridge is not None:
             await self._complete_bridged_turn(websocket, state, event.question_id, is_manual=is_manual)
             return
@@ -483,7 +491,7 @@ class VoiceSessionManager:
         self, websocket: WebSocket, state: VoiceSessionState, event: ClientConfirmTranscriptEvent
     ) -> None:
         pending = state.pending_confirmation
-        if pending is None or self._bridge is None:
+        if state.recording_cancelled or pending is None or self._bridge is None:
             await self._send_error(websocket, VoicePayloadError("No pending transcript confirmation.", error_code="stale_confirmation"), state=state)
             return
         if (
@@ -516,6 +524,9 @@ class VoiceSessionManager:
         was_manual: bool,
     ) -> None:
         assert self._bridge is not None
+        if state.recording_cancelled:
+            await self._send_error(websocket, VoicePayloadError("Cancelled recording cannot be evaluated.", error_code="recording_cancelled"), state=state)
+            return
         sub_id = stable_voice_submission_id(
             interview_id=state.interview_id, question_id=question_id, recording_id=recording_id
         )
