@@ -1,0 +1,3 @@
+# Optional manual microphone acceptance testing dependencies (not required in production)
+numpy==2.5.5
+sounddevice==0.5.6
