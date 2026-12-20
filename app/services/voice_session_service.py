@@ -108,12 +108,14 @@ class VoiceSessionManager:
         emit_transcript_events: bool = False,
         throttle_interval_seconds: float = 0.2,
         bridge: VoiceInterviewBridge | None = None,
+        stt_provider_factory: Callable[[], StreamingSTTProvider] | None = None,
     ) -> None:
         self._settings = settings
         self._access = access_service
         self._emit_transcript_events = emit_transcript_events
         self._throttle_interval = throttle_interval_seconds
         self._bridge = bridge
+        self._stt_provider_factory = stt_provider_factory
         self._active_interviews: set[str] = set()
         self._lock = asyncio.Lock()
 
@@ -197,14 +199,17 @@ class VoiceSessionManager:
             max_frame_bytes=self._settings.voice_max_audio_frame_bytes,
             max_audio_seconds=self._settings.voice_max_audio_seconds,
         )
+        effective_factory = stt_provider_factory or self._stt_provider_factory
+        if self._settings.voice_live_enabled and stt_provider is None and effective_factory is None:
+            raise VoiceConfigurationError("Live voice mode requires a configured STT provider or factory.")
         initial_provider = stt_provider or MockStreamingSTTProvider()
         return VoiceSessionState(
             interview_id=interview_id,
             token=token,
             buffer=buf,
             stt_provider=initial_provider,
-            stt_provider_factory=stt_provider_factory,
-            use_pipeline=(stt_provider is not None) or (stt_provider_factory is not None) or self._settings.voice_live_enabled,
+            stt_provider_factory=effective_factory,
+            use_pipeline=(stt_provider is not None) or (effective_factory is not None) or self._settings.voice_live_enabled,
             concept_context=concept_context,
         )
 

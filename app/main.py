@@ -22,7 +22,7 @@ from app.ai.llm.exceptions import (
 )
 from app.ai.security.exceptions import InputSecurityError, PromptInjectionBlockedError
 from app.ai.speech.gemini_stt import VoiceExecutionGuard
-from app.ai.speech.provider_factory import create_tts_provider
+from app.ai.speech.provider_factory import create_stt_provider, create_tts_provider
 from app.api.dependencies import get_request_id
 from app.api.errors import InterviewStateConflictError, ResourceNotFoundError, map_exception_to_http
 from app.api.routes import interviews_router, voice_router
@@ -79,18 +79,22 @@ async def _init_interview_runtime(app_instance: FastAPI) -> None:
             tts_provider=create_tts_provider(settings, use_mock=not settings.voice_live_enabled, guard=voice_guard),
         ) if settings.voice_live_enabled else None
         bridge = VoiceInterviewBridge(workflow_service=svc, synthesis_service=synth_svc)
+        stt_factory = lambda: create_stt_provider(settings, use_mock=not settings.voice_live_enabled, guard=voice_guard)
+        if settings.voice_live_enabled:
+            stt_factory()
         app_instance.state.voice_execution_guard = voice_guard
         app_instance.state.voice_synthesis_service = synth_svc
         app_instance.state.voice_session_manager = VoiceSessionManager(
             settings=settings,
             access_service=app_instance.state.interview_access_service,
+            stt_provider_factory=stt_factory,
             emit_transcript_events=True,
             bridge=bridge,
         )
     except Exception as exc:  # noqa: BLE001
         await ckpt_mgr.close()
         logger.error("Interview runtime initialization failed: %s", type(exc).__name__)
-        if settings.llm_live_enabled:
+        if settings.llm_live_enabled or settings.voice_live_enabled:
             raise
 
 
