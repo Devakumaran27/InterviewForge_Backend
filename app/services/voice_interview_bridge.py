@@ -200,7 +200,16 @@ class VoiceInterviewBridge:
         consumed = bool(snap.get("consumed_scored_round", new_round > prev_round))
         prompt = snap.get("prompt") or {}
         expl_val = prompt.get("decision_explanation") or snap.get("decision_explanation")
-        expl = str(expl_val.get("candidate_message") or expl_val.get("summary") or "") if isinstance(expl_val, dict) else str(expl_val or "")
+        expl = (
+            str(
+                expl_val.get("explanation")
+                or expl_val.get("candidate_message")
+                or expl_val.get("summary")
+                or ""
+            )
+            if isinstance(expl_val, dict)
+            else str(expl_val or "")
+        )
         feedback = str(prompt.get("redirect_message") or expl or "Answer processed.")
         is_done = bool(snap.get("is_completed"))
         cq = (prompt.get("candidate_question") or {}) if not is_done else {}
