@@ -187,15 +187,20 @@ def _enqueue_audio_frame(
     audio_q: asyncio.Queue[bytes | None],
     overflow_event: asyncio.Event,
     state: HarnessSessionState,
-    raw: bytes,
+    raw: bytes | None,
+    callback_sem: threading.BoundedSemaphore | None = None,
 ) -> None:
-    """Enqueue PCM16 frame strictly on the event-loop thread with explicit overflow handling."""
-    if state.recording_failed or overflow_event.is_set():
-        return
+    """Enqueue PCM16 frame strictly on the event-loop thread and release callback permit."""
     try:
-        audio_q.put_nowait(raw)
-    except asyncio.QueueFull:
-        _mark_overflow(overflow_event, state, OVERFLOW_ERROR_MSG)
+        if state.recording_failed or overflow_event.is_set():
+            return
+        try:
+            audio_q.put_nowait(raw)
+        except asyncio.QueueFull:
+            _mark_overflow(overflow_event, state, OVERFLOW_ERROR_MSG)
+    finally:
+        if callback_sem is not None:
+            callback_sem.release()
 
 
 def build_auth_payload(token: str) -> dict[str, Any]:
@@ -315,6 +320,42 @@ async def _await_ws_question(ws: Any, state: HarnessSessionState, interview_id: 
     return True
 
 
+def _make_audio_callback(
+    loop: asyncio.AbstractEventLoop,
+    audio_q: asyncio.Queue[bytes | None],
+    callback_sem: threading.BoundedSemaphore,
+    overflow_event: asyncio.Event,
+    state: HarnessSessionState,
+) -> Any:
+    """Create a non-blocking PortAudio callback bounded by callback_sem."""
+    overflow_notified = False
+
+    def _notify_overflow_once() -> None:
+        nonlocal overflow_notified
+        if not overflow_notified:
+            overflow_notified = True
+            try:
+                loop.call_soon_threadsafe(_mark_overflow, overflow_event, state, OVERFLOW_ERROR_MSG)
+            except RuntimeError:
+                pass
+
+    def _on_audio(indata: Any, _frames: int, _time_info: Any, status: Any) -> None:
+        if state.recording_failed or overflow_event.is_set() or overflow_notified:
+            return
+        if status and getattr(status, "input_overflow", False):
+            _notify_overflow_once()
+            return
+        if not callback_sem.acquire(blocking=False):
+            _notify_overflow_once()
+            return
+        try:
+            loop.call_soon_threadsafe(_enqueue_audio_frame, audio_q, overflow_event, state, bytes(indata), callback_sem)
+        except RuntimeError:
+            callback_sem.release()
+
+    return _on_audio
+
+
 async def run_voice_ws_session(
     *,
     ws_url: str,
@@ -332,16 +373,10 @@ async def run_voice_ws_session(
 
     loop = asyncio.get_running_loop()
     audio_q: asyncio.Queue[bytes | None] = asyncio.Queue(maxsize=64)
+    callback_sem = threading.BoundedSemaphore(64)
     overflow_event = asyncio.Event()
     state = HarnessSessionState(question_id=question_id)
-
-    def _on_audio(indata: Any, _frames: int, _time_info: Any, status: Any) -> None:
-        if state.recording_failed or overflow_event.is_set():
-            return
-        if status and getattr(status, "input_overflow", False):
-            loop.call_soon_threadsafe(_mark_overflow, overflow_event, state, OVERFLOW_ERROR_MSG)
-            return
-        loop.call_soon_threadsafe(_enqueue_audio_frame, audio_q, overflow_event, state, bytes(indata))
+    on_audio = _make_audio_callback(loop, audio_q, callback_sem, overflow_event, state)
 
     async with websockets.connect(ws_url, open_timeout=15) as ws:
         await ws.send(json.dumps(build_auth_payload(token)))
@@ -349,7 +384,7 @@ async def run_voice_ws_session(
             return state
         await ws.send(json.dumps(build_start_payload(state.question_id or "", input_mode, consent_accepted)))
         print("Recording live microphone... press Enter when finished speaking.")
-        with sd.RawInputStream(samplerate=SAMPLE_RATE, channels=CHANNELS, dtype="int16", blocksize=CHUNK_FRAMES, callback=_on_audio):
+        with sd.RawInputStream(samplerate=SAMPLE_RATE, channels=CHANNELS, dtype="int16", blocksize=CHUNK_FRAMES, callback=on_audio):
             sender = asyncio.create_task(_stream_microphone(ws, audio_q, overflow_event, max_seconds))
             receiver = asyncio.create_task(_receive_loop(ws, state, interview_id))
             overflow_wait = asyncio.create_task(overflow_event.wait())
