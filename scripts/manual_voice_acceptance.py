@@ -10,6 +10,7 @@ from io import BytesIO
 import json
 import os
 from pathlib import Path
+import shutil
 import sys
 import threading
 import time
@@ -31,15 +32,45 @@ OVERFLOW_ERROR_MSG = (
 )
 
 
+from enum import StrEnum
+
+
+class TurnPhase(StrEnum):
+    """Explicit lifecycle states for one CLI voice acceptance turn."""
+
+    AWAITING_QUESTION = "awaiting_question"
+    WAITING_INITIAL_AUDIO = "waiting_initial_audio"
+    INITIAL_PLAYBACK = "initial_playback"
+    RECORDING = "recording"
+    FINALIZING = "finalizing"
+    AWAITING_EVALUATION = "awaiting_evaluation"
+    AWAITING_POST_EVAL_AUDIO = "awaiting_post_eval_audio"
+    COMPLETED = "completed"
+    FAILED = "failed"
+
+
 @dataclass(slots=True)
 class HarnessSessionState:
     """Tracks sanitized turn state during one CLI voice acceptance round."""
 
     question_id: str | None = None
+    expected_question_id: str | None = None
+    question_received: bool = False
+    input_mode: str = "voice_to_text"
+    phase: TurnPhase = TurnPhase.AWAITING_QUESTION
+    initial_response_id: str | None = None
+    evaluation_response_id: str | None = None
     recording_id: str | None = None
     pending_revision: int | None = None
     pending_transcript: str = ""
+    initial_audio_wav: bytes | None = None
     pending_audio_wav: bytes | None = None
+    evaluation_received: bool = False
+    next_question_text: str | None = None
+    tts_fallback_reason: str | None = None
+    completed_scored_rounds: int | None = None
+    planned_rounds: int | None = None
+    last_partial_key: tuple[Any, str] | None = None
     completed: bool = False
     recording_failed: bool = False
     failure_reason: str | None = None
@@ -177,6 +208,8 @@ async def play_wav_async(
 
 
 def _mark_overflow(overflow_event: asyncio.Event, state: HarnessSessionState, reason: str) -> None:
+    if state.evaluation_received or state.phase not in {TurnPhase.RECORDING, TurnPhase.AWAITING_QUESTION}:
+        return
     if not state.recording_failed:
         state.recording_failed = True
         state.failure_reason = reason
@@ -189,15 +222,19 @@ def _enqueue_audio_frame(
     state: HarnessSessionState,
     raw: bytes | None,
     callback_sem: threading.BoundedSemaphore | None = None,
+    recording_active: threading.Event | None = None,
 ) -> None:
     """Enqueue PCM16 frame strictly on the event-loop thread and release callback permit."""
     try:
+        if raw is not None and recording_active is not None and not recording_active.is_set():
+            return
         if state.recording_failed or overflow_event.is_set():
             return
         try:
             audio_q.put_nowait(raw)
         except asyncio.QueueFull:
-            _mark_overflow(overflow_event, state, OVERFLOW_ERROR_MSG)
+            if raw is not None:
+                _mark_overflow(overflow_event, state, OVERFLOW_ERROR_MSG)
     finally:
         if callback_sem is not None:
             callback_sem.release()
@@ -230,6 +267,98 @@ def build_chunk_payload(sequence: int, pcm_bytes: bytes) -> dict[str, Any]:
     }
 
 
+def _format_partial_line(revision: Any, transcript: str, max_cols: int | None = None) -> str:
+    """Format a single non-wrapping terminal status line for partial transcripts."""
+    cols = max_cols or shutil.get_terminal_size((80, 24)).columns
+    prefix = f"[Partial rev={revision}]: "
+    avail = max(16, cols - len(prefix) - 1)
+    clean = " ".join(str(transcript).split())
+    if len(clean) > avail:
+        clean = "..." + clean[-(avail - 3):]
+    return f"\r{prefix}{clean}".ljust(max(1, cols - 1))
+
+
+def _is_initial_question_audio(evt: dict[str, Any], state: HarnessSessionState) -> bool:
+    """Distinguish initial question audio from post-evaluation audio using IDs and phase."""
+    resp_id = evt.get("response_id")
+    rec_id = evt.get("recording_id")
+    if state.initial_response_id and resp_id == state.initial_response_id:
+        return True
+    if state.evaluation_response_id and resp_id == state.evaluation_response_id:
+        return False
+    if state.phase in {TurnPhase.WAITING_INITIAL_AUDIO, TurnPhase.INITIAL_PLAYBACK}:
+        return rec_id is None and not state.evaluation_received and (resp_id is None or resp_id == state.initial_response_id)
+    return bool(state.initial_response_id and state.input_mode == "voice_to_voice" and rec_id is None and not state.evaluation_received)
+
+
+def _handle_audio_response(evt: dict[str, Any], state: HarnessSessionState) -> None:
+    wav_bytes = base64.b64decode(str(evt.get("audio_content", "")))
+    if _is_initial_question_audio(evt, state):
+        state.initial_audio_wav = wav_bytes
+        return
+    resp_id = evt.get("response_id")
+    rec_id = evt.get("recording_id")
+    if state.evaluation_received:
+        if state.evaluation_response_id and resp_id != state.evaluation_response_id:
+            state.phase = TurnPhase.FAILED
+            state.failure_reason = f"Mismatched post-evaluation audio response_id: {resp_id}"
+            state.completed = True
+            return
+        if state.recording_id and rec_id is not None and rec_id != state.recording_id:
+            state.phase = TurnPhase.FAILED
+            state.failure_reason = f"Mismatched post-evaluation audio recording_id: {rec_id}"
+            state.completed = True
+            return
+        state.pending_audio_wav = wav_bytes
+        state.phase = TurnPhase.COMPLETED
+        state.completed = True
+        return
+    if state.initial_response_id is not None or resp_id is not None:
+        state.phase = TurnPhase.FAILED
+        state.failure_reason = f"Unexpected audio_response before evaluation (response_id={resp_id})."
+        state.completed = True
+        return
+    state.pending_audio_wav = wav_bytes
+    state.phase = TurnPhase.COMPLETED
+    state.completed = True
+
+
+def _handle_interview_response(evt: dict[str, Any], state: HarnessSessionState) -> None:
+    state.evaluation_received = True
+    state.evaluation_response_id = str(evt.get("response_id", "")) or state.evaluation_response_id
+    state.completed_scored_rounds = evt.get("completed_scored_rounds")
+    state.planned_rounds = evt.get("planned_rounds")
+    state.next_question_text = evt.get("next_question_text")
+    print(f"\n[Feedback]: {evt.get('candidate_safe_feedback')}")
+    print(f"[Adaptive Explanation]: {evt.get('adaptive_decision_explanation')}")
+    print(f"[Progress]: {state.completed_scored_rounds}/{state.planned_rounds}")
+    if state.next_question_text:
+        print(f"[Next Question ({evt.get('difficulty')})]: {state.next_question_text}")
+    if state.input_mode == "voice_to_voice" and not state.tts_fallback_reason:
+        state.phase = TurnPhase.AWAITING_POST_EVAL_AUDIO
+    else:
+        state.phase = TurnPhase.COMPLETED
+        state.completed = True
+
+
+async def _handle_confirmation_required(
+    evt: dict[str, Any], state: HarnessSessionState, ws: Any, interview_id: str, auto_confirm: bool
+) -> None:
+    if state.recording_failed:
+        return
+    state.recording_id = str(evt.get("recording_id", ""))
+    state.pending_revision = int(evt.get("revision", 1))
+    state.pending_transcript = str(evt.get("transcript", ""))
+    print(f"\n[Confirm Transcript rev={state.pending_revision}]: {state.pending_transcript}")
+    edited = state.pending_transcript if auto_confirm else (input("Press Enter to confirm or type replacement text: ").strip() or state.pending_transcript)
+    state.phase = TurnPhase.AWAITING_EVALUATION
+    await ws.send(json.dumps({
+        "type": "confirm_transcript", "interview_id": interview_id,
+        "recording_id": state.recording_id, "question_id": state.question_id or "",
+        "revision": state.pending_revision, "transcript": edited,
+    }))
+
+
 async def _handle_server_event(
     evt: dict[str, Any],
     state: HarnessSessionState,
@@ -240,42 +369,42 @@ async def _handle_server_event(
 ) -> None:
     etype = str(evt.get("type", ""))
     state.events_seen.append(etype)
-    if etype == "current_question" and not state.question_id:
-        state.question_id = str(evt.get("question_id", ""))
+    if etype == "current_question" and not state.question_received:
+        server_qid = str(evt.get("question_id", ""))
+        if state.expected_question_id and server_qid != state.expected_question_id:
+            state.phase = TurnPhase.FAILED
+            state.failure_reason = f"Question mismatch: expected {state.expected_question_id}, got {server_qid}"
+            state.completed = True
+            print(f"\n[Question Mismatch]: {state.failure_reason}")
+            return
+        state.question_id = server_qid
+        state.initial_response_id = str(evt.get("response_id", "")) or None
+        state.question_received = True
         print(f"\n[Question {evt.get('round_number')}] ({evt.get('difficulty')}): {evt.get('question_text')}")
     elif etype == "partial_transcript":
-        print(f"\r[Partial rev={evt.get('revision')}]: {evt.get('transcript', '')[:120]}", end="", flush=True)
+        key = (evt.get("revision"), str(evt.get("transcript", "")))
+        if key != state.last_partial_key:
+            state.last_partial_key = key
+            print(_format_partial_line(key[0], key[1]), end="", flush=True)
     elif etype == "concept_progress":
         print(f"\n[Concept Tracking]: status={evt.get('status')} rev={evt.get('revision')}")
     elif etype == "final_transcript":
         print(f"\n[Final ({evt.get('finalization_source')})]: {evt.get('transcript', '')}")
     elif etype == "transcript_confirmation_required":
-        if state.recording_failed:
-            return
-        state.recording_id = str(evt.get("recording_id", ""))
-        state.pending_revision = int(evt.get("revision", 1))
-        state.pending_transcript = str(evt.get("transcript", ""))
-        print(f"\n[Confirm Transcript rev={state.pending_revision}]: {state.pending_transcript}")
-        edited = state.pending_transcript if auto_confirm else (input("Press Enter to confirm or type replacement text: ").strip() or state.pending_transcript)
-        await ws.send(json.dumps({
-            "type": "confirm_transcript",
-            "interview_id": interview_id,
-            "recording_id": state.recording_id,
-            "question_id": state.question_id or "",
-            "revision": state.pending_revision,
-            "transcript": edited,
-        }))
+        await _handle_confirmation_required(evt, state, ws, interview_id, auto_confirm)
     elif etype == "interview_response":
-        print(f"\n[Feedback]: {evt.get('candidate_safe_feedback')}")
-        print(f"[Adaptive Explanation]: {evt.get('adaptive_decision_explanation')}")
-        print(f"[Progress]: {evt.get('completed_scored_rounds')}/{evt.get('planned_rounds')}")
-        if not evt.get("next_question_text"):
+        _handle_interview_response(evt, state)
+    elif etype == "voice_fallback":
+        state.tts_fallback_reason = str(evt.get("reason_code") or "tts_unavailable")
+        print(f"\n[Voice Fallback ({state.tts_fallback_reason})]: {evt.get('message', '')}")
+        if state.evaluation_received:
+            state.phase = TurnPhase.COMPLETED
             state.completed = True
     elif etype == "audio_response":
-        state.pending_audio_wav = base64.b64decode(str(evt.get("audio_content", "")))
-        state.completed = True
+        _handle_audio_response(evt, state)
     elif etype in {"interview_completed", "session_closed", "error"}:
         print(f"\n[{etype}]: { {k: v for k, v in evt.items() if k != 'audio_content'} }")
+        state.phase = TurnPhase.FAILED if etype == "error" else TurnPhase.COMPLETED
         state.completed = True
 
 
@@ -312,9 +441,16 @@ async def _safe_send_stop(ws: Any, question_id: str | None) -> None:
         pass
 
 
-async def _await_ws_question(ws: Any, state: HarnessSessionState, interview_id: str) -> bool:
-    while not state.question_id:
-        await _handle_server_event(json.loads(await ws.recv()), state, ws, interview_id)
+async def _await_ws_question(ws: Any, state: HarnessSessionState, interview_id: str, timeout_seconds: float = 15.0) -> bool:
+    deadline = asyncio.get_running_loop().time() + timeout_seconds
+    while not state.question_received:
+        remaining = deadline - asyncio.get_running_loop().time()
+        if remaining <= 0:
+            state.phase = TurnPhase.FAILED
+            state.failure_reason = "Timed out waiting for server current_question event."
+            return False
+        raw = await asyncio.wait_for(ws.recv(), timeout=remaining)
+        await _handle_server_event(json.loads(raw), state, ws, interview_id)
         if state.completed:
             return False
     return True
@@ -326,6 +462,7 @@ def _make_audio_callback(
     callback_sem: threading.BoundedSemaphore,
     overflow_event: asyncio.Event,
     state: HarnessSessionState,
+    recording_active: threading.Event | None = None,
 ) -> Any:
     """Create a non-blocking PortAudio callback bounded by callback_sem."""
     overflow_notified = False
@@ -340,6 +477,8 @@ def _make_audio_callback(
                 pass
 
     def _on_audio(indata: Any, _frames: int, _time_info: Any, status: Any) -> None:
+        if recording_active is not None and not recording_active.is_set():
+            return
         if state.recording_failed or overflow_event.is_set() or overflow_notified:
             return
         if status and getattr(status, "input_overflow", False):
@@ -349,11 +488,124 @@ def _make_audio_callback(
             _notify_overflow_once()
             return
         try:
-            loop.call_soon_threadsafe(_enqueue_audio_frame, audio_q, overflow_event, state, bytes(indata), callback_sem)
+            loop.call_soon_threadsafe(
+                _enqueue_audio_frame, audio_q, overflow_event, state, bytes(indata), callback_sem, recording_active
+            )
         except RuntimeError:
             callback_sem.release()
 
     return _on_audio
+
+
+async def _await_and_play_initial_question(
+    ws: Any,
+    state: HarnessSessionState,
+    interview_id: str,
+    output_device: int | None,
+    timeout_seconds: float = 30.0,
+) -> bool:
+    """Wait for initial question TTS audio (or fallback) and play it before mic capture."""
+    state.phase = TurnPhase.WAITING_INITIAL_AUDIO
+    deadline = asyncio.get_running_loop().time() + timeout_seconds
+    while state.initial_audio_wav is None and state.tts_fallback_reason is None and not state.completed:
+        remaining = deadline - asyncio.get_running_loop().time()
+        if remaining <= 0:
+            state.phase = TurnPhase.FAILED
+            state.failure_reason = "Timed out waiting for initial question audio."
+            raise TimeoutError(state.failure_reason)
+        raw = await asyncio.wait_for(ws.recv(), timeout=remaining)
+        await _handle_server_event(json.loads(raw), state, ws, interview_id)
+    if state.completed:
+        return False
+    if state.initial_audio_wav is not None:
+        state.phase = TurnPhase.INITIAL_PLAYBACK
+        try:
+            await play_wav_async(
+                state.initial_audio_wav,
+                output_device=output_device,
+                allow_non_cancellable_fallback=False,
+            )
+        except BaseException as exc:
+            state.phase = TurnPhase.FAILED
+            state.recording_failed = True
+            state.failure_reason = str(exc)
+            await _safe_send_stop(ws, state.question_id)
+            raise
+    return True
+
+
+async def _capture_microphone_phase(
+    ws: Any,
+    state: HarnessSessionState,
+    audio_q: asyncio.Queue[bytes | None],
+    overflow_event: asyncio.Event,
+    on_audio: Any,
+    recording_active: threading.Event,
+    sender: asyncio.Task[None],
+    receiver: asyncio.Task[None],
+) -> None:
+    """Run RawInputStream strictly during active capture and close it before confirmation."""
+    import sounddevice as sd
+
+    state.phase = TurnPhase.RECORDING
+    print("Recording live microphone... press Enter when finished speaking.")
+    overflow_wait = asyncio.create_task(overflow_event.wait())
+    wait_enter = asyncio.create_task(asyncio.to_thread(input))
+    recording_active.set()
+    try:
+        with sd.RawInputStream(samplerate=SAMPLE_RATE, channels=CHANNELS, dtype="int16", blocksize=CHUNK_FRAMES, callback=on_audio):
+            await asyncio.wait({sender, receiver, overflow_wait, wait_enter}, return_when=asyncio.FIRST_COMPLETED)
+            recording_active.clear()
+    finally:
+        recording_active.clear()
+        for task in (overflow_wait, wait_enter):
+            if not task.done():
+                task.cancel()
+        await asyncio.gather(overflow_wait, wait_enter, return_exceptions=True)
+
+
+async def _record_and_complete_turn(
+    ws: Any,
+    state: HarnessSessionState,
+    interview_id: str,
+    audio_q: asyncio.Queue[bytes | None],
+    overflow_event: asyncio.Event,
+    on_audio: Any,
+    max_seconds: int,
+    recording_active: threading.Event | None = None,
+) -> None:
+    """Capture mic audio, close stream, drain accepted frames, then await evaluation."""
+    active_flag = recording_active or threading.Event()
+    sender = asyncio.create_task(_stream_microphone(ws, audio_q, overflow_event, max_seconds))
+    receiver = asyncio.create_task(_receive_loop(ws, state, interview_id))
+    try:
+        await _capture_microphone_phase(ws, state, audio_q, overflow_event, on_audio, active_flag, sender, receiver)
+        if overflow_event.is_set() or state.recording_failed:
+            state.phase = TurnPhase.FAILED
+            await _safe_send_stop(ws, state.question_id)
+            print(f"\n[Audio Error]: {OVERFLOW_ERROR_MSG}")
+            raise RuntimeError(OVERFLOW_ERROR_MSG)
+        if not sender.done():
+            await asyncio.wait_for(audio_q.put(None), timeout=5)
+            await asyncio.wait_for(sender, timeout=10)
+        if not state.completed:
+            if state.phase == TurnPhase.RECORDING:
+                state.phase = TurnPhase.FINALIZING
+            if not state.evaluation_received and not state.recording_id:
+                await ws.send(json.dumps({"type": "manual_complete", "question_id": state.question_id}))
+            await asyncio.wait_for(receiver, timeout=45)
+    except BaseException as exc:
+        if not state.evaluation_received and (not isinstance(exc, RuntimeError) or state.phase != TurnPhase.FAILED):
+            state.phase = TurnPhase.FAILED
+            state.failure_reason = state.failure_reason or str(exc)
+        if not state.evaluation_received:
+            await _safe_send_stop(ws, state.question_id)
+        raise
+    finally:
+        for task in (sender, receiver):
+            if not task.done():
+                task.cancel()
+        await asyncio.gather(sender, receiver, return_exceptions=True)
 
 
 async def run_voice_ws_session(
@@ -367,48 +619,45 @@ async def run_voice_ws_session(
     max_seconds: int = 25,
     output_device: int | None = None,
 ) -> HarnessSessionState:
-    """Connect to the voice WebSocket, stream live microphone PCM16, and play TTS after mic stops."""
-    import sounddevice as sd
+    """Connect to the voice WebSocket, manage turn lifecycle, and play TTS safely."""
     import websockets
 
     loop = asyncio.get_running_loop()
     audio_q: asyncio.Queue[bytes | None] = asyncio.Queue(maxsize=64)
     callback_sem = threading.BoundedSemaphore(64)
     overflow_event = asyncio.Event()
-    state = HarnessSessionState(question_id=question_id)
-    on_audio = _make_audio_callback(loop, audio_q, callback_sem, overflow_event, state)
+    recording_active = threading.Event()
+    state = HarnessSessionState(expected_question_id=question_id, input_mode=input_mode)
+    on_audio = _make_audio_callback(loop, audio_q, callback_sem, overflow_event, state, recording_active)
 
     async with websockets.connect(ws_url, open_timeout=15) as ws:
         await ws.send(json.dumps(build_auth_payload(token)))
         if not await _await_ws_question(ws, state, interview_id):
+            if state.phase == TurnPhase.FAILED and state.failure_reason:
+                raise RuntimeError(state.failure_reason)
             return state
         await ws.send(json.dumps(build_start_payload(state.question_id or "", input_mode, consent_accepted)))
-        print("Recording live microphone... press Enter when finished speaking.")
-        with sd.RawInputStream(samplerate=SAMPLE_RATE, channels=CHANNELS, dtype="int16", blocksize=CHUNK_FRAMES, callback=on_audio):
-            sender = asyncio.create_task(_stream_microphone(ws, audio_q, overflow_event, max_seconds))
-            receiver = asyncio.create_task(_receive_loop(ws, state, interview_id))
-            overflow_wait = asyncio.create_task(overflow_event.wait())
-            wait_enter = asyncio.create_task(asyncio.to_thread(input))
-            try:
-                await asyncio.wait({sender, receiver, overflow_wait, wait_enter}, return_when=asyncio.FIRST_COMPLETED)
-                if overflow_event.is_set() or state.recording_failed:
-                    await _safe_send_stop(ws, state.question_id)
-                    print(f"\n[Audio Error]: {OVERFLOW_ERROR_MSG}")
-                    raise RuntimeError(OVERFLOW_ERROR_MSG)
-                _enqueue_audio_frame(audio_q, overflow_event, state, None)  # type: ignore[arg-type]
-                if not state.completed:
-                    await ws.send(json.dumps({"type": "manual_complete", "question_id": state.question_id}))
-                    await asyncio.wait_for(receiver, timeout=30)
-            except asyncio.CancelledError:
-                await _safe_send_stop(ws, state.question_id)
-                raise
-            finally:
-                for task in (sender, receiver, overflow_wait, wait_enter):
-                    if not task.done():
-                        task.cancel()
-                await asyncio.gather(sender, receiver, overflow_wait, wait_enter, return_exceptions=True)
-    if state.pending_audio_wav is not None and not state.recording_failed:
-        await play_wav_async(state.pending_audio_wav, output_device=output_device, allow_non_cancellable_fallback=False)
+        if input_mode == "voice_to_voice" and state.initial_response_id:
+            if not await _await_and_play_initial_question(ws, state, interview_id, output_device):
+                return state
+        await _record_and_complete_turn(
+            ws, state, interview_id, audio_q, overflow_event, on_audio, max_seconds, recording_active
+        )
+    if state.pending_audio_wav is not None and (state.evaluation_received or not state.recording_failed):
+        try:
+            await play_wav_async(state.pending_audio_wav, output_device=output_device, allow_non_cancellable_fallback=False)
+        except BaseException as exc:
+            if not state.evaluation_received:
+                state.phase = TurnPhase.FAILED
+            state.failure_reason = f"Post-evaluation playback failed (answer was evaluated): {exc}"
+            print(f"\n[Playback Error]: {state.failure_reason}")
+            raise
+    if state.phase == TurnPhase.COMPLETED and not state.evaluation_received and state.initial_response_id is not None:
+        state.phase = TurnPhase.FAILED
+        state.failure_reason = "Session ended without interview evaluation."
+    print(f"\n[Turn Status]: {state.phase.value}")
+    if state.failure_reason and not state.evaluation_received:
+        print(f"[Turn Failure]: {state.failure_reason}")
     return state
 
 
