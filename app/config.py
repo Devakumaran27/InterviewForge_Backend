@@ -24,9 +24,29 @@ class Settings(BaseSettings):
     groq_api_key: SecretStr | None = None
     groq_llm_model: str | None = None
     groq_enabled: bool = False
+    groq_free_tier_confirmed: bool = False
+    groq_no_paid_billing_confirmed: bool = False
+    groq_account_verified: bool = False
+    groq_quota_verified: bool = False
+    groq_quota_scope: str = Field(default="groq:org:default", min_length=1)
+    groq_rpm_limit: int | None = Field(default=None, ge=1)
+    groq_tpm_limit: int | None = Field(default=None, ge=1)
+    groq_rpd_limit: int | None = Field(default=None, ge=1)
+    groq_strict_schema_verified: bool = False
+    groq_tool_calling_verified: bool = False
     nvidia_api_key: SecretStr | None = None
     nvidia_llm_model: str | None = None
     nvidia_enabled: bool = False
+    nvidia_free_tier_confirmed: bool = False
+    nvidia_no_paid_billing_confirmed: bool = False
+    nvidia_account_verified: bool = False
+    nvidia_quota_verified: bool = False
+    nvidia_quota_scope: str = Field(default="nvidia:account:default", min_length=1)
+    nvidia_rpm_limit: int | None = Field(default=None, ge=1)
+    nvidia_tpm_limit: int | None = Field(default=None, ge=1)
+    nvidia_rpd_limit: int | None = Field(default=None, ge=1)
+    nvidia_strict_schema_verified: bool = False
+    nvidia_tool_calling_verified: bool = False
     embedding_provider: str = "gemini"
     embedding_model: str = "gemini-embedding-001"
     embedding_dimensions: int = Field(default=768, ge=128, le=3072)
@@ -89,6 +109,11 @@ class Settings(BaseSettings):
     llm_total_execution_timeout_seconds: float = Field(default=120.0, gt=0.0, le=600.0)
     llm_usage_ledger_enabled: bool = True
     llm_usage_ledger_path: str = Field(default="data/llm/usage", min_length=1)
+    multi_llm_enabled: bool = False
+    multi_llm_live_max_requests: int = Field(default=0, ge=0, le=100)
+    multi_llm_budget_filename: str = Field(default="multi_llm_acceptance_budget.json", min_length=1)
+    llm_circuit_failure_threshold: int = Field(default=3, ge=1, le=20)
+    llm_circuit_cooldown_seconds: float = Field(default=60.0, gt=0.0, le=600.0)
 
     # RAG-grounded generation (Phase 5.7+ — reuses retrieval_top_k & llm_* settings)
     rag_generation_enabled: bool = True
