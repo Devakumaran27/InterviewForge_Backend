@@ -6,12 +6,17 @@ import json
 from collections.abc import Callable
 from typing import Any
 
+import httpx
 from pydantic import BaseModel, ValidationError
 
 from app.ai.llm.base import BaseLLMProvider
+from app.ai.llm.capabilities import ProviderCapabilityRegistry
 from app.ai.llm.providers.gemini import GeminiLLMProvider
+from app.ai.llm.providers.groq import GroqLLMProvider
+from app.ai.llm.providers.nvidia import NvidiaLLMProvider
 from app.ai.llm.exceptions import (
     LLMConfigurationError,
+    LLMLiveDisabledError,
     LLMProviderNotImplementedError,
     LLMResponseValidationError,
     LLMUnsupportedProviderError,
@@ -178,10 +183,22 @@ def _unimplemented_provider_builder(
 class LLMProviderFactory:
     """Explicit registry and lazy factory for provider-independent LLM instances."""
 
-    def __init__(self, *, register_defaults: bool = True) -> None:
+    def __init__(
+        self,
+        *,
+        register_defaults: bool = True,
+        capability_registry: ProviderCapabilityRegistry | None = None,
+    ) -> None:
         self._registry: dict[LLMProviderName, ProviderBuilder] = {}
+        self._capabilities = capability_registry or ProviderCapabilityRegistry()
         self._default_gemini_builder: ProviderBuilder = (
             lambda settings: GeminiLLMProvider(settings=settings)
+        )
+        self._default_groq_builder: ProviderBuilder = (
+            lambda settings: GroqLLMProvider(settings=settings, capability_registry=self._capabilities)
+        )
+        self._default_nvidia_builder: ProviderBuilder = (
+            lambda settings: NvidiaLLMProvider(settings=settings, capability_registry=self._capabilities)
         )
         if register_defaults:
             self.register_provider(
@@ -191,6 +208,14 @@ class LLMProviderFactory:
             self.register_provider(
                 LLMProviderName.GEMINI,
                 self._default_gemini_builder,
+            )
+            self.register_provider(
+                LLMProviderName.GROQ,
+                self._default_groq_builder,
+            )
+            self.register_provider(
+                LLMProviderName.NVIDIA,
+                self._default_nvidia_builder,
             )
             self.register_provider(
                 LLMProviderName.OPENAI,
@@ -220,6 +245,7 @@ class LLMProviderFactory:
         *,
         provider_override: LLMProviderName | str | None = None,
         live_quota_authorized: bool = False,
+        http_client: httpx.AsyncClient | None = None,
     ) -> BaseLLMProvider:
         """Instantiate the configured LLM provider lazily without silent fallback."""
         raw_provider = (
@@ -237,6 +263,14 @@ class LLMProviderFactory:
             )
         if normalized == LLMProviderName.GEMINI and live_quota_authorized and builder is self._default_gemini_builder:
             return GeminiLLMProvider(settings=settings, live_quota_authorized=True)
+        if normalized == LLMProviderName.GROQ and builder is self._default_groq_builder:
+            if live_quota_authorized and not settings.groq_enabled:
+                raise LLMLiveDisabledError("Groq live execution is disabled (GROQ_ENABLED=false).", provider="groq")
+            return GroqLLMProvider(settings=settings, capability_registry=self._capabilities, http_client=http_client)
+        if normalized == LLMProviderName.NVIDIA and builder is self._default_nvidia_builder:
+            if live_quota_authorized and not settings.nvidia_enabled:
+                raise LLMLiveDisabledError("NVIDIA live execution is disabled (NVIDIA_ENABLED=false).", provider="nvidia")
+            return NvidiaLLMProvider(settings=settings, capability_registry=self._capabilities, http_client=http_client)
         return builder(settings)
 
     @staticmethod

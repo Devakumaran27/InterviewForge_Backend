@@ -5,6 +5,7 @@ from __future__ import annotations
 from abc import ABC, abstractmethod
 from types import TracebackType
 
+from app.ai.llm.exceptions import LLMSchemaUnsupportedError
 from app.schemas.llm import (
     LLMModelInfo,
     LLMProviderName,
@@ -12,6 +13,8 @@ from app.schemas.llm import (
     LLMResponse,
     LLMStructuredRequest,
     LLMStructuredResponse,
+    LLMToolRequest,
+    LLMToolResponse,
 )
 
 
@@ -37,6 +40,13 @@ class BaseLLMProvider(ABC):
         self, request: LLMStructuredRequest
     ) -> LLMStructuredResponse:
         """Generate and validate a structured JSON response against request.response_schema."""
+
+    async def generate_with_tools(self, request: LLMToolRequest) -> LLMToolResponse:
+        """Generate a native tool-calling response when supported by the provider."""
+        raise LLMSchemaUnsupportedError(
+            f"Provider '{self.provider_name.value}' does not support native tool calling.",
+            provider=self.provider_name.value,
+        )
 
     @abstractmethod
     def get_model_info(self) -> LLMModelInfo:
