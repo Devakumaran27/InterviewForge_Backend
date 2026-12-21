@@ -46,3 +46,6 @@ data/embeddings/**/*.npy
 /n8n/private/
 /data/tunnel/
 *.tunnel.log
+
+# Independent frontend workspace
+/frontend/
