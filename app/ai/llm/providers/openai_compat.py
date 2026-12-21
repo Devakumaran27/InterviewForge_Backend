@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import copy
 import json
 import logging
 import time
@@ -22,6 +23,7 @@ from app.ai.llm.exceptions import (
     LLMPermissionError,
     LLMRateLimitError,
     LLMResponseValidationError,
+    LLMSchemaUnsupportedError,
     LLMServiceError,
     LLMTimeoutError,
     LLMTransientError,
@@ -68,10 +70,82 @@ def _extract_usage(payload: dict[str, Any]) -> LLMUsage:
     )
 
 
+_STRICT_UNSUPPORTED_KEYWORDS = frozenset(
+    {"not", "if", "then", "else", "patternProperties", "dependentSchemas", "unevaluatedProperties", "contains", "oneOf"}
+)
+_STRICT_STRIP_KEYWORDS = frozenset(
+    {
+        "default", "minLength", "maxLength", "pattern", "format",
+        "exclusiveMinimum", "exclusiveMaximum", "multipleOf",
+        "minItems", "maxItems", "minimum", "maximum", "examples", "title",
+    }
+)
+
+
 def _extract_schema_dict(schema: dict[str, Any] | type[BaseModel]) -> dict[str, Any]:
     if isinstance(schema, type) and issubclass(schema, BaseModel):
-        return schema.model_json_schema()
-    return dict(schema)
+        return copy.deepcopy(schema.model_json_schema())
+    return copy.deepcopy(dict(schema))
+
+
+def _normalize_strict_node(
+    node: Any, *, defs_map: dict[str, Any], depth: int, active_refs: frozenset[str], provider_val: str
+) -> Any:
+    if depth > 10:
+        raise LLMSchemaUnsupportedError("Schema exceeds max depth for strict mode.", provider=provider_val)
+    if not isinstance(node, dict):
+        return node
+    for kw in _STRICT_UNSUPPORTED_KEYWORDS:
+        if kw in node:
+            raise LLMSchemaUnsupportedError(f"Unsupported strict schema keyword '{kw}'.", provider=provider_val)
+    if "$ref" in node:
+        ref = str(node["$ref"])
+        prefix = "#/$defs/"
+        if not ref.startswith(prefix) or ref in active_refs:
+            raise LLMSchemaUnsupportedError(f"Unsupported or recursive $ref '{ref}'.", provider=provider_val)
+        def_name = ref[len(prefix):]
+        target = defs_map.get(def_name)
+        if not isinstance(target, dict):
+            raise LLMSchemaUnsupportedError(f"Unresolved $ref '{ref}'.", provider=provider_val)
+        return _normalize_strict_node(
+            target, defs_map=defs_map, depth=depth + 1, active_refs=active_refs | {ref}, provider_val=provider_val
+        )
+    if "allOf" in node and isinstance(node["allOf"], list) and len(node["allOf"]) == 1:
+        merged = {k: v for k, v in node.items() if k != "allOf"}
+        resolved = _normalize_strict_node(
+            node["allOf"][0], defs_map=defs_map, depth=depth + 1, active_refs=active_refs, provider_val=provider_val
+        )
+        if isinstance(resolved, dict):
+            merged = {**resolved, **{k: v for k, v in merged.items() if k not in _STRICT_STRIP_KEYWORDS}}
+            return _normalize_strict_node(merged, defs_map=defs_map, depth=depth + 1, active_refs=active_refs, provider_val=provider_val)
+    out: dict[str, Any] = {}
+    for k, v in node.items():
+        if k in _STRICT_STRIP_KEYWORDS or k == "$defs":
+            continue
+        if k == "properties" and isinstance(v, dict):
+            out[k] = {
+                pk: _normalize_strict_node(pv, defs_map=defs_map, depth=depth + 1, active_refs=active_refs, provider_val=provider_val)
+                for pk, pv in v.items()
+            }
+        elif k in {"items", "additionalProperties"} and isinstance(v, dict):
+            out[k] = _normalize_strict_node(v, defs_map=defs_map, depth=depth + 1, active_refs=active_refs, provider_val=provider_val)
+        elif k == "anyOf" and isinstance(v, list):
+            out[k] = [_normalize_strict_node(x, defs_map=defs_map, depth=depth + 1, active_refs=active_refs, provider_val=provider_val) for x in v]
+        else:
+            out[k] = v
+    if out.get("type") == "object" or "properties" in out:
+        out["type"] = "object"
+        out["additionalProperties"] = False
+        props = out.get("properties")
+        if isinstance(props, dict):
+            out["required"] = list(props.keys())
+    return out
+
+
+def _normalize_strict_json_schema(schema: dict[str, Any] | type[BaseModel], *, provider_val: str) -> dict[str, Any]:
+    raw = _extract_schema_dict(schema)
+    defs_map = raw.get("$defs") if isinstance(raw.get("$defs"), dict) else {}
+    return _normalize_strict_node(raw, defs_map=defs_map, depth=0, active_refs=frozenset(), provider_val=provider_val)
 
 
 def _map_http_status_error(
@@ -265,13 +339,16 @@ class OpenAICompatibleHTTPProvider(BaseLLMProvider):
         model = request.model or self._model
         cap = self._capabilities.validate_request(self._provider, model, request)
         payload = self._build_base_payload(request, model)
-        schema_dict = _extract_schema_dict(request.response_schema)
         if request.require_strict_schema or cap.supports_strict_json_schema:
+            strict_schema = _normalize_strict_json_schema(
+                request.response_schema, provider_val=self._provider.value
+            )
             payload["response_format"] = {
                 "type": "json_schema",
-                "json_schema": {"name": request.schema_name or "structured_output", "strict": True, "schema": schema_dict},
+                "json_schema": {"name": request.schema_name or "structured_output", "strict": True, "schema": strict_schema},
             }
         else:
+            schema_dict = _extract_schema_dict(request.response_schema)
             payload["response_format"] = {"type": "json_object"}
         data, latency_ms, req_id = await self._post_json(
             payload, timeout_s=request.timeout_seconds or self._timeout_seconds, model=model

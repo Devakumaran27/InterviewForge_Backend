@@ -66,6 +66,8 @@ class RoutingPolicyConfig:
     initial_backoff_seconds: float = 1.0
     max_backoff_seconds: float = 10.0
     total_deadline_seconds: float = 60.0
+    fallback_attempt_cap_seconds: float = 18.0
+    fallback_reserve_seconds: float = 15.0
 
 
 @dataclass(frozen=True, slots=True)
@@ -121,6 +123,17 @@ class MultiLLMRouter:
             return (*base, LLMProviderName.MOCK)
         return base
 
+    def _allocate_attempt_timeout(
+        self, *, attempt_timeout_seconds: float, remaining_deadline: float, remaining_providers: int
+    ) -> float:
+        if remaining_deadline <= 0.0:
+            raise LLMTimeoutError("Overall execution deadline exceeded.")
+        if remaining_providers > 1:
+            reserve = min(self._policy.fallback_reserve_seconds, remaining_deadline * 0.5)
+            bounded = min(attempt_timeout_seconds, self._policy.fallback_attempt_cap_seconds)
+            return max(0.05, min(bounded, max(0.05, remaining_deadline - reserve), remaining_deadline))
+        return max(0.05, min(attempt_timeout_seconds, remaining_deadline))
+
     async def execute(
         self,
         *,
@@ -131,7 +144,8 @@ class MultiLLMRouter:
         operation_fn: Callable[[BaseLLMProvider, float], Awaitable[tuple[T, LLMUsage | None]]],
     ) -> RoutedExecutionResult:
         """Route request across eligible providers with bounded retries and ordered fallback."""
-        deadline = self._retry._monotonic() + self._policy.total_deadline_seconds
+        started_mono = self._retry._monotonic()
+        deadline = started_mono + self._policy.total_deadline_seconds
         candidates, prefilter_err = self._filter_candidates(request)
         if not candidates:
             raise prefilter_err or LLMConfigurationError("No eligible LLM provider available for task.")
@@ -140,6 +154,7 @@ class MultiLLMRouter:
         fallback_count = 0
         last_fallback_reason: str | None = None
         last_error: LLMServiceError | None = None
+        failure_trail: list[dict[str, Any]] = []
 
         for idx, (pname, provider, model) in enumerate(candidates):
             breaker = self._breakers.get(pname, model)
@@ -153,7 +168,8 @@ class MultiLLMRouter:
                 request_id=request_id, task_type=request.task_type, pname=pname,
                 provider=provider, model=model, breaker=breaker, is_probe=is_probe,
                 estimated_tokens=estimated_tokens, attempt_timeout_seconds=attempt_timeout_seconds,
-                deadline=deadline, total_attempts=total_attempts, operation_fn=operation_fn,
+                deadline=deadline, started_mono=started_mono, total_attempts=total_attempts,
+                remaining_providers=len(candidates) - idx, operation_fn=operation_fn, failure_trail=failure_trail,
             )
             total_attempts += used
             if res is not None:
@@ -165,9 +181,12 @@ class MultiLLMRouter:
             last_error = err
             last_fallback_reason = reason
             if err is not None and not self._can_fallback(err):
+                setattr(err, "provider_failures", tuple(failure_trail))
                 raise err
 
-        raise last_error or LLMServiceError("All eligible LLM providers failed.")
+        final_err = last_error or LLMServiceError("All eligible LLM providers failed.")
+        setattr(final_err, "provider_failures", tuple(failure_trail))
+        raise final_err
 
     def _filter_candidates(
         self, request: LLMRequest
@@ -189,6 +208,18 @@ class MultiLLMRouter:
             eligible.append((pname, provider, model))
         return eligible, last_err
 
+    @staticmethod
+    async def _run_bounded_op(
+        pname: LLMProviderName,
+        provider: BaseLLMProvider,
+        eff_t: float,
+        operation_fn: Callable[[BaseLLMProvider, float], Awaitable[tuple[T, LLMUsage | None]]],
+    ) -> tuple[T, LLMUsage | None]:
+        try:
+            return await asyncio.wait_for(operation_fn(provider, eff_t), timeout=eff_t)
+        except asyncio.TimeoutError as exc:
+            raise LLMTimeoutError(f"Provider '{pname.value}' attempt timed out after {eff_t:.2f}s.", provider=pname.value) from exc
+
     async def _run_provider_attempts(
         self,
         *,
@@ -202,39 +233,44 @@ class MultiLLMRouter:
         estimated_tokens: int,
         attempt_timeout_seconds: float,
         deadline: float,
+        started_mono: float,
         total_attempts: int,
+        remaining_providers: int,
         operation_fn: Callable[[BaseLLMProvider, float], Awaitable[tuple[T, LLMUsage | None]]],
+        failure_trail: list[dict[str, Any]],
     ) -> tuple[T | None, LLMServiceError | None, int, str | None]:
         used = 0
         qm = self._quota_managers.get(pname)
         is_ext = self._is_external_fn(provider) if self._is_external_fn else (pname != LLMProviderName.MOCK)
         probe_active = is_probe
-
         for attempt_idx in range(1, self._policy.max_attempts_per_provider + 1):
             if total_attempts + used >= self._policy.max_total_attempts:
                 await breaker.release_probe(is_probe=probe_active)
                 return None, LLMRequestBudgetExhaustedError("Logical request attempt limit reached."), used, "attempt_limit"
             try:
+                per_attempt_t = self._allocate_attempt_timeout(
+                    attempt_timeout_seconds=attempt_timeout_seconds,
+                    remaining_deadline=deadline - self._retry._monotonic(),
+                    remaining_providers=remaining_providers,
+                )
                 used += 1
                 res, _usage, _wait = await self._retry._run_attempt(
                     attempt_idx=attempt_idx, request_id=request_id, estimated_tokens=estimated_tokens,
-                    attempt_timeout_seconds=attempt_timeout_seconds, deadline=deadline,
-                    operation=lambda eff_t: operation_fn(provider, eff_t),
+                    attempt_timeout_seconds=per_attempt_t, deadline=deadline,
+                    operation=lambda eff_t: self._run_bounded_op(pname, provider, eff_t, operation_fn),
                     quota_manager=qm, budget_controller=self._budget, is_external=is_ext,
                 )
                 await breaker.record_success(is_probe=probe_active)
                 return res, None, used, None
-            except asyncio.CancelledError:
-                await breaker.release_probe(is_probe=probe_active)
-                raise
-            except LLMRequestBudgetExhaustedError:
+            except (asyncio.CancelledError, LLMRequestBudgetExhaustedError):
                 await breaker.release_probe(is_probe=probe_active)
                 raise
             except LLMServiceError as exc:
                 should_retry, err_res = await self._handle_attempt_error(
                     exc=exc, request_id=request_id, task_type=task_type, pname=pname, model=model,
                     breaker=breaker, is_probe=probe_active, attempt_idx=attempt_idx,
-                    total_used=total_attempts + used, deadline=deadline,
+                    total_used=total_attempts + used, deadline=deadline, started_mono=started_mono,
+                    remaining_providers=remaining_providers, failure_trail=failure_trail,
                 )
                 probe_active = False
                 if should_retry:
@@ -255,24 +291,40 @@ class MultiLLMRouter:
         attempt_idx: int,
         total_used: int,
         deadline: float,
+        started_mono: float,
+        remaining_providers: int,
+        failure_trail: list[dict[str, Any]],
     ) -> tuple[bool, LLMServiceError]:
         retry_after = extract_retry_after_from_exception(exc)
+        decision = "fallback" if remaining_providers > 1 else "fail"
+        err_res: LLMServiceError = exc
         if self._retry.is_retryable_exception(exc):
             await breaker.record_transient_failure(is_probe=is_probe, retry_after_seconds=retry_after)
             if attempt_idx < self._policy.max_attempts_per_provider and total_used < self._policy.max_total_attempts:
                 try:
                     delay = self._retry._compute_retry_delay(attempt_idx, retry_after, deadline)
-                    await self._retry._sleep(delay)
-                    return True, exc
+                    rem_after_delay = (deadline - self._retry._monotonic()) - delay
+                    if remaining_providers > 1 and rem_after_delay <= self._policy.fallback_reserve_seconds:
+                        decision = "skip_retry_preserve_fallback"
+                    else:
+                        await self._retry._sleep(delay)
+                        decision = "retry"
                 except LLMQuotaWaitExceededError as wait_exc:
-                    return False, wait_exc
+                    err_res = wait_exc
+                    decision = "deadline_exhausted"
         else:
             await breaker.release_probe(is_probe=is_probe)
-        logger.info(
-            "Provider attempt failed",
-            extra={"request_id": request_id, "task_type": task_type.value, "provider": pname.value, "model": model, "attempt": attempt_idx, "error_category": type(exc).__name__},
-        )
-        return False, exc
+        now_mono = self._retry._monotonic()
+        entry = {
+            "request_id": request_id, "task_type": task_type.value, "provider": pname.value,
+            "model": model, "attempt": attempt_idx, "error_category": type(err_res).__name__,
+            "status_code": getattr(err_res, "status_code", None),
+            "elapsed_ms": round((now_mono - started_mono) * 1000.0, 2),
+            "remaining_deadline_s": round(max(0.0, deadline - now_mono), 3), "decision": decision,
+        }
+        failure_trail.append(entry)
+        logger.info("Provider attempt failed", extra=entry)
+        return decision == "retry", err_res
 
     @staticmethod
     def _can_fallback(exc: LLMServiceError) -> bool:
