@@ -21,6 +21,12 @@ class Settings(BaseSettings):
 
     # Optional embedding configuration (validated on invocation, not at startup)
     gemini_api_key: SecretStr | None = None
+    groq_api_key: SecretStr | None = None
+    groq_llm_model: str | None = None
+    groq_enabled: bool = False
+    nvidia_api_key: SecretStr | None = None
+    nvidia_llm_model: str | None = None
+    nvidia_enabled: bool = False
     embedding_provider: str = "gemini"
     embedding_model: str = "gemini-embedding-001"
     embedding_dimensions: int = Field(default=768, ge=128, le=3072)

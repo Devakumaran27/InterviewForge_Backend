@@ -14,6 +14,8 @@ class LLMProviderName(StrEnum):
     """Supported LLM provider identifiers."""
 
     GEMINI = "gemini"
+    GROQ = "groq"
+    NVIDIA = "nvidia"
     OPENAI = "openai"
     ANTHROPIC = "anthropic"
     MOCK = "mock"
@@ -32,6 +34,7 @@ class LLMFinishReason(StrEnum):
 
     STOP = "stop"
     MAX_TOKENS = "max_tokens"
+    TOOL_CALLS = "tool_calls"
     SAFETY = "safety"
     RECITATION = "recitation"
     ERROR = "error"
@@ -94,6 +97,7 @@ class LLMStructuredRequest(LLMRequest):
 
     response_schema: dict[str, Any] | type[BaseModel]
     schema_name: str | None = None
+    require_strict_schema: bool = True
 
     @field_validator("response_schema")
     @classmethod
@@ -154,6 +158,40 @@ class LLMStructuredResponse(BaseModel, Generic[ParsedModelT]):
     raw_metadata: dict[str, Any] = Field(default_factory=dict)
 
 
+class LLMToolDefinition(BaseModel):
+    """Provider-independent function/tool declaration."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    name: str = Field(..., min_length=1, max_length=128)
+    description: str = Field(default="", max_length=2048)
+    parameters: dict[str, Any] = Field(default_factory=lambda: {"type": "object", "properties": {}})
+
+
+class LLMToolCall(BaseModel):
+    """Normalized tool call returned by a provider without automatic execution."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    id: str = Field(..., min_length=1)
+    name: str = Field(..., min_length=1)
+    arguments: dict[str, Any] = Field(default_factory=dict)
+    raw_arguments: str | None = None
+
+
+class LLMToolRequest(LLMRequest):
+    """Provider-independent native tool-calling request."""
+
+    tools: list[LLMToolDefinition] = Field(..., min_length=1)
+    tool_choice: str | dict[str, Any] = "auto"
+
+
+class LLMToolResponse(LLMResponse):
+    """Normalized native tool-calling response."""
+
+    tool_calls: list[LLMToolCall] = Field(default_factory=list)
+
+
 class LLMModelInfo(BaseModel):
     """Descriptive capabilities for a configured LLM provider and model."""
 
@@ -162,6 +200,12 @@ class LLMModelInfo(BaseModel):
     provider: LLMProviderName
     model: str = Field(..., min_length=1)
     supports_structured_output: bool = True
+    supports_json_object: bool = True
+    supports_strict_json_schema: bool = False
+    supports_function_calling: bool = False
+    supports_tool_calling: bool = False
     supports_system_instruction: bool = True
+    supports_async: bool = True
     is_live_capable: bool = False
+    context_window: int | None = Field(default=None, ge=1)
     max_output_tokens: int | None = Field(default=None, ge=1)
