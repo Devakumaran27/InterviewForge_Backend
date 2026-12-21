@@ -214,10 +214,36 @@ class LiveExecutionGuard:
         )
 
     @staticmethod
+    def _is_nvidia_local_caps_eligible(settings: Settings) -> bool:
+        """Authorize NVIDIA via explicit application-imposed caps when provider quotas are undocumented."""
+        has_key = settings.nvidia_api_key is not None and bool(settings.nvidia_api_key.get_secret_value().strip())
+        model = (settings.nvidia_llm_model or "").strip()
+        caps = (
+            settings.nvidia_rpm_limit,
+            settings.nvidia_tpm_limit,
+            settings.nvidia_rpd_limit,
+            settings.nvidia_tpd_limit,
+        )
+        has_all_caps = all(cap is not None and cap >= 1 for cap in caps)
+        return (
+            settings.nvidia_enabled
+            and has_key
+            and bool(model)
+            and settings.nvidia_account_verified
+            and settings.nvidia_free_tier_confirmed
+            and settings.nvidia_no_paid_billing_confirmed
+            and settings.nvidia_local_quota_caps_enabled
+            and settings.nvidia_local_quota_caps_approved
+            and has_all_caps
+        )
+
+    @staticmethod
     def _is_openai_compat_eligible(settings: Settings, name: str) -> bool:
         enabled = bool(getattr(settings, f"{name}_enabled"))
         if not enabled:
             return False
+        if name == "nvidia" and not settings.nvidia_quota_verified:
+            return LiveExecutionGuard._is_nvidia_local_caps_eligible(settings)
         secret = getattr(settings, f"{name}_api_key")
         model = (getattr(settings, f"{name}_llm_model") or "").strip()
         has_key = secret is not None and bool(secret.get_secret_value().strip())
