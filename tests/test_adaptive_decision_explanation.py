@@ -74,7 +74,8 @@ def test_answer_api_projects_meaningful_explanation_without_leakage() -> None:
         body = a_res.json()
         assert body["adaptive_decision_explanation"]
         assert body["adaptive_decision_explanation"] != "adaptive_follow_up"
-        assert body["candidate_safe_feedback"] == body["adaptive_decision_explanation"]
+        assert body["candidate_safe_feedback"]
+        assert body["candidate_safe_feedback"] != body["adaptive_decision_explanation"]
         serialized = json.dumps(body).lower()
         assert "rubric" not in serialized
         assert "reference_answer" not in serialized

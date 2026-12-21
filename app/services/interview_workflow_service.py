@@ -29,15 +29,71 @@ from app.services.interview_recovery_service import (
 )
 
 
+_BAND_FEEDBACK: dict[str, str] = {
+    "strong": "Strong answer demonstrating solid understanding of the core concepts.",
+    "adequate": "Solid answer covering the key concepts of the question.",
+    "partial": "Partially complete answer with room to expand on key details.",
+    "weak": "Brief or incomplete answer; more technical detail would strengthen this area.",
+}
+_LEAK_TERMS = ("rubric", "weighted_score", "normalized_score", "raw_score", "criterion_id", "reason_code")
+
+
+def _safe_phrase(text: Any, *, max_len: int = 80) -> str:
+    if not isinstance(text, str):
+        return ""
+    cleaned = " ".join(text.strip().split())
+    lower = cleaned.lower()
+    if not cleaned or len(cleaned) > max_len or any(t in lower for t in _LEAK_TERMS):
+        return ""
+    if any(ch in cleaned for ch in ("{", "}", "[", "]")) or "/100" in cleaned:
+        return ""
+    return cleaned
+
+
+def build_candidate_safe_feedback(state: dict[str, Any], *, consumed: bool | None = None) -> str:
+    """Build deterministic, candidate-safe feedback distinct from adaptive routing explanations."""
+    redirect_msg = _safe_phrase(state.get("redirect_message"), max_len=240)
+    if redirect_msg:
+        return redirect_msg
+    off_topic = state.get("off_topic_result")
+    if isinstance(off_topic, dict) and off_topic.get("is_off_topic"):
+        return _safe_phrase(off_topic.get("redirect_message"), max_len=240) or (
+            "Your response appeared off-topic. Please address the current technical question."
+        )
+    if consumed is False:
+        return "Please address the current technical question so we can continue."
+    analysis = state.get("answer_analysis")
+    if isinstance(analysis, dict) and analysis.get("answer_relevance") == "explicit_unknown":
+        return "Thank you for your honesty. We have recorded your response and will adjust accordingly."
+    rubric_eval = state.get("rubric_evaluation")
+    if not isinstance(rubric_eval, dict):
+        return "Your answer has been evaluated and recorded."
+    band = str(rubric_eval.get("performance_band") or "").strip().lower()
+    parts = [_BAND_FEEDBACK.get(band, "Your answer has been evaluated and recorded.")]
+    gaps = state.get("knowledge_gaps") if isinstance(state.get("knowledge_gaps"), dict) else {}
+    concepts = [_safe_phrase(c) for c in (gaps.get("demonstrated_concepts") or rubric_eval.get("strengths") or [])]
+    safe_concepts = [c for c in concepts if c][:2]
+    if safe_concepts:
+        parts.append(f"Demonstrated: {', '.join(safe_concepts)}.")
+    focus = _safe_phrase(gaps.get("recommended_focus"), max_len=160)
+    if focus:
+        parts.append(f"Focus next on: {focus}.")
+    return " ".join(parts)
+
+
 def _extract_candidate_snapshot(result: dict[str, Any]) -> dict[str, Any]:
     interrupts = result.get("__interrupt__")
     if interrupts:
+        prompt = interrupts[0].value
         return {
             "status": "awaiting_answer",
             "interview_id": result.get("interview_id"),
             "current_round": result.get("current_round", 0),
             "total_rounds": result.get("total_rounds", 8),
-            "prompt": interrupts[0].value,
+            "prompt": prompt,
+            "candidate_safe_feedback": build_candidate_safe_feedback(
+                prompt if isinstance(prompt, dict) else result
+            ),
             "is_completed": False,
         }
     return {
@@ -46,6 +102,7 @@ def _extract_candidate_snapshot(result: dict[str, Any]) -> dict[str, Any]:
         "current_round": result.get("current_round", 0),
         "total_rounds": result.get("total_rounds", 8),
         "decision_explanation": result.get("decision_explanation"),
+        "candidate_safe_feedback": build_candidate_safe_feedback(result),
         "final_report": result.get("final_report"),
         "is_completed": bool(result.get("is_completed")),
     }
@@ -288,7 +345,9 @@ class InterviewWorkflowService:
         new_state = await self._recovery.reconcile_from_checkpoint(interview_id)
         await self._persist_turn_record(interview_id, answer, submission_id, prev_round, prev_state, new_state)
         snapshot = _extract_candidate_snapshot(result)
-        snapshot["consumed_scored_round"] = int(new_state.get("current_round", prev_round)) > prev_round
+        consumed = int(new_state.get("current_round", prev_round)) > prev_round
+        snapshot["consumed_scored_round"] = consumed
+        snapshot["candidate_safe_feedback"] = build_candidate_safe_feedback(new_state, consumed=consumed)
         await self._persistence.submissions.mark_submission_completed(interview_id, submission_id, snapshot)
         return snapshot
 

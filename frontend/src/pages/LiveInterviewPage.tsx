@@ -109,7 +109,7 @@ function FeedbackSidebar({
             <p className="text-[var(--text-secondary)]">{feedback}</p>
           </div>
         )}
-        {explanation && (
+        {explanation && explanation.trim() !== (feedback ?? "").trim() && (
           <div className="space-y-1 rounded-xl bg-[var(--primary)]/10 p-3 text-xs">
             <p className="font-semibold text-[var(--primary)]">Adaptive Explanation</p>
             <p className="text-[var(--text-secondary)]">{explanation}</p>
