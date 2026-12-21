@@ -44,6 +44,8 @@ class Settings(BaseSettings):
     nvidia_no_paid_billing_confirmed: bool = False
     nvidia_account_verified: bool = False
     nvidia_quota_verified: bool = False
+    nvidia_local_quota_caps_enabled: bool = False
+    nvidia_local_quota_caps_approved: bool = False
     nvidia_quota_scope: str = Field(default="nvidia:account:default", min_length=1)
     nvidia_rpm_limit: int | None = Field(default=None, ge=1)
     nvidia_tpm_limit: int | None = Field(default=None, ge=1)
