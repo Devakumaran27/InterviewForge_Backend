@@ -179,3 +179,59 @@ class LiveExecutionGuard:
             reason="All live execution gates satisfied.",
             checks_passed=tuple(checks),
         )
+
+    def authorize_multi_provider(self, settings: Settings) -> list[LLMProviderName]:
+        """Validate global and per-provider gates for multi-LLM live execution."""
+        if not settings.multi_llm_enabled:
+            raise LLMLiveDisabledError("Multi-LLM routing is disabled (MULTI_LLM_ENABLED=false).")
+        if not settings.llm_live_enabled or not settings.llm_live_explicit_authorized:
+            raise LLMLiveDisabledError("Live multi-LLM execution requires explicit authorization.")
+        if not settings.llm_free_tier_only or not settings.llm_free_tier_confirmed or not settings.llm_no_paid_billing_confirmed:
+            raise LLMLiveDisabledError("Free-tier-only and no-paid-billing confirmations are required.")
+        if settings.multi_llm_live_max_requests < 1:
+            raise LLMRequestBudgetExhaustedError("MULTI_LLM_LIVE_MAX_REQUESTS must be >= 1 for live multi-LLM.")
+        eligible: list[LLMProviderName] = []
+        if self._is_gemini_eligible(settings):
+            eligible.append(LLMProviderName.GEMINI)
+        if self._is_openai_compat_eligible(settings, "groq"):
+            eligible.append(LLMProviderName.GROQ)
+        if self._is_openai_compat_eligible(settings, "nvidia"):
+            eligible.append(LLMProviderName.NVIDIA)
+        if not eligible:
+            raise LLMLiveDisabledError("No verified, free-tier-eligible LLM providers are enabled for live routing.")
+        return eligible
+
+    @staticmethod
+    def _is_gemini_eligible(settings: Settings) -> bool:
+        has_key = settings.gemini_api_key is not None and bool(settings.gemini_api_key.get_secret_value().strip())
+        has_limits = any((settings.llm_generation_rpm_limit, settings.llm_generation_tpm_limit, settings.llm_generation_rpd_limit))
+        return (
+            settings.llm_provider == "gemini"
+            and bool(settings.llm_model.strip())
+            and has_key
+            and settings.llm_generation_quota_verified
+            and has_limits
+        )
+
+    @staticmethod
+    def _is_openai_compat_eligible(settings: Settings, name: str) -> bool:
+        enabled = bool(getattr(settings, f"{name}_enabled"))
+        if not enabled:
+            return False
+        secret = getattr(settings, f"{name}_api_key")
+        model = (getattr(settings, f"{name}_llm_model") or "").strip()
+        has_key = secret is not None and bool(secret.get_secret_value().strip())
+        has_limits = any((
+            getattr(settings, f"{name}_rpm_limit"),
+            getattr(settings, f"{name}_tpm_limit"),
+            getattr(settings, f"{name}_rpd_limit"),
+        ))
+        return (
+            has_key
+            and bool(model)
+            and bool(getattr(settings, f"{name}_account_verified"))
+            and bool(getattr(settings, f"{name}_free_tier_confirmed"))
+            and bool(getattr(settings, f"{name}_no_paid_billing_confirmed"))
+            and bool(getattr(settings, f"{name}_quota_verified"))
+            and has_limits
+        )

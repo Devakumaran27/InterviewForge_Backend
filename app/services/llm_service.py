@@ -64,6 +64,7 @@ class LLMService:
         quota_manager: GenerationQuotaManager | None = None,
         retry_manager: RetryManager | None = None,
         request_budget: GenerationRequestBudget | None = None,
+        budget_controller: RequestBudgetController | None = None,
         execution_guard: LiveExecutionGuard | None = None,
         router: MultiLLMRouter | None = None,
     ) -> None:
@@ -105,7 +106,7 @@ class LLMService:
             scope_id="default-offline-scope",
             max_requests=0,
         )
-        self._budget_controller = RequestBudgetController(self._request_budget)
+        self._budget_controller = budget_controller or RequestBudgetController(self._request_budget)
         self._execution_guard = execution_guard or LiveExecutionGuard()
         self._router = router
 
@@ -516,7 +517,7 @@ class LLMService:
         return await self.generate_structured(req, response_model=response_model)
 
     async def close(self) -> None:
-        """Idempotently close owned provider and quota manager resources."""
+        """Idempotently close owned provider, router, and quota manager resources."""
         if self._closed:
             return
         self._closed = True
@@ -524,6 +525,11 @@ class LLMService:
         self._provider = None
         if self._owns_provider and provider is not None:
             await provider.close()
+        if self._router is not None:
+            for r_prov in self._router._providers.values():
+                await r_prov.close()
+            for r_qm in set(self._router._quota_managers.values()):
+                r_qm.close()
         if self._owns_quota_manager and self._quota_manager is not None:
             self._quota_manager.close()
 
