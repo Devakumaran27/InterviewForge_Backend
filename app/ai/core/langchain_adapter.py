@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from typing import Any, TypeVar
 
+from langchain_core.prompts import ChatPromptTemplate
 from langchain_core.runnables import RunnableLambda, RunnableSequence
 from pydantic import BaseModel
 
@@ -77,18 +78,32 @@ def create_structured_prompt_chain(
     max_output_tokens: int | None = None,
     timeout_seconds: float | None = None,
 ) -> RunnableSequence[dict[str, Any], LLMStructuredResponse[ParsedModelT]]:
-    """Compose versioned prompt rendering and LLMService structured generation."""
-    prompt_step = create_prompt_render_runnable(
-        registry,
-        prompt_id=prompt_id,
-        version=version,
+    """Compose PromptRegistry, ChatPromptTemplate, and LLMService via LCEL pipe."""
+    chat_prompt = ChatPromptTemplate.from_messages(
+        [("system", "{system_prompt}"), ("human", "{user_prompt}")]
     )
-    llm_step = create_structured_llm_runnable(
-        llm_service,
-        response_model,
-        model=model,
-        temperature=temperature,
-        max_output_tokens=max_output_tokens,
-        timeout_seconds=timeout_seconds,
+
+    def _render_and_format(variables: dict[str, Any]) -> dict[str, Any]:
+        rendered = registry.render(
+            PromptRenderRequest(prompt_id=prompt_id, version=version, variables=variables)
+        )
+        user_text = rendered.messages[-1].content if rendered.messages else ""
+        chat_value = chat_prompt.invoke(
+            {"system_prompt": rendered.system_instruction or "", "user_prompt": user_text}
+        )
+        return {"rendered": rendered, "chat_value": chat_value}
+
+    async def _invoke_structured(payload: dict[str, Any]) -> LLMStructuredResponse[ParsedModelT]:
+        rendered: RenderedPrompt = payload["rendered"]
+        return await llm_service.generate_structured_from_rendered_prompt(
+            rendered,
+            response_model,
+            model=model,
+            temperature=temperature,
+            max_output_tokens=max_output_tokens,
+            timeout_seconds=timeout_seconds,
+        )
+
+    return RunnableLambda(_render_and_format, name=f"render_chat:{prompt_id}") | RunnableLambda(
+        _invoke_structured, name=f"llm_structured:{response_model.__name__}"
     )
-    return prompt_step | llm_step

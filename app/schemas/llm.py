@@ -53,6 +53,14 @@ class LLMGenerationPurpose(StrEnum):
     GENERAL = "general"
 
 
+class LLMTaskType(StrEnum):
+    """Trusted routing classification for multi-LLM provider selection."""
+
+    GENERAL = "general"
+    TOOL_CALLING = "tool_calling"
+    MCP_REASONING = "mcp_reasoning"
+
+
 class LLMMessage(BaseModel):
     """Single message in an LLM conversation."""
 
@@ -81,6 +89,7 @@ class LLMRequest(BaseModel):
     max_output_tokens: int | None = Field(default=None, ge=1, le=65536)
     timeout_seconds: float | None = Field(default=None, gt=0.0, le=600.0)
     purpose: LLMGenerationPurpose = LLMGenerationPurpose.GENERAL
+    task_type: LLMTaskType = LLMTaskType.GENERAL
     metadata: dict[str, Any] = Field(default_factory=dict)
 
     @field_validator("model", "system_instruction")
