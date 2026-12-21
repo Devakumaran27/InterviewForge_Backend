@@ -39,7 +39,10 @@ from app.services.interview_recovery_service import (
     InterviewRecoveryService,
     PersistenceRepositories,
 )
-from app.services.interview_workflow_service import InterviewWorkflowService
+from app.services.interview_workflow_service import (
+    InterviewWorkflowService,
+    extract_candidate_safe_explanation,
+)
 from app.services.pdf_report_service import PDFReportService, safe_pdf_filename
 
 router = APIRouter(
@@ -69,12 +72,11 @@ def _to_candidate_question(prompt: dict[str, Any] | None) -> CandidateQuestionPa
 
 
 def _extract_explanation_text(val: Any) -> str:
-    if isinstance(val, dict):
-        text = val.get("explanation") or val.get("candidate_message") or val.get("summary") or val.get("decision_type") or ""
-        return str(text).strip() if isinstance(text, str) else ""
-    if hasattr(val, "explanation") and isinstance(getattr(val, "explanation", None), str):
-        return str(val.explanation).strip()
-    return val.strip() if isinstance(val, str) else ""
+    text = extract_candidate_safe_explanation(val)
+    if not text and isinstance(val, dict):
+        dt = val.get("decision_type")
+        return str(dt).strip() if isinstance(dt, str) else ""
+    return text
 
 
 def _build_create_response(
@@ -264,7 +266,7 @@ async def get_interview_status(
             difficulty=t.difficulty,
             consumed_scored_round=t.consumed_scored_round,
             is_off_topic=t.is_off_topic,
-            candidate_safe_explanation=t.candidate_safe_explanation,
+            candidate_safe_explanation=extract_candidate_safe_explanation(t.candidate_safe_explanation),
         )
         for t in turns
     ]

@@ -2,8 +2,10 @@
 
 from __future__ import annotations
 
+import ast
 import hashlib
 import json
+import math
 from typing import Any
 from uuid import uuid4
 
@@ -57,6 +59,63 @@ def _compute_payload_fingerprint(answer: UnifiedCandidateAnswer) -> str:
     }
     encoded = json.dumps(payload, sort_keys=True, ensure_ascii=True).encode("utf-8")
     return hashlib.sha256(encoded).hexdigest()
+
+
+def extract_candidate_safe_explanation(val: Any) -> str:
+    """Extract candidate-readable explanation text from dict, model, or historical dict string."""
+    if isinstance(val, dict):
+        text = val.get("explanation") or val.get("candidate_message") or val.get("summary") or ""
+        return str(text).strip() if isinstance(text, str) else ""
+    if hasattr(val, "explanation") and isinstance(getattr(val, "explanation", None), str):
+        return str(val.explanation).strip()
+    if not isinstance(val, str):
+        return ""
+    cleaned = val.strip()
+    if not cleaned.startswith("{"):
+        return cleaned
+    if len(cleaned) > 10_000:
+        return ""
+    try:
+        parsed = json.loads(cleaned)
+    except ValueError:
+        try:
+            parsed = ast.literal_eval(cleaned)
+        except (ValueError, SyntaxError):
+            return ""
+    return extract_candidate_safe_explanation(parsed) if isinstance(parsed, dict) else ""
+
+
+def extract_canonical_evaluation_score(
+    new_state: dict[str, Any],
+    *,
+    consumed: bool,
+    expected_round: int | None = None,
+    question_id: str | None = None,
+) -> float | None:
+    """Extract canonical normalized_score (0..100) for the committed turn, rejecting invalid values."""
+    if not consumed:
+        return None
+    raw_val: Any = None
+    rubric_eval = new_state.get("rubric_evaluation")
+    if isinstance(rubric_eval, dict) and rubric_eval.get("normalized_score") is not None:
+        raw_val = rubric_eval.get("normalized_score")
+    else:
+        convo = new_state.get("conversation_history")
+        last = convo[-1] if isinstance(convo, list) and convo and isinstance(convo[-1], dict) else None
+        target_round = expected_round if expected_round is not None else new_state.get("current_round")
+        round_ok = target_round is None or last is None or last.get("round") == target_round
+        qid_ok = question_id is None or last is None or last.get("question_id") in (None, question_id)
+        if last is not None and round_ok and qid_ok:
+            raw_val = last.get("score")
+    if raw_val is None or isinstance(raw_val, bool):
+        return None
+    try:
+        score = float(raw_val)
+    except (TypeError, ValueError):
+        return None
+    if not math.isfinite(score) or score < 0.0 or score > 100.0:
+        return None
+    return round(score, 2)
 
 
 class InterviewWorkflowService:
@@ -247,8 +306,10 @@ class InterviewWorkflowService:
         consumed = new_round > prev_round
         history = await self._persistence.turns.get_conversation_history(interview_id)
         same_q_attempts = sum(1 for t in history if t.question_id == answer.question_id)
-        latest_eval = new_state.get("latest_evaluation") or {}
-        score_val = float(latest_eval["weighted_score"]) if consumed and "weighted_score" in latest_eval else None
+        score_val = extract_canonical_evaluation_score(
+            new_state, consumed=consumed, expected_round=new_round, question_id=answer.question_id
+        )
+        raw_expl = new_state.get("decision_explanation") or new_state.get("redirect_message") or ""
         turn = InterviewTurnRecord(
             turn_id=uuid4(),
             interview_id=interview_id,
@@ -261,9 +322,7 @@ class InterviewWorkflowService:
             difficulty=str(prev_state.get("current_difficulty") or "medium"),
             evaluation_score=score_val,
             adaptive_decision=str(new_state.get("next_action") or ("redirect" if not consumed else "scored")),
-            candidate_safe_explanation=str(
-                new_state.get("decision_explanation") or new_state.get("redirect_message") or ""
-            ),
+            candidate_safe_explanation=extract_candidate_safe_explanation(raw_expl),
             consumed_scored_round=consumed,
             is_off_topic=not consumed,
         )
