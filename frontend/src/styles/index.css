@@ -1,0 +1,80 @@
+@import "tailwindcss";
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+:root {
+  --bg: #f0f5ff;
+  --surface: #ffffff;
+  --surface-muted: #f8fafc;
+  --primary: #2563eb;
+  --primary-fg: #ffffff;
+  --accent: #06b6d4;
+  --success: #10b981;
+  --text-primary: #0f172a;
+  --text-secondary: #475569;
+  --border: #dce5f3;
+  --sidebar-from: #1d4ed8;
+  --sidebar-to: #2563eb;
+  --error: #dc2626;
+  --warning: #d97706;
+  --glass-bg: rgba(255, 255, 255, 0.78);
+  --glass-border: rgba(220, 229, 243, 0.85);
+}
+
+.dark {
+  --bg: #080f20;
+  --surface: #111c33;
+  --surface-muted: #16233f;
+  --primary: #8b5cf6;
+  --primary-fg: #ffffff;
+  --accent: #22d3ee;
+  --success: #10b981;
+  --text-primary: #f8fafc;
+  --text-secondary: #94a3b8;
+  --border: #26344f;
+  --sidebar-from: #171b3b;
+  --sidebar-to: #312e81;
+  --error: #f87171;
+  --warning: #fbbf24;
+  --glass-bg: rgba(17, 28, 51, 0.78);
+  --glass-border: rgba(38, 52, 79, 0.9);
+}
+
+html,
+body,
+#root {
+  min-height: 100%;
+  background-color: var(--bg);
+  color: var(--text-primary);
+  font-family:
+    "Inter",
+    system-ui,
+    -apple-system,
+    BlinkMacSystemFont,
+    "Segoe UI",
+    Roboto,
+    sans-serif;
+  transition:
+    background-color 180ms ease,
+    color 180ms ease;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+.glass-card {
+  background: var(--glass-bg);
+  border: 1px solid var(--glass-border);
+  backdrop-filter: blur(14px);
+}
+
+.sidebar-gradient {
+  background: linear-gradient(180deg, var(--sidebar-from) 0%, var(--sidebar-to) 100%);
+}

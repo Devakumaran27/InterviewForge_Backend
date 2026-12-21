@@ -1,0 +1,57 @@
+# Environment
+# Environment
+.env
+.env.*
+!.env.example
+
+# Dependencies & Build
+node_modules/
+dist/
+dist-ssr/
+
+# Testing & Coverage
+coverage/
+playwright-report/
+test-results/
+blob-report/
+
+# Caches & Logs
+.eslintcache
+.vite/
+*.tsbuildinfo
+*.log
+npm-debug.log*
+*.local
+
+# Private audio & transcripts
+*.wav
+*.pcm
+*.webm
+transcripts/
+.env.*
+!.env.example
+
+# Dependencies & Build
+node_modules/
+dist/
+dist-ssr/
+
+# Testing & Coverage
+coverage/
+playwright-report/
+test-results/
+blob-report/
+
+# Caches & Logs
+.eslintcache
+.vite/
+*.tsbuildinfo
+*.log
+npm-debug.log*
+*.local
+
+# Private audio & transcripts
+*.wav
+*.pcm
+*.webm
+transcripts/
