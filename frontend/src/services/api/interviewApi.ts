@@ -20,6 +20,11 @@ export interface DbHealthResponse {
   interview_runtime_ready?: boolean;
 }
 
+export async function getRootInfo(): Promise<Record<string, string>> {
+  const { data } = await apiClient.get<Record<string, string>>("/");
+  return data;
+}
+
 export async function getHealth(): Promise<HealthResponse> {
   const { data } = await apiClient.get<HealthResponse>("/health");
   return data;

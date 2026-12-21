@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ChevronDown, Clock, LogOut, Send } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { toast } from "sonner";
 import { AiAvatar } from "@/components/common/AiAvatar";
 import { ErrorStateCard } from "@/components/feedback/ErrorStateCard";
@@ -9,8 +9,10 @@ import { AppShell } from "@/components/layout/AppShell";
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { Card, CardDescription, CardTitle } from "@/components/ui/Card";
+import { appEnv } from "@/config/env";
 import { VoiceControlsPanel } from "@/features/voice/VoiceControlsPanel";
 import { ApiClientError } from "@/services/api/client";
+import { isUnknownSubmissionOutcome, mapApiErrorToKind } from "@/services/api/errorMapping";
 import { getInterviewStatus, submitAnswer } from "@/services/api/interviewApi";
 import { MockVoiceTransport } from "@/services/websocket/mockVoiceTransport";
 import { useSessionStore } from "@/stores/sessionStore";
@@ -18,8 +20,23 @@ import { useVoiceStore } from "@/stores/voiceStore";
 import type {
   AnswerInputMode,
   CandidateQuestionPayload,
+  InterviewStatus,
   InterviewStatusResponse,
 } from "@/types/interview";
+
+const TERMINAL_STATUSES: ReadonlySet<InterviewStatus> = new Set([
+  "completed",
+  "questions_exhausted",
+  "incomplete",
+  "failed",
+]);
+
+function makeStableSubmissionId(): string {
+  if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") {
+    return `sub_${crypto.randomUUID().replace(/-/g, "")}`;
+  }
+  return `sub_${Date.now()}_${Math.random().toString(36).slice(2, 10)}`;
+}
 
 function formatElapsed(sec: number): string {
   return `${Math.floor(sec / 60)
@@ -109,13 +126,14 @@ function FeedbackSidebar({
 function useMockVoiceSession(
   interviewId: string | null,
   accessToken: string | null,
-  questionId: string
+  questionId: string | null
 ) {
   const inputMode = useSessionStore((s) => s.inputMode);
   const voice = useVoiceStore();
   const transportRef = useRef<MockVoiceTransport | null>(null);
   useEffect(() => {
-    if (!interviewId || !accessToken || inputMode === "text_to_text") return;
+    if (!appEnv.VITE_ENABLE_MOCKS) return;
+    if (!interviewId || !accessToken || !questionId || inputMode === "text_to_text") return;
     const transport = new MockVoiceTransport();
     transportRef.current = transport;
     voice.setConnectionState("connecting");
@@ -257,9 +275,101 @@ function useElapsedSeconds(): number {
   return elapsed;
 }
 
+function TerminalInterviewCard({ data }: { data: InterviewStatusResponse }) {
+  const isExhausted = data.interview_status === "questions_exhausted";
+  const isCompleted = data.interview_status === "completed";
+  const title = isExhausted
+    ? "Available Questions Exhausted"
+    : isCompleted
+      ? "Interview Completed"
+      : `Interview ${data.interview_status}`;
+  const detail = isExhausted
+    ? `This interview ended early after ${data.completed_scored_rounds} of ${data.planned_rounds} planned rounds because no further questions are available.`
+    : `Completed ${data.completed_scored_rounds} of ${data.planned_rounds} planned rounds.`;
+  return (
+    <div className="space-y-4 rounded-2xl border border-[var(--border)] bg-[var(--surface-muted)] p-5">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <CardTitle className="text-base">{title}</CardTitle>
+        <Badge tone={isCompleted ? "success" : "warning"}>
+          {data.completed_scored_rounds}/{data.planned_rounds} Rounds
+        </Badge>
+      </div>
+      <CardDescription>{detail}</CardDescription>
+      <div className="flex flex-wrap gap-2">
+        {data.report_available ? (
+          <Link to="/assessment">
+            <Button size="sm">View Assessment Report</Button>
+          </Link>
+        ) : (
+          <Badge tone="neutral">Assessment report not available</Badge>
+        )}
+        <Link to="/dashboard">
+          <Button size="sm" variant="secondary">
+            Command Center
+          </Button>
+        </Link>
+      </div>
+    </div>
+  );
+}
+
+function useStableSubmissionId(interviewId: string | null) {
+  const submissionRef = useRef<{ key: string; id: string } | null>(null);
+  const getId = (activeQid: string) => {
+    const key = `${interviewId ?? ""}:${activeQid}`;
+    if (!submissionRef.current || submissionRef.current.key !== key) {
+      submissionRef.current = { key, id: makeStableSubmissionId() };
+    }
+    return submissionRef.current.id;
+  };
+  const reset = () => {
+    submissionRef.current = null;
+  };
+  return { getId, reset };
+}
+
+function useAnswerMutation(
+  interviewId: string | null,
+  qid: string | null,
+  inputMode: AnswerInputMode,
+  onConfirmed: (res: {
+    candidate_safe_feedback: string;
+    adaptive_decision_explanation: string;
+    is_completed: boolean;
+  }) => void
+) {
+  const qc = useQueryClient();
+  const sub = useStableSubmissionId(interviewId);
+  return useMutation({
+    mutationFn: (p: { text: string; manualVoice: boolean }) => {
+      if (!interviewId || !qid) throw new Error("No active question available.");
+      return submitAnswer(interviewId, {
+        question_id: qid,
+        submission_id: sub.getId(qid),
+        candidate_answer: p.text,
+        input_mode: inputMode,
+        is_finalized: true,
+        was_manual_completion: p.manualVoice,
+      });
+    },
+    onSuccess: (res) => {
+      sub.reset();
+      onConfirmed(res);
+      void qc.invalidateQueries({ queryKey: ["interview-status", interviewId] });
+      if (res.is_completed)
+        void qc.invalidateQueries({ queryKey: ["interview-report", interviewId] });
+    },
+    onError: (err) => {
+      toast.error(err instanceof ApiClientError ? err.message : "Submission failed.");
+      if (isUnknownSubmissionOutcome(err) && interviewId) {
+        void qc.invalidateQueries({ queryKey: ["interview-status", interviewId] });
+      }
+    },
+  });
+}
+
 function useLiveInterviewController() {
   const navigate = useNavigate();
-  const qc = useQueryClient();
   const { interviewId, accessToken, inputMode } = useSessionStore();
   const voice = useVoiceStore();
   const elapsed = useElapsedSeconds();
@@ -272,32 +382,15 @@ function useLiveInterviewController() {
     enabled: Boolean(interviewId),
     retry: false,
   });
-  const q = statusQuery.data?.current_question;
-  const qid = q?.question_id ?? "q_demo_3";
+  const q = statusQuery.data?.current_question ?? null;
+  const qid = q?.question_id ?? null;
   const transportRef = useMockVoiceSession(interviewId, accessToken, qid);
-  const submitMutation = useMutation({
-    mutationFn: (p: { text: string; manualVoice: boolean }) =>
-      submitAnswer(interviewId!, {
-        question_id: qid,
-        submission_id: `sub_${Date.now()}`,
-        candidate_answer: p.text,
-        input_mode: inputMode,
-        is_finalized: true,
-        was_manual_completion: p.manualVoice,
-      }),
-    onSuccess: (res) => {
-      setAnswerText("");
-      voice.resetVoiceTurn();
-      setFeedback(res.candidate_safe_feedback);
-      setExplanation(res.adaptive_decision_explanation);
-      void qc.invalidateQueries({ queryKey: ["interview-status", interviewId] });
-      if (res.is_completed) {
-        void qc.invalidateQueries({ queryKey: ["interview-report", interviewId] });
-        navigate("/assessment");
-      }
-    },
-    onError: (err) =>
-      toast.error(err instanceof ApiClientError ? err.message : "Submission failed."),
+  const submitMutation = useAnswerMutation(interviewId, qid, inputMode, (res) => {
+    setAnswerText("");
+    voice.resetVoiceTurn();
+    setFeedback(res.candidate_safe_feedback);
+    setExplanation(res.adaptive_decision_explanation);
+    if (res.is_completed) navigate("/assessment");
   });
   return {
     interviewId,
@@ -316,42 +409,28 @@ function useLiveInterviewController() {
   };
 }
 
-export function LiveInterviewPage() {
-  const ctrl = useLiveInterviewController();
-  if (!ctrl.interviewId)
-    return (
-      <AppShell title="Live Interview">
-        <ErrorStateCard kind="invalid_session" />
-      </AppShell>
-    );
-  if (ctrl.statusQuery.isError) {
-    const err = ctrl.statusQuery.error as ApiClientError;
-    return (
-      <AppShell title="Live Interview">
-        <ErrorStateCard
-          kind={
-            err.status === 429
-              ? "quota_exhausted"
-              : err.status === 401
-                ? "session_expired"
-                : "backend_unavailable"
-          }
-          onRetry={() => void ctrl.statusQuery.refetch()}
-        />
-      </AppShell>
-    );
-  }
+function InterviewMainCard({
+  ctrl,
+  statusData,
+}: {
+  ctrl: ReturnType<typeof useLiveInterviewController>;
+  statusData?: InterviewStatusResponse;
+}) {
+  const isTerminal = Boolean(
+    statusData && (TERMINAL_STATUSES.has(statusData.interview_status) || !ctrl.q)
+  );
   return (
-    <AppShell title="Live Multimodal Interview">
-      <div className="grid gap-5 lg:grid-cols-12">
-        <TimelineSidebar data={ctrl.statusQuery.data} />
-        <Card className="space-y-5 lg:col-span-6">
+    <Card className="space-y-5 lg:col-span-6">
+      {isTerminal && statusData ? (
+        <TerminalInterviewCard data={statusData} />
+      ) : (
+        <>
           <QuestionHeader
             q={ctrl.q}
             elapsed={ctrl.elapsed}
-            completedRounds={ctrl.statusQuery.data?.completed_scored_rounds ?? 0}
+            completedRounds={statusData?.completed_scored_rounds ?? 0}
           />
-          {ctrl.inputMode !== "text_to_text" ? (
+          {ctrl.inputMode !== "text_to_text" && ctrl.qid && appEnv.VITE_ENABLE_MOCKS ? (
             <VoicePanelAdapter
               qid={ctrl.qid}
               mode={ctrl.inputMode}
@@ -366,7 +445,34 @@ export function LiveInterviewPage() {
               onSubmit={(text) => ctrl.submitMutation.mutate({ text, manualVoice: false })}
             />
           )}
-        </Card>
+        </>
+      )}
+    </Card>
+  );
+}
+
+export function LiveInterviewPage() {
+  const ctrl = useLiveInterviewController();
+  if (!ctrl.interviewId)
+    return (
+      <AppShell title="Live Interview">
+        <ErrorStateCard kind="invalid_session" />
+      </AppShell>
+    );
+  if (ctrl.statusQuery.isError)
+    return (
+      <AppShell title="Live Interview">
+        <ErrorStateCard
+          kind={mapApiErrorToKind(ctrl.statusQuery.error)}
+          onRetry={() => void ctrl.statusQuery.refetch()}
+        />
+      </AppShell>
+    );
+  return (
+    <AppShell title="Live Multimodal Interview">
+      <div className="grid gap-5 lg:grid-cols-12">
+        <TimelineSidebar data={ctrl.statusQuery.data} />
+        <InterviewMainCard ctrl={ctrl} statusData={ctrl.statusQuery.data} />
         <FeedbackSidebar
           feedback={ctrl.feedback}
           explanation={ctrl.explanation}

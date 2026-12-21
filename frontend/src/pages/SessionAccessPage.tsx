@@ -1,4 +1,5 @@
 import { zodResolver } from "@hookform/resolvers/zod";
+import { useQueryClient } from "@tanstack/react-query";
 import { Eye, EyeOff, KeyRound, ShieldAlert, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { useForm, type FieldErrors, type UseFormRegister } from "react-hook-form";
@@ -112,6 +113,7 @@ function AccessActionButtons({
 
 function useSessionAccessController() {
   const navigate = useNavigate();
+  const qc = useQueryClient();
   const [showToken, setShowToken] = useState(false);
   const [authError, setAuthError] = useState<string | null>(null);
   const { interviewId, setSession, clearSession } = useSessionStore();
@@ -121,6 +123,7 @@ function useSessionAccessController() {
   });
   const onSubmit = async (values: SessionAccessFormValues) => {
     setAuthError(null);
+    qc.clear();
     setSession(values.interviewId, values.accessToken);
     try {
       await getInterviewStatus(values.interviewId);
@@ -128,6 +131,7 @@ function useSessionAccessController() {
       navigate("/dashboard");
     } catch (err) {
       clearSession();
+      qc.clear();
       const msg = err instanceof Error ? err.message : "Failed to verify interview session.";
       setAuthError(msg);
       toast.error(msg);
@@ -139,6 +143,7 @@ function useSessionAccessController() {
   };
   const handleClear = () => {
     clearSession();
+    qc.clear();
     form.reset({ interviewId: "", accessToken: "" });
     setAuthError(null);
   };
