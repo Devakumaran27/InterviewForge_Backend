@@ -167,6 +167,34 @@ function useLobbyController() {
   };
 }
 
+function TerminalLobbyCard({ info }: { info: InterviewStatusResponse }) {
+  const isExhausted = info.interview_status === "questions_exhausted";
+  const title = isExhausted
+    ? "Available Questions Exhausted"
+    : info.interview_status === "completed"
+      ? "Interview Completed"
+      : `Interview ${info.interview_status}`;
+  const detail = isExhausted
+    ? `This interview ended early after ${info.completed_scored_rounds} of ${info.planned_rounds} planned rounds because no further questions are available.`
+    : `Completed ${info.completed_scored_rounds} of ${info.planned_rounds} planned rounds.`;
+  return (
+    <Card className="space-y-4">
+      <CardTitle className="text-base">{title}</CardTitle>
+      <CardDescription>{detail}</CardDescription>
+      <div className="flex flex-wrap items-center gap-3">
+        {info.report_available && (
+          <Link to="/assessment">
+            <Button>View Assessment</Button>
+          </Link>
+        )}
+        <Link to="/dashboard">
+          <Button variant="secondary">Command Center</Button>
+        </Link>
+      </div>
+    </Card>
+  );
+}
+
 export function InterviewLobbyPage() {
   const c = useLobbyController();
   if (!c.interviewId)
@@ -188,15 +216,16 @@ export function InterviewLobbyPage() {
     <AppShell title="Interview Lobby">
       <div className="mx-auto max-w-3xl space-y-5">
         <LobbyStatusCard info={c.info} />
-        <Card className="space-y-4">
-          <CardTitle>Select Interview Mode</CardTitle>
-          <ModeSelector inputMode={c.inputMode} onSelect={c.setInputMode} />
-          {c.inputMode !== "text_to_text" && <VoiceReadinessBox />}
-          <div className="flex flex-wrap items-center gap-3">
+        {c.isTerminal && c.info ? (
+          <TerminalLobbyCard info={c.info} />
+        ) : (
+          <Card className="space-y-4">
+            <CardTitle>Select Interview Mode</CardTitle>
+            <ModeSelector inputMode={c.inputMode} onSelect={c.setInputMode} />
+            {c.inputMode !== "text_to_text" && <VoiceReadinessBox />}
             <Button
               disabled={
                 !c.info ||
-                c.isTerminal ||
                 (c.inputMode !== "text_to_text" && !c.consentAccepted) ||
                 c.startMutation.isPending
               }
@@ -205,13 +234,8 @@ export function InterviewLobbyPage() {
               <Play className="h-4 w-4" />
               {c.info?.interview_status === "in_progress" ? "Resume Interview" : "Start Interview"}
             </Button>
-            {c.isTerminal && c.info?.report_available && (
-              <Link to="/assessment">
-                <Button variant="secondary">View Assessment</Button>
-              </Link>
-            )}
-          </div>
-        </Card>
+          </Card>
+        )}
       </div>
     </AppShell>
   );

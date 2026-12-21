@@ -4,9 +4,11 @@ import { motion } from "motion/react";
 interface AiAvatarProps {
   active?: boolean;
   label?: string;
+  statusText?: string;
 }
 
-export function AiAvatar({ active = false, label = "AI Interviewer" }: AiAvatarProps) {
+export function AiAvatar({ active = false, label = "AI Interviewer", statusText }: AiAvatarProps) {
+  const subtitle = statusText ?? (active ? "Active adaptive session" : "Ready for next turn");
   return (
     <div className="flex items-center gap-3">
       <motion.div
@@ -24,9 +26,7 @@ export function AiAvatar({ active = false, label = "AI Interviewer" }: AiAvatarP
       </motion.div>
       <div>
         <p className="text-sm font-semibold text-[var(--text-primary)]">{label}</p>
-        <p className="text-xs text-[var(--text-secondary)]">
-          {active ? "Active adaptive session" : "Ready for next turn"}
-        </p>
+        <p className="text-xs text-[var(--text-secondary)]">{subtitle}</p>
       </div>
     </div>
   );

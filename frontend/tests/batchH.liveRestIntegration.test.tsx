@@ -172,7 +172,7 @@ describe("Batch H — Live REST integration, auth failures, and terminal handlin
     expect(state.sawAuth).toBe(true);
     expect(localStorage.length).toBe(0);
     expect(sessionStorage.length).toBe(0);
-    await user.click(screen.getByRole("link", { name: /Resume Interview/i }));
+    await user.click(screen.getByRole("link", { name: /Start Interview/i }));
     await waitFor(() =>
       expect(screen.getByRole("button", { name: /Start Interview/i })).toBeInTheDocument()
     );
