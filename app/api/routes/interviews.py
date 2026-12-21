@@ -226,7 +226,11 @@ async def submit_answer(
     consumed = bool(snap.get("consumed_scored_round", new_round > prev_round))
     prompt = snap.get("prompt") or {}
     expl = _extract_explanation_text(prompt.get("decision_explanation") or snap.get("decision_explanation"))
-    feedback = str(prompt.get("redirect_message") or expl or "Answer processed.")
+    feedback = str(
+        snap.get("candidate_safe_feedback")
+        or prompt.get("redirect_message")
+        or ("Your answer has been evaluated and recorded." if consumed else "Please address the current technical question.")
+    )
     is_done = bool(snap.get("is_completed"))
     return SubmitAnswerResponse(
         interview_id=interview_id,
