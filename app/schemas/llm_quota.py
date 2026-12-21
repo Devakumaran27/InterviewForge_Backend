@@ -4,8 +4,9 @@ from __future__ import annotations
 
 from enum import StrEnum
 from typing import Literal
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 
 class QuotaReservationStatus(StrEnum):
@@ -35,6 +36,19 @@ class GenerationQuotaConfiguration(BaseModel):
     max_wait_seconds: float = Field(default=30.0, ge=0.0, le=300.0)
     daily_reset_timezone: str = Field(default="America/Los_Angeles", min_length=1)
     quota_verified: bool = False
+
+    @field_validator("daily_reset_timezone")
+    @classmethod
+    def validate_daily_reset_timezone(cls, value: str) -> str:
+        """Validate daily_reset_timezone is a valid IANA timezone."""
+        tz_name = value.strip()
+        if not tz_name:
+            raise ValueError("daily_reset_timezone must not be blank.")
+        try:
+            ZoneInfo(tz_name)
+        except (ZoneInfoNotFoundError, KeyError, ValueError) as exc:
+            raise ValueError(f"Invalid daily_reset_timezone: {tz_name!r}") from exc
+        return tz_name
 
 
 class GenerationQuotaSnapshot(BaseModel):

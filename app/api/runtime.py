@@ -213,7 +213,8 @@ def _build_provider_quota_cfg(settings: Settings, pname: LLMProviderName) -> Gen
         return GenerationQuotaConfiguration(
             provider="gemini", model=settings.llm_model, quota_bucket_id=f"gemini:default:{settings.llm_model}",
             rpm_limit=settings.llm_generation_rpm_limit, tpm_limit=settings.llm_generation_tpm_limit,
-            rpd_limit=settings.llm_generation_rpd_limit, safety_margin=settings.llm_quota_safety_margin,
+            rpd_limit=settings.llm_generation_rpd_limit, tpd_limit=settings.llm_generation_tpd_limit,
+            safety_margin=settings.llm_quota_safety_margin,
             max_wait_seconds=settings.llm_max_quota_wait_seconds, quota_verified=settings.llm_generation_quota_verified,
         )
     prefix = pname.value
@@ -221,7 +222,9 @@ def _build_provider_quota_cfg(settings: Settings, pname: LLMProviderName) -> Gen
     return GenerationQuotaConfiguration(
         provider=prefix, model=model, quota_bucket_id=getattr(settings, f"{prefix}_quota_scope"),
         rpm_limit=getattr(settings, f"{prefix}_rpm_limit"), tpm_limit=getattr(settings, f"{prefix}_tpm_limit"),
-        rpd_limit=getattr(settings, f"{prefix}_rpd_limit"), safety_margin=settings.llm_quota_safety_margin,
+        rpd_limit=getattr(settings, f"{prefix}_rpd_limit"), tpd_limit=getattr(settings, f"{prefix}_tpd_limit"),
+        daily_reset_timezone=getattr(settings, f"{prefix}_daily_reset_timezone"),
+        safety_margin=settings.llm_quota_safety_margin,
         max_wait_seconds=settings.llm_max_quota_wait_seconds, quota_verified=bool(getattr(settings, f"{prefix}_quota_verified")),
     )
 
