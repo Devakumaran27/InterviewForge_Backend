@@ -1,13 +1,13 @@
 import { z } from "zod";
 
 const envSchema = z.object({
-  VITE_API_BASE_URL: z.string().url().default("http://localhost:8000"),
+  VITE_API_BASE_URL: z.string().url().default("http://127.0.0.1:8000"),
   VITE_WS_BASE_URL: z
     .string()
     .refine((v) => v.startsWith("ws://") || v.startsWith("wss://"), {
       message: "VITE_WS_BASE_URL must start with ws:// or wss://",
     })
-    .default("ws://localhost:8000"),
+    .default("ws://127.0.0.1:8000"),
   VITE_ENABLE_MOCKS: z
     .enum(["true", "false"])
     .optional()

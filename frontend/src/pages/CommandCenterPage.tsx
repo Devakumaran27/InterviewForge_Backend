@@ -8,6 +8,7 @@ import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { Card, CardDescription, CardTitle } from "@/components/ui/Card";
 import { appEnv } from "@/config/env";
+import { mapApiErrorToKind } from "@/services/api/errorMapping";
 import { getInterviewStatus } from "@/services/api/interviewApi";
 import { useSessionStore } from "@/stores/sessionStore";
 import type { InterviewStatusResponse } from "@/types/interview";
@@ -108,7 +109,10 @@ export function CommandCenterPage() {
   if (statusQuery.isError)
     return (
       <AppShell title="Command Center">
-        <ErrorStateCard kind="backend_unavailable" onRetry={() => void statusQuery.refetch()} />
+        <ErrorStateCard
+          kind={mapApiErrorToKind(statusQuery.error)}
+          onRetry={() => void statusQuery.refetch()}
+        />
       </AppShell>
     );
 
