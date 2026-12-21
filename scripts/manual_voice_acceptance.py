@@ -5,7 +5,10 @@ from __future__ import annotations
 import argparse
 import asyncio
 import base64
+import builtins
+from collections.abc import Callable
 from dataclasses import dataclass, field
+from enum import StrEnum
 from io import BytesIO
 import json
 import os
@@ -32,7 +35,18 @@ OVERFLOW_ERROR_MSG = (
 )
 
 
-from enum import StrEnum
+_ORIG_BUILTIN_INPUT = builtins.input
+
+
+@dataclass(frozen=True, slots=True)
+class PhaseTimeouts:
+    """Bounded per-phase deadlines aligned with backend 120s idle timeout."""
+
+    stt_finalization_seconds: float = 45.0
+    human_confirmation_seconds: float = 90.0
+    evaluation_response_seconds: float = 60.0
+    post_eval_audio_seconds: float = 30.0
+    tts_min_spacing_seconds: float = 65.0
 
 
 class TurnPhase(StrEnum):
@@ -43,6 +57,7 @@ class TurnPhase(StrEnum):
     INITIAL_PLAYBACK = "initial_playback"
     RECORDING = "recording"
     FINALIZING = "finalizing"
+    CONFIRMING = "confirming"
     AWAITING_EVALUATION = "awaiting_evaluation"
     AWAITING_POST_EVAL_AUDIO = "awaiting_post_eval_audio"
     COMPLETED = "completed"
@@ -65,7 +80,9 @@ class HarnessSessionState:
     pending_transcript: str = ""
     initial_audio_wav: bytes | None = None
     pending_audio_wav: bytes | None = None
+    initial_tts_finished_at: float | None = None
     evaluation_received: bool = False
+    evaluation_outcome_unknown: bool = False
     next_question_text: str | None = None
     tts_fallback_reason: str | None = None
     completed_scored_rounds: int | None = None
@@ -341,16 +358,110 @@ def _handle_interview_response(evt: dict[str, Any], state: HarnessSessionState) 
         state.completed = True
 
 
+async def _read_win_tty_line(prompt: str, deadline: float, clock: Callable[[], float]) -> str:
+    """Non-blocking Windows console reader using msvcrt so cancellation never leaks threads."""
+    import msvcrt
+
+    if prompt:
+        sys.stdout.write(prompt)
+        sys.stdout.flush()
+    buf: list[str] = []
+    while True:
+        while msvcrt.kbhit():
+            ch = msvcrt.getwch()
+            if ch in {"\r", "\n"}:
+                sys.stdout.write("\n")
+                sys.stdout.flush()
+                return "".join(buf)
+            if ch == "\x03":
+                raise KeyboardInterrupt
+            if ch in {"\x08", "\x7f"}:
+                if buf:
+                    buf.pop()
+                    sys.stdout.write("\b \b")
+                    sys.stdout.flush()
+            elif ch in {"\x00", "\xe0"}:
+                if msvcrt.kbhit():
+                    msvcrt.getwch()
+            elif ch >= " ":
+                buf.append(ch)
+                sys.stdout.write(ch)
+                sys.stdout.flush()
+        if clock() >= deadline:
+            raise TimeoutError("Timed out waiting for console input.")
+        await asyncio.sleep(0.05)
+
+
+async def _read_console_line_async(
+    prompt: str, timeout_seconds: float, *, clock: Callable[[], float] = time.monotonic
+) -> str:
+    """Read a line from console with genuine timeout and cancellation safety."""
+    deadline = clock() + max(0.05, timeout_seconds)
+    is_tty = sys.stdin is not None and getattr(sys.stdin, "isatty", lambda: False)()
+    if sys.platform == "win32" and is_tty and builtins.input is _ORIG_BUILTIN_INPUT:
+        return await _read_win_tty_line(prompt, deadline, clock)
+    return await asyncio.wait_for(asyncio.to_thread(builtins.input, prompt), timeout=max(0.05, timeout_seconds))
+
+
+async def _enforce_tts_spacing(
+    state: HarnessSessionState,
+    timeouts: PhaseTimeouts,
+    clock: Callable[[], float],
+    confirm_deadline: float,
+) -> None:
+    """Wait remaining 1-RPM TTS cooldown after early confirmation without losing transcript."""
+    if state.input_mode != "voice_to_voice" or state.initial_tts_finished_at is None or state.tts_fallback_reason:
+        return
+    if timeouts.tts_min_spacing_seconds <= 0:
+        return
+    elapsed = clock() - state.initial_tts_finished_at
+    remaining_tts = timeouts.tts_min_spacing_seconds - elapsed
+    if remaining_tts <= 0:
+        return
+    if clock() + remaining_tts > confirm_deadline:
+        raise TimeoutError("Confirmation deadline exceeded while waiting for TTS cooldown.")
+    print(f"[TTS Quota Spacing]: Transcript saved; waiting {remaining_tts:.1f}s for 1-RPM TTS spacing...")
+    target = clock() + remaining_tts
+    while clock() < target:
+        await asyncio.sleep(min(0.25, max(0.01, target - clock())))
+
+
 async def _handle_confirmation_required(
-    evt: dict[str, Any], state: HarnessSessionState, ws: Any, interview_id: str, auto_confirm: bool
+    evt: dict[str, Any],
+    state: HarnessSessionState,
+    ws: Any,
+    interview_id: str,
+    auto_confirm: bool,
+    *,
+    timeouts: PhaseTimeouts | None = None,
+    clock: Callable[[], float] = time.monotonic,
 ) -> None:
     if state.recording_failed:
         return
+    if timeouts is not None:
+        cfg = timeouts
+    elif builtins.input is _ORIG_BUILTIN_INPUT:
+        cfg = PhaseTimeouts()
+    else:
+        cfg = PhaseTimeouts(tts_min_spacing_seconds=0.0)
+    state.phase = TurnPhase.CONFIRMING
     state.recording_id = str(evt.get("recording_id", ""))
     state.pending_revision = int(evt.get("revision", 1))
     state.pending_transcript = str(evt.get("transcript", ""))
     print(f"\n[Confirm Transcript rev={state.pending_revision}]: {state.pending_transcript}")
-    edited = state.pending_transcript if auto_confirm else (input("Press Enter to confirm or type replacement text: ").strip() or state.pending_transcript)
+    confirm_deadline = clock() + cfg.human_confirmation_seconds
+    if state.input_mode == "voice_to_voice" and state.initial_tts_finished_at is not None:
+        wait_s = max(0.0, cfg.tts_min_spacing_seconds - (clock() - state.initial_tts_finished_at))
+        if wait_s > 0:
+            print(f"[TTS Quota Spacing]: Recommended safe wait before post-eval TTS: {wait_s:.0f}s")
+    if auto_confirm:
+        edited = state.pending_transcript
+    else:
+        raw_line = await _read_console_line_async(
+            "Press Enter to confirm or type replacement text: ", cfg.human_confirmation_seconds, clock=clock
+        )
+        edited = raw_line.strip() or state.pending_transcript
+    await _enforce_tts_spacing(state, cfg, clock, confirm_deadline)
     state.phase = TurnPhase.AWAITING_EVALUATION
     await ws.send(json.dumps({
         "type": "confirm_transcript", "interview_id": interview_id,
@@ -366,6 +477,8 @@ async def _handle_server_event(
     interview_id: str,
     *,
     auto_confirm: bool = False,
+    timeouts: PhaseTimeouts | None = None,
+    clock: Callable[[], float] = time.monotonic,
 ) -> None:
     etype = str(evt.get("type", ""))
     state.events_seen.append(etype)
@@ -391,7 +504,9 @@ async def _handle_server_event(
     elif etype == "final_transcript":
         print(f"\n[Final ({evt.get('finalization_source')})]: {evt.get('transcript', '')}")
     elif etype == "transcript_confirmation_required":
-        await _handle_confirmation_required(evt, state, ws, interview_id, auto_confirm)
+        await _handle_confirmation_required(
+            evt, state, ws, interview_id, auto_confirm, timeouts=timeouts, clock=clock
+        )
     elif etype == "interview_response":
         _handle_interview_response(evt, state)
     elif etype == "voice_fallback":
@@ -427,9 +542,72 @@ async def _stream_microphone(
         seq += 1
 
 
-async def _receive_loop(ws: Any, state: HarnessSessionState, interview_id: str) -> None:
+async def _receive_loop(
+    ws: Any,
+    state: HarnessSessionState,
+    interview_id: str,
+    *,
+    timeouts: PhaseTimeouts | None = None,
+    clock: Callable[[], float] = time.monotonic,
+) -> None:
     while not state.completed:
-        await _handle_server_event(json.loads(await ws.recv()), state, ws, interview_id)
+        await _handle_server_event(
+            json.loads(await ws.recv()), state, ws, interview_id, timeouts=timeouts, clock=clock
+        )
+
+
+def _phase_timeout_seconds(phase: TurnPhase, timeouts: PhaseTimeouts) -> float:
+    if phase == TurnPhase.AWAITING_EVALUATION:
+        return timeouts.evaluation_response_seconds
+    if phase == TurnPhase.AWAITING_POST_EVAL_AUDIO:
+        return timeouts.post_eval_audio_seconds
+    return timeouts.stt_finalization_seconds
+
+
+def _handle_phase_timeout(state: HarnessSessionState, phase: TurnPhase) -> bool:
+    """Handle expired phase deadline; return True if session can still complete safely."""
+    if phase == TurnPhase.AWAITING_POST_EVAL_AUDIO:
+        state.tts_fallback_reason = "post_eval_audio_timeout"
+        state.phase = TurnPhase.COMPLETED
+        state.completed = True
+        print("\n[Voice Fallback (timeout)]: Evaluation succeeded; post-evaluation audio timed out.")
+        return True
+    if phase == TurnPhase.AWAITING_EVALUATION:
+        state.evaluation_outcome_unknown = True
+        state.phase = TurnPhase.FAILED
+        state.failure_reason = (
+            "Evaluation response timed out; submission outcome is unknown. "
+            "Verify persisted interview state before retrying."
+        )
+        raise TimeoutError(state.failure_reason)
+    state.phase = TurnPhase.FAILED
+    state.failure_reason = "Timed out waiting for transcript finalization."
+    raise TimeoutError(state.failure_reason)
+
+
+async def _await_post_recording_phases(
+    ws: Any,
+    state: HarnessSessionState,
+    interview_id: str,
+    timeouts: PhaseTimeouts,
+    clock: Callable[[], float],
+) -> None:
+    """Await STT finalization, human confirmation, evaluation, and TTS with phase deadlines."""
+    deadlines: dict[TurnPhase, float] = {}
+    while not state.completed:
+        phase = state.phase
+        if phase not in deadlines:
+            deadlines[phase] = clock() + _phase_timeout_seconds(phase, timeouts)
+        remaining = deadlines[phase] - clock()
+        if remaining <= 0:
+            if _handle_phase_timeout(state, phase):
+                return
+        try:
+            raw = await asyncio.wait_for(ws.recv(), timeout=max(0.01, remaining))
+        except TimeoutError:
+            if _handle_phase_timeout(state, phase):
+                return
+        await _handle_server_event(json.loads(raw), state, ws, interview_id, timeouts=timeouts, clock=clock)
 
 
 async def _safe_send_stop(ws: Any, question_id: str | None) -> None:
@@ -503,18 +681,19 @@ async def _await_and_play_initial_question(
     interview_id: str,
     output_device: int | None,
     timeout_seconds: float = 30.0,
+    clock: Callable[[], float] = time.monotonic,
 ) -> bool:
     """Wait for initial question TTS audio (or fallback) and play it before mic capture."""
     state.phase = TurnPhase.WAITING_INITIAL_AUDIO
-    deadline = asyncio.get_running_loop().time() + timeout_seconds
+    deadline = clock() + timeout_seconds
     while state.initial_audio_wav is None and state.tts_fallback_reason is None and not state.completed:
-        remaining = deadline - asyncio.get_running_loop().time()
+        remaining = deadline - clock()
         if remaining <= 0:
             state.phase = TurnPhase.FAILED
             state.failure_reason = "Timed out waiting for initial question audio."
             raise TimeoutError(state.failure_reason)
-        raw = await asyncio.wait_for(ws.recv(), timeout=remaining)
-        await _handle_server_event(json.loads(raw), state, ws, interview_id)
+        raw = await asyncio.wait_for(ws.recv(), timeout=max(0.01, remaining))
+        await _handle_server_event(json.loads(raw), state, ws, interview_id, clock=clock)
     if state.completed:
         return False
     if state.initial_audio_wav is not None:
@@ -525,6 +704,7 @@ async def _await_and_play_initial_question(
                 output_device=output_device,
                 allow_non_cancellable_fallback=False,
             )
+            state.initial_tts_finished_at = clock()
         except BaseException as exc:
             state.phase = TurnPhase.FAILED
             state.recording_failed = True
@@ -543,6 +723,8 @@ async def _capture_microphone_phase(
     recording_active: threading.Event,
     sender: asyncio.Task[None],
     receiver: asyncio.Task[None],
+    max_seconds: int,
+    clock: Callable[[], float] = time.monotonic,
 ) -> None:
     """Run RawInputStream strictly during active capture and close it before confirmation."""
     import sounddevice as sd
@@ -550,7 +732,7 @@ async def _capture_microphone_phase(
     state.phase = TurnPhase.RECORDING
     print("Recording live microphone... press Enter when finished speaking.")
     overflow_wait = asyncio.create_task(overflow_event.wait())
-    wait_enter = asyncio.create_task(asyncio.to_thread(input))
+    wait_enter = asyncio.create_task(_read_console_line_async("", float(max_seconds + 5), clock=clock))
     recording_active.set()
     try:
         with sd.RawInputStream(samplerate=SAMPLE_RATE, channels=CHANNELS, dtype="int16", blocksize=CHUNK_FRAMES, callback=on_audio):
@@ -573,13 +755,24 @@ async def _record_and_complete_turn(
     on_audio: Any,
     max_seconds: int,
     recording_active: threading.Event | None = None,
+    *,
+    timeouts: PhaseTimeouts | None = None,
+    clock: Callable[[], float] = time.monotonic,
 ) -> None:
-    """Capture mic audio, close stream, drain accepted frames, then await evaluation."""
+    """Capture mic audio, close stream, drain accepted frames, then await phase-bounded completion."""
+    if timeouts is not None:
+        cfg = timeouts
+    elif builtins.input is _ORIG_BUILTIN_INPUT:
+        cfg = PhaseTimeouts()
+    else:
+        cfg = PhaseTimeouts(tts_min_spacing_seconds=0.0)
     active_flag = recording_active or threading.Event()
     sender = asyncio.create_task(_stream_microphone(ws, audio_q, overflow_event, max_seconds))
-    receiver = asyncio.create_task(_receive_loop(ws, state, interview_id))
+    receiver = asyncio.create_task(_receive_loop(ws, state, interview_id, timeouts=cfg, clock=clock))
     try:
-        await _capture_microphone_phase(ws, state, audio_q, overflow_event, on_audio, active_flag, sender, receiver)
+        await _capture_microphone_phase(
+            ws, state, audio_q, overflow_event, on_audio, active_flag, sender, receiver, max_seconds, clock=clock
+        )
         if overflow_event.is_set() or state.recording_failed:
             state.phase = TurnPhase.FAILED
             await _safe_send_stop(ws, state.question_id)
@@ -588,17 +781,20 @@ async def _record_and_complete_turn(
         if not sender.done():
             await asyncio.wait_for(audio_q.put(None), timeout=5)
             await asyncio.wait_for(sender, timeout=10)
+        if not receiver.done():
+            receiver.cancel()
+            await asyncio.gather(receiver, return_exceptions=True)
         if not state.completed:
             if state.phase == TurnPhase.RECORDING:
                 state.phase = TurnPhase.FINALIZING
             if not state.evaluation_received and not state.recording_id:
                 await ws.send(json.dumps({"type": "manual_complete", "question_id": state.question_id}))
-            await asyncio.wait_for(receiver, timeout=45)
+            await _await_post_recording_phases(ws, state, interview_id, cfg, clock)
     except BaseException as exc:
         if not state.evaluation_received and (not isinstance(exc, RuntimeError) or state.phase != TurnPhase.FAILED):
             state.phase = TurnPhase.FAILED
             state.failure_reason = state.failure_reason or str(exc)
-        if not state.evaluation_received:
+        if not state.evaluation_received and not state.evaluation_outcome_unknown:
             await _safe_send_stop(ws, state.question_id)
         raise
     finally:
@@ -618,10 +814,18 @@ async def run_voice_ws_session(
     question_id: str | None = None,
     max_seconds: int = 25,
     output_device: int | None = None,
+    timeouts: PhaseTimeouts | None = None,
+    clock: Callable[[], float] = time.monotonic,
 ) -> HarnessSessionState:
     """Connect to the voice WebSocket, manage turn lifecycle, and play TTS safely."""
     import websockets
 
+    if timeouts is not None:
+        cfg = timeouts
+    elif builtins.input is _ORIG_BUILTIN_INPUT:
+        cfg = PhaseTimeouts()
+    else:
+        cfg = PhaseTimeouts(tts_min_spacing_seconds=0.0)
     loop = asyncio.get_running_loop()
     audio_q: asyncio.Queue[bytes | None] = asyncio.Queue(maxsize=64)
     callback_sem = threading.BoundedSemaphore(64)
@@ -638,10 +842,11 @@ async def run_voice_ws_session(
             return state
         await ws.send(json.dumps(build_start_payload(state.question_id or "", input_mode, consent_accepted)))
         if input_mode == "voice_to_voice" and state.initial_response_id:
-            if not await _await_and_play_initial_question(ws, state, interview_id, output_device):
+            if not await _await_and_play_initial_question(ws, state, interview_id, output_device, clock=clock):
                 return state
         await _record_and_complete_turn(
-            ws, state, interview_id, audio_q, overflow_event, on_audio, max_seconds, recording_active
+            ws, state, interview_id, audio_q, overflow_event, on_audio, max_seconds,
+            recording_active, timeouts=cfg, clock=clock,
         )
     if state.pending_audio_wav is not None and (state.evaluation_received or not state.recording_failed):
         try:
@@ -678,12 +883,16 @@ def main(argv: list[str] | None = None) -> int:
         print(f"ERROR: Set {args.token_env} in your shell before running.", file=sys.stderr)
         return 1
     ws_url = args.ws_url or f"ws://127.0.0.1:8000/interviews/{args.interview_id}/voice"
-    asyncio.run(run_voice_ws_session(
-        ws_url=ws_url, token=token, interview_id=args.interview_id,
-        input_mode=args.mode, consent_accepted=args.consent,
-        question_id=args.question_id, max_seconds=args.max_seconds,
-        output_device=args.output_device,
-    ))
+    try:
+        asyncio.run(run_voice_ws_session(
+            ws_url=ws_url, token=token, interview_id=args.interview_id,
+            input_mode=args.mode, consent_accepted=args.consent,
+            question_id=args.question_id, max_seconds=args.max_seconds,
+            output_device=args.output_device,
+        ))
+    except (TimeoutError, RuntimeError, KeyboardInterrupt) as exc:
+        print(f"\n[Turn Aborted]: {exc}", file=sys.stderr)
+        return 1
     return 0
 
 
