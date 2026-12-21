@@ -1,4 +1,5 @@
 from functools import lru_cache
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from pydantic import Field, SecretStr, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -32,6 +33,8 @@ class Settings(BaseSettings):
     groq_rpm_limit: int | None = Field(default=None, ge=1)
     groq_tpm_limit: int | None = Field(default=None, ge=1)
     groq_rpd_limit: int | None = Field(default=None, ge=1)
+    groq_tpd_limit: int | None = Field(default=None, ge=1)
+    groq_daily_reset_timezone: str = Field(default="UTC", min_length=1)
     groq_strict_schema_verified: bool = False
     groq_tool_calling_verified: bool = False
     nvidia_api_key: SecretStr | None = None
@@ -45,6 +48,8 @@ class Settings(BaseSettings):
     nvidia_rpm_limit: int | None = Field(default=None, ge=1)
     nvidia_tpm_limit: int | None = Field(default=None, ge=1)
     nvidia_rpd_limit: int | None = Field(default=None, ge=1)
+    nvidia_tpd_limit: int | None = Field(default=None, ge=1)
+    nvidia_daily_reset_timezone: str = Field(default="UTC", min_length=1)
     nvidia_strict_schema_verified: bool = False
     nvidia_tool_calling_verified: bool = False
     embedding_provider: str = "gemini"
@@ -256,6 +261,23 @@ class Settings(BaseSettings):
             if not self.voice_quota_verified or self.voice_stt_rpd_limit is None or self.voice_tts_rpd_limit is None:
                 raise ValueError("VOICE_LIVE_ENABLED requires VOICE_QUOTA_VERIFIED=true and confirmed RPD limits.")
             self.require_gemini_api_key()
+        return self
+
+    @model_validator(mode="after")
+    def validate_provider_timezones(self) -> "Settings":
+        """Validate provider daily reset timezone identifiers using zoneinfo."""
+        for env_name, attr in (
+            ("GROQ_DAILY_RESET_TIMEZONE", "groq_daily_reset_timezone"),
+            ("NVIDIA_DAILY_RESET_TIMEZONE", "nvidia_daily_reset_timezone"),
+        ):
+            tz_name = getattr(self, attr).strip()
+            if not tz_name:
+                raise ValueError(f"{env_name} must not be blank.")
+            try:
+                ZoneInfo(tz_name)
+            except (ZoneInfoNotFoundError, KeyError, ValueError) as exc:
+                raise ValueError(f"{env_name} is not a valid IANA timezone: {tz_name!r}") from exc
+            setattr(self, attr, tz_name)
         return self
 
     def require_gemini_api_key(self) -> str:
