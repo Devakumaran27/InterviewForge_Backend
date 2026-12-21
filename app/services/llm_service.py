@@ -23,6 +23,7 @@ from app.ai.llm.execution_guard import LiveExecutionGuard
 from app.ai.llm.factory import LLMProviderFactory
 from app.ai.llm.quota_manager import GenerationQuotaManager
 from app.ai.llm.retry_manager import RequestBudgetController, RetryManager
+from app.ai.llm.router import MultiLLMRouter, RoutedExecutionResult
 from app.ai.llm.token_budget import TokenBudgetManager
 from app.ai.prompts.integration import (
     rendered_prompt_to_llm_request,
@@ -34,6 +35,8 @@ from app.schemas.llm import (
     LLMResponse,
     LLMStructuredRequest,
     LLMStructuredResponse,
+    LLMToolRequest,
+    LLMToolResponse,
     LLMUsage,
 )
 from app.schemas.llm_quota import (
@@ -62,6 +65,7 @@ class LLMService:
         retry_manager: RetryManager | None = None,
         request_budget: GenerationRequestBudget | None = None,
         execution_guard: LiveExecutionGuard | None = None,
+        router: MultiLLMRouter | None = None,
     ) -> None:
         self._settings = settings or get_settings()
         self._provider = provider
@@ -103,6 +107,7 @@ class LLMService:
         )
         self._budget_controller = RequestBudgetController(self._request_budget)
         self._execution_guard = execution_guard or LiveExecutionGuard()
+        self._router = router
 
         # Request-scoped telemetry avoids cross-request leakage under concurrency.
         self._metrics_by_request: dict[str, GenerationExecutionMetrics] = {}
@@ -231,6 +236,52 @@ class LLMService:
             )
         )
 
+    async def _execute_routed(
+        self,
+        *,
+        validated_request: LLMRequest | LLMStructuredRequest | LLMToolRequest,
+        mode: str,
+        schema_label: str | None = None,
+    ) -> Any:
+        assert self._router is not None
+        correlation_id = f"llm-{uuid.uuid4().hex[:12]}"
+        start = time.monotonic()
+        budget = self._token_budget_manager.estimate_budget(
+            validated_request, default_max_output_tokens=self._settings.llm_max_output_tokens
+        )
+        attempt_timeout = validated_request.timeout_seconds or self._settings.llm_timeout_seconds
+
+        async def _op(prov: BaseLLMProvider, eff_timeout: float) -> tuple[Any, LLMUsage | None]:
+            req_eff = (
+                validated_request.model_copy(update={"timeout_seconds": eff_timeout})
+                if getattr(prov, "manages_own_timeout", False)
+                else validated_request
+            )
+            async with self._maybe_acquire_semaphore(prov):
+                if mode == "tools":
+                    coro = prov.generate_with_tools(req_eff)  # type: ignore[arg-type]
+                elif mode == "structured":
+                    coro = prov.generate_structured(req_eff)  # type: ignore[arg-type]
+                else:
+                    coro = prov.generate_text(req_eff)
+                resp = await self._execute_with_timeout(prov, coro, eff_timeout)
+                return resp, resp.usage
+
+        routed: RoutedExecutionResult = await self._router.execute(
+            request_id=correlation_id, request=validated_request,
+            estimated_tokens=budget.reserved_tokens, attempt_timeout_seconds=attempt_timeout,
+            operation_fn=_op,
+        )
+        resp = routed.response
+        self._record_success_metrics(
+            correlation_id=correlation_id, response=resp, validated_request=validated_request,
+            execution_mode="live" if self._settings.llm_live_enabled else "offline_mocked",
+            schema_label=schema_label, is_structured=(mode == "structured"),
+            budget=budget, retry_result=type("_R", (), {"total_wait_seconds": 0.0, "retries_performed": routed.retries_performed})(),
+            start=start,
+        )
+        return resp
+
     async def _execute_pipeline(
         self,
         *,
@@ -239,6 +290,12 @@ class LLMService:
         schema_label: str | None = None,
     ) -> Any:
         self._ensure_not_closed()
+        if self._router is not None:
+            return await self._execute_routed(
+                validated_request=validated_request,
+                mode="structured" if is_structured else "text",
+                schema_label=schema_label,
+            )
         provider = self._get_provider()
         correlation_id = f"llm-{uuid.uuid4().hex[:12]}"
         start = time.monotonic()
@@ -377,6 +434,15 @@ class LLMService:
             validated_request=validated,
             is_structured=False,
         )
+
+    async def generate_with_tools(self, request: LLMToolRequest) -> LLMToolResponse:
+        """Execute native tool calling through router or configured single provider."""
+        self._ensure_not_closed()
+        validated = request if isinstance(request, LLMToolRequest) else LLMToolRequest.model_validate(request)
+        if self._router is not None:
+            return await self._execute_routed(validated_request=validated, mode="tools")
+        provider = self._get_provider()
+        return await provider.generate_with_tools(validated)
 
     async def generate_structured(
         self,
