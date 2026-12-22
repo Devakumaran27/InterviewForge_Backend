@@ -14,6 +14,7 @@ from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 import logging
+import time
 from typing import Any
 
 from fastapi import WebSocket, WebSocketDisconnect
@@ -40,11 +41,13 @@ from app.schemas.voice import (
     ClientConfirmTranscriptEvent,
     ClientManualCompleteEvent,
     ClientPingEvent,
+    ClientRetryEvaluationEvent,
     ClientStartRecordingEvent,
     ClientStopRecordingEvent,
     ServerAudioAckEvent,
     ServerErrorEvent,
     ServerPongEvent,
+    ServerRecordingReadyEvent,
     ServerSessionClosedEvent,
     ServerSessionReadyEvent,
     ServerSubmissionStartedEvent,
@@ -71,6 +74,22 @@ class PendingTranscriptConfirmation:
     revision: int
     transcript: str
     input_mode: AnswerInputMode
+    expires_at_monotonic: float = field(default_factory=lambda: time.monotonic() + 300.0)
+
+
+@dataclass
+class PendingEvaluationRetry:
+    """Preserved confirmed submission metadata eligible for idempotent evaluation retry."""
+
+    interview_id: str
+    submission_id: str
+    question_id: str
+    recording_id: str
+    transcript: str
+    revision: int
+    input_mode: AnswerInputMode
+    finalization_source: str
+    was_manual: bool
 
 
 @dataclass
@@ -86,6 +105,7 @@ class VoiceSessionState:
     pipeline: ParallelAudioPipeline | None = None
     concept_context: TrustedConceptContext | None = None
     pending_confirmation: PendingTranscriptConfirmation | None = None
+    pending_retry: PendingEvaluationRetry | None = None
     synthesized_response_ids: set[str] = field(default_factory=set)
     recording: bool = False
     recording_cancelled: bool = False
@@ -267,10 +287,12 @@ class VoiceSessionManager:
 
     async def _message_loop(self, websocket: WebSocket, state: VoiceSessionState) -> None:
         while not state.closed:
+            recv_timeout = float(self._settings.voice_idle_timeout_seconds)
+            if state.pending_confirmation is not None:
+                remaining = max(1.0, state.pending_confirmation.expires_at_monotonic - time.monotonic())
+                recv_timeout = max(recv_timeout, remaining)
             try:
-                message = await asyncio.wait_for(
-                    websocket.receive(), timeout=self._settings.voice_idle_timeout_seconds
-                )
+                message = await asyncio.wait_for(websocket.receive(), timeout=recv_timeout)
             except asyncio.TimeoutError as exc:
                 raise VoiceTimeoutError("Voice session idle timeout.", error_code="idle_timeout") from exc
             if message.get("type") == "websocket.disconnect":
@@ -317,6 +339,9 @@ class VoiceSessionManager:
         if isinstance(event, ClientConfirmTranscriptEvent):
             await self._confirm_transcript(websocket, state, event)
             return
+        if isinstance(event, ClientRetryEvaluationEvent):
+            await self._retry_evaluation(websocket, state, event)
+            return
         await self._send_error(websocket, VoicePayloadError("Unexpected event for current session state."), state=state)
 
     async def _start_recording(
@@ -332,6 +357,7 @@ class VoiceSessionManager:
             if not await self._bind_turn_with_bridge(websocket, state, event):
                 return
         state.pending_confirmation = None
+        state.pending_retry = None
         state.buffer.clear()
         state.binary_sequence = 0
         state.consent_accepted = True
@@ -341,7 +367,12 @@ class VoiceSessionManager:
         state.recording_cancelled = False
         if state.stt_provider_factory is not None:
             state.stt_provider = state.stt_provider_factory()
-        await self._open_recording_pipeline(websocket, state, event.question_id)
+        await self._open_recording_pipeline(
+            websocket,
+            state,
+            event.question_id,
+            require_recording_ready=event.require_recording_ready,
+        )
 
     async def _bind_turn_with_bridge(
         self, websocket: WebSocket, state: VoiceSessionState, event: ClientStartRecordingEvent
@@ -374,7 +405,12 @@ class VoiceSessionManager:
         return True
 
     async def _open_recording_pipeline(
-        self, websocket: WebSocket, state: VoiceSessionState, question_id: str
+        self,
+        websocket: WebSocket,
+        state: VoiceSessionState,
+        question_id: str,
+        *,
+        require_recording_ready: bool = False,
     ) -> None:
         if state.use_pipeline:
             state.pipeline = ParallelAudioPipeline(
@@ -389,6 +425,14 @@ class VoiceSessionManager:
             await state.pipeline.start(interview_id=state.interview_id, question_id=question_id)
         else:
             await state.stt_provider.open_session(interview_id=state.interview_id, question_id=question_id)
+        if require_recording_ready:
+            rec_id = getattr(state.pipeline, "recording_id", None) or f"rec_{state.interview_id}_{question_id}"
+            ready_ev = ServerRecordingReadyEvent(
+                interview_id=state.interview_id,
+                recording_id=rec_id,
+                question_id=question_id,
+            ).model_dump()
+            await (state.pipeline.send_ws_event(ready_ev) if state.pipeline else websocket.send_json(ready_ev))
         if self._bridge is None and not self._settings.voice_live_enabled:
             fb = ServerVoiceFallbackEvent(
                 degraded_to="text_to_text",
@@ -507,12 +551,48 @@ class VoiceSessionManager:
         ):
             await self._send_error(websocket, VoicePayloadError("Stale or mismatched transcript confirmation.", error_code="stale_confirmation"), state=state)
             return
+        if time.monotonic() > pending.expires_at_monotonic:
+            state.pending_confirmation = None
+            await self._send_error(
+                websocket,
+                VoicePayloadError("Transcript confirmation window expired. Please record your answer again.", error_code="confirmation_expired"),
+                state=state,
+            )
+            return
         state.pending_confirmation = None
         final_text = (event.transcript or pending.transcript).strip()
         await self._submit_to_bridge(
             websocket, state, question_id=pending.question_id, recording_id=pending.recording_id,
             transcript=final_text, revision=pending.revision, input_mode=pending.input_mode,
             finalization_source="candidate_confirmed", was_manual=True,
+        )
+
+    async def _retry_evaluation(
+        self, websocket: WebSocket, state: VoiceSessionState, event: ClientRetryEvaluationEvent
+    ) -> None:
+        retry = state.pending_retry
+        if state.recording or state.recording_cancelled or retry is None or self._bridge is None:
+            await self._send_error(websocket, VoicePayloadError("No retryable evaluation is available.", error_code="stale_retry"), state=state)
+            return
+        if (
+            event.interview_id != retry.interview_id
+            or event.submission_id != retry.submission_id
+            or event.question_id != retry.question_id
+            or event.recording_id != retry.recording_id
+        ):
+            await self._send_error(websocket, VoicePayloadError("Mismatched evaluation retry payload.", error_code="stale_retry"), state=state)
+            return
+        await self._submit_to_bridge(
+            websocket,
+            state,
+            question_id=retry.question_id,
+            recording_id=retry.recording_id,
+            transcript=retry.transcript,
+            revision=retry.revision,
+            input_mode=retry.input_mode,
+            finalization_source=retry.finalization_source,
+            was_manual=retry.was_manual,
+            submission_id_override=retry.submission_id,
         )
 
     async def _submit_to_bridge(
@@ -527,12 +607,13 @@ class VoiceSessionManager:
         input_mode: AnswerInputMode,
         finalization_source: str,
         was_manual: bool,
+        submission_id_override: str | None = None,
     ) -> None:
         assert self._bridge is not None
         if state.recording_cancelled:
             await self._send_error(websocket, VoicePayloadError("Cancelled recording cannot be evaluated.", error_code="recording_cancelled"), state=state)
             return
-        sub_id = stable_voice_submission_id(
+        sub_id = submission_id_override or stable_voice_submission_id(
             interview_id=state.interview_id, question_id=question_id, recording_id=recording_id
         )
         now_iso = datetime.now(timezone.utc).isoformat()
@@ -547,14 +628,21 @@ class VoiceSessionManager:
                 finalization_source=finalization_source, was_manual_completion=was_manual, submission_id=sub_id,
             ))
         except Exception as exc:  # noqa: BLE001
-            await self._send_error(websocket, VoicePayloadError(f"Answer submission failed: {type(exc).__name__}", error_code="submission_failed"), state=state)
+            await self._handle_submission_error(
+                websocket, state, exc, sub_id=sub_id, question_id=question_id, recording_id=recording_id,
+                transcript=transcript, revision=revision, input_mode=input_mode,
+                finalization_source=finalization_source, was_manual=was_manual,
+            )
             return
+        state.pending_retry = None
         await websocket.send_json(res.accepted_event.model_dump())
         await websocket.send_json(res.response_event.model_dump())
         if res.completed_event is not None:
             await websocket.send_json(res.completed_event.model_dump())
         tts_out = await self._bridge.synthesize_if_enabled(res.approved_tts_response)
         if tts_out is not None:
+            if tts_out.audio_event is not None and res.response_event.question_id:
+                state.synthesized_response_ids.add(f"resp_{state.interview_id}_{res.response_event.question_id}")
             ev = tts_out.audio_event or tts_out.fallback_event
             if ev is not None:
                 await websocket.send_json(ev.model_dump())
@@ -562,6 +650,40 @@ class VoiceSessionManager:
             state.closed = True
             await websocket.send_json(ServerSessionClosedEvent(reason="interview_completed", completed_safely=True).model_dump())
             await websocket.close(code=1000)
+
+    async def _handle_submission_error(
+        self,
+        websocket: WebSocket,
+        state: VoiceSessionState,
+        exc: Exception,
+        *,
+        sub_id: str,
+        question_id: str,
+        recording_id: str,
+        transcript: str,
+        revision: int,
+        input_mode: AnswerInputMode,
+        finalization_source: str,
+        was_manual: bool,
+    ) -> None:
+        if isinstance(exc, (InterviewCompletedError, StaleQuestionError, VoicePayloadError)):
+            await self._send_error(websocket, VoicePayloadError(str(exc), error_code="submission_failed"), state=state)
+            return
+        state.pending_retry = PendingEvaluationRetry(
+            interview_id=state.interview_id, submission_id=sub_id, question_id=question_id,
+            recording_id=recording_id, transcript=transcript, revision=revision,
+            input_mode=input_mode, finalization_source=finalization_source, was_manual=was_manual,
+        )
+        err = ServerErrorEvent(
+            error_code="submission_failed",
+            message="The AI evaluation service is temporarily unavailable. Your answer has been preserved. Please retry evaluation.",
+            recoverable=True,
+            retryable_evaluation=True,
+            submission_id=sub_id,
+            question_id=question_id,
+            recording_id=recording_id,
+        ).model_dump()
+        await websocket.send_json(err)
 
     async def _send_error(
         self, websocket: WebSocket, exc: VoiceError, *, state: VoiceSessionState | None = None
@@ -588,6 +710,7 @@ class VoiceSessionManager:
                 state.pipeline = None
             state.buffer.clear()
             state.pending_confirmation = None
+            state.pending_retry = None
             state.concept_context = None
             state.synthesized_response_ids.clear()
             state.active_question_id = None

@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ChevronDown, Clock, LogOut, Send } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { toast } from "sonner";
 import { AiAvatar } from "@/components/common/AiAvatar";
@@ -10,6 +10,7 @@ import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { Card, CardDescription, CardTitle } from "@/components/ui/Card";
 import { appEnv } from "@/config/env";
+import { useLiveVoiceSession } from "@/features/voice/useLiveVoiceSession";
 import { VoiceControlsPanel } from "@/features/voice/VoiceControlsPanel";
 import { ApiClientError } from "@/services/api/client";
 import { isUnknownSubmissionOutcome, mapApiErrorToKind } from "@/services/api/errorMapping";
@@ -22,6 +23,7 @@ import type {
   CandidateQuestionPayload,
   InterviewStatus,
   InterviewStatusResponse,
+  SubmitAnswerResponse,
 } from "@/types/interview";
 
 const TERMINAL_STATUSES: ReadonlySet<InterviewStatus> = new Set([
@@ -105,7 +107,7 @@ function FeedbackSidebar({
         <CardDescription className="text-xs">Mode: {inputMode}</CardDescription>
         {feedback && (
           <div className="space-y-1 rounded-xl bg-[var(--surface-muted)] p-3 text-xs">
-            <p className="font-semibold text-[var(--text-primary)]">Turn Feedback</p>
+            <p className="font-semibold text-[var(--text-primary)]">Previous Round Feedback</p>
             <p className="text-[var(--text-secondary)]">{feedback}</p>
           </div>
         )}
@@ -328,15 +330,67 @@ function useStableSubmissionId(interviewId: string | null) {
   return { getId, reset };
 }
 
+interface TurnSyncPayload {
+  interview_status: string;
+  completed_scored_rounds: number;
+  planned_rounds: number;
+  candidate_safe_feedback: string;
+  adaptive_decision_explanation: string;
+  is_completed: boolean;
+  next_question?: CandidateQuestionPayload | null;
+  question_id?: string | null;
+  next_question_text?: string | null;
+  difficulty?: string | null;
+  round_number?: number | null;
+}
+
+function resolveNextQuestion(
+  p: TurnSyncPayload,
+  fallbackDiff: string | null
+): CandidateQuestionPayload | null {
+  if (p.is_completed || p.interview_status === "questions_exhausted") return null;
+  if (p.next_question !== undefined) return p.next_question;
+  if (p.question_id && p.next_question_text && p.round_number) {
+    return {
+      question_id: p.question_id,
+      question_text: p.next_question_text,
+      difficulty: p.difficulty ?? fallbackDiff ?? "medium",
+      round_number: p.round_number,
+    };
+  }
+  return null;
+}
+
+function applyTurnSyncToCache(
+  qc: ReturnType<typeof useQueryClient>,
+  interviewId: string | null,
+  p: TurnSyncPayload
+): void {
+  if (!interviewId) return;
+  void qc.cancelQueries({ queryKey: ["interview-status", interviewId] });
+  qc.setQueryData<InterviewStatusResponse>(["interview-status", interviewId], (prev) => {
+    if (!prev) return prev;
+    if (prev.is_completed || TERMINAL_STATUSES.has(prev.interview_status)) return prev;
+    if (p.completed_scored_rounds < prev.completed_scored_rounds) return prev;
+    const nextQ = resolveNextQuestion(p, prev.current_difficulty);
+    return {
+      ...prev,
+      interview_status: p.interview_status as InterviewStatus,
+      completed_scored_rounds: p.completed_scored_rounds,
+      planned_rounds: p.planned_rounds,
+      is_completed: p.is_completed,
+      report_available: prev.report_available || p.is_completed,
+      current_question: nextQ,
+      current_difficulty: nextQ?.difficulty ?? prev.current_difficulty,
+    };
+  });
+}
+
 function useAnswerMutation(
   interviewId: string | null,
   qid: string | null,
   inputMode: AnswerInputMode,
-  onConfirmed: (res: {
-    candidate_safe_feedback: string;
-    adaptive_decision_explanation: string;
-    is_completed: boolean;
-  }) => void
+  onConfirmed: (res: SubmitAnswerResponse) => void
 ) {
   const qc = useQueryClient();
   const sub = useStableSubmissionId(interviewId);
@@ -354,6 +408,7 @@ function useAnswerMutation(
     },
     onSuccess: (res) => {
       sub.reset();
+      applyTurnSyncToCache(qc, interviewId, res);
       onConfirmed(res);
       void qc.invalidateQueries({ queryKey: ["interview-status", interviewId] });
       if (res.is_completed)
@@ -368,8 +423,51 @@ function useAnswerMutation(
   });
 }
 
+function LiveVoicePanelAdapter({
+  qid,
+  mode,
+  interviewId,
+  accessToken,
+  onTurnCompleted,
+  onReconciled,
+}: {
+  qid: string;
+  mode: Exclude<AnswerInputMode, "text_to_text">;
+  interviewId: string | null;
+  accessToken: string | null;
+  onTurnCompleted: (ev: TurnSyncPayload) => void;
+  onReconciled: () => void;
+}) {
+  const { consentAccepted, setConsentAccepted, setInputMode } = useSessionStore();
+  const voice = useVoiceStore();
+  const session = useLiveVoiceSession({
+    interviewId,
+    accessToken,
+    questionId: qid,
+    inputMode: mode,
+    onTurnCompleted,
+    onReconciled,
+  });
+  return (
+    <VoiceControlsPanel
+      consentAccepted={consentAccepted}
+      onToggleConsent={setConsentAccepted}
+      onStartRecording={() => void session.startRecording(consentAccepted)}
+      onFinishAnswer={() => void session.manualComplete()}
+      onCancelRecording={() => void session.cancelRecording()}
+      onConfirmTranscript={(text) => session.confirmTranscript(text)}
+      onRetryEvaluation={() => session.retryEvaluation()}
+      onReplayAudio={() => {
+        if (voice.lastAudioWavBase64) session.playAudio(voice.lastAudioWavBase64);
+      }}
+      onSwitchToText={() => setInputMode("text_to_text")}
+    />
+  );
+}
+
 function useLiveInterviewController() {
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
   const { interviewId, accessToken, inputMode } = useSessionStore();
   const voice = useVoiceStore();
   const elapsed = useElapsedSeconds();
@@ -385,15 +483,22 @@ function useLiveInterviewController() {
   const q = statusQuery.data?.current_question ?? null;
   const qid = q?.question_id ?? null;
   const transportRef = useMockVoiceSession(interviewId, accessToken, qid);
-  const submitMutation = useAnswerMutation(interviewId, qid, inputMode, (res) => {
-    setAnswerText("");
-    voice.resetVoiceTurn();
-    setFeedback(res.candidate_safe_feedback);
-    setExplanation(res.adaptive_decision_explanation);
-    if (res.is_completed) navigate("/assessment");
-  });
+  const onTurnDone = useCallback(
+    (res: TurnSyncPayload) => {
+      setAnswerText("");
+      if (inputMode === "text_to_text") voice.resetVoiceTurn();
+      applyTurnSyncToCache(queryClient, interviewId, res);
+      setFeedback(res.candidate_safe_feedback);
+      setExplanation(res.adaptive_decision_explanation);
+      void queryClient.invalidateQueries({ queryKey: ["interview-status", interviewId] });
+      if (res.is_completed) navigate("/assessment");
+    },
+    [inputMode, interviewId, navigate, queryClient, voice]
+  );
+  const submitMutation = useAnswerMutation(interviewId, qid, inputMode, onTurnDone);
   return {
     interviewId,
+    accessToken,
     inputMode,
     statusQuery,
     q,
@@ -405,6 +510,7 @@ function useLiveInterviewController() {
     explanation,
     transportRef,
     submitMutation,
+    onTurnDone,
     navigate,
   };
 }
@@ -430,18 +536,29 @@ function InterviewMainCard({
             elapsed={ctrl.elapsed}
             completedRounds={statusData?.completed_scored_rounds ?? 0}
           />
-          {ctrl.inputMode !== "text_to_text" && ctrl.qid && appEnv.VITE_ENABLE_MOCKS ? (
-            <VoicePanelAdapter
-              qid={ctrl.qid}
-              mode={ctrl.inputMode}
-              transportRef={ctrl.transportRef}
-              onConfirm={(text) => ctrl.submitMutation.mutate({ text, manualVoice: true })}
-            />
+          {ctrl.inputMode !== "text_to_text" && ctrl.qid ? (
+            appEnv.VITE_ENABLE_MOCKS ? (
+              <VoicePanelAdapter
+                qid={ctrl.qid}
+                mode={ctrl.inputMode}
+                transportRef={ctrl.transportRef}
+                onConfirm={(text) => ctrl.submitMutation.mutate({ text, manualVoice: true })}
+              />
+            ) : (
+              <LiveVoicePanelAdapter
+                qid={ctrl.qid}
+                mode={ctrl.inputMode}
+                interviewId={ctrl.interviewId}
+                accessToken={ctrl.accessToken}
+                onTurnCompleted={ctrl.onTurnDone}
+                onReconciled={() => void ctrl.statusQuery.refetch()}
+              />
+            )
           ) : (
             <TextAnswerBox
               text={ctrl.answerText}
               onChange={ctrl.setAnswerText}
-              isPending={ctrl.submitMutation.isPending}
+              isPending={ctrl.submitMutation.isPending || !ctrl.qid}
               onSubmit={(text) => ctrl.submitMutation.mutate({ text, manualVoice: false })}
             />
           )}

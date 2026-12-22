@@ -22,6 +22,7 @@ from app.ai.speech.exceptions import (
     VoiceTimeoutError,
 )
 from app.ai.speech.streaming_events import ProviderEvent, ProviderEventType
+from app.ai.speech.transcript_accumulator import merge_transcript_text
 from app.ai.speech.voice_quota import VoiceExecutionGuard
 from app.config import Settings
 
@@ -198,11 +199,14 @@ class GeminiStreamingSTTProvider:
         if tx is not None and getattr(tx, "text", None) is not None:
             fragment = str(tx.text)
             if fragment:
-                self._cumulative_text = f"{self._cumulative_text} {fragment}".strip() if self._cumulative_text else fragment
+                self._cumulative_text = merge_transcript_text(self._cumulative_text, fragment)
             is_final = getattr(tx, "finished", None) is True
             ev_type = ProviderEventType.FINAL_TRANSCRIPT if is_final else ProviderEventType.PARTIAL_TRANSCRIPT
             events.append(ProviderEvent(event_type=ev_type, text=fragment, cumulative_text=self._cumulative_text, is_final=is_final))
+            if is_final:
+                self._cumulative_text = ""
         if getattr(sc, "turn_complete", None) is True:
+            self._cumulative_text = ""
             events.append(ProviderEvent(event_type=ProviderEventType.TURN_COMPLETE))
         if getattr(sc, "interrupted", None) is True:
             events.append(ProviderEvent(event_type=ProviderEventType.INTERRUPTED))

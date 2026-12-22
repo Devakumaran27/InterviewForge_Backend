@@ -109,6 +109,21 @@ class FollowUpQuestionGenerator:
             embedding_quota_manager=embedding_quota_manager,
             precomputed_query_vector=precomputed_query_vector,
         )
+        if generated.generation_method == "exhausted":
+            others = [c for c in req.competency_profile.competencies if c.competency_id != target_comp.competency_id]
+            others.sort(key=lambda c: (-float(c.weight), c.competency_id))
+            for alt_comp in others:
+                alt_req = _build_question_request(req, alt_comp)
+                alt_gen = await self._question_generator.generate(
+                    alt_req,
+                    conn=conn,
+                    embedding_provider=embedding_provider,
+                    embedding_quota_manager=embedding_quota_manager,
+                    precomputed_query_vector=precomputed_query_vector,
+                )
+                if alt_gen.generation_method != "exhausted":
+                    target_comp, q_req, generated = alt_comp, alt_req, alt_gen
+                    break
 
         if generated.generation_method == "exhausted":
             return FollowUpGenerationResult(

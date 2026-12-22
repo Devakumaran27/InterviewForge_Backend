@@ -29,6 +29,7 @@ class ClientStartRecordingEvent(_StrictVoiceModel):
     consent_accepted: bool
     sample_rate: int = Field(default=16000, ge=16000, le=16000)
     channels: int = Field(default=1, ge=1, le=1)
+    require_recording_ready: bool = False
 
 
 class ClientAudioChunkEvent(_StrictVoiceModel):
@@ -65,6 +66,16 @@ class ClientConfirmTranscriptEvent(_StrictVoiceModel):
     transcript: str | None = Field(default=None, min_length=1, max_length=20000)
 
 
+class ClientRetryEvaluationEvent(_StrictVoiceModel):
+    """Idempotent evaluation retry for a transient failure on an already-confirmed transcript."""
+
+    type: Literal["retry_evaluation"] = "retry_evaluation"
+    interview_id: str = Field(..., min_length=1, max_length=128)
+    submission_id: str = Field(..., min_length=1, max_length=128)
+    question_id: str = Field(..., min_length=1, max_length=128)
+    recording_id: str = Field(..., min_length=1, max_length=128)
+
+
 class ClientPingEvent(_StrictVoiceModel):
     """Client heartbeat ping."""
 
@@ -80,6 +91,7 @@ InboundVoiceEvent = Annotated[
         ClientManualCompleteEvent,
         ClientStopRecordingEvent,
         ClientConfirmTranscriptEvent,
+        ClientRetryEvaluationEvent,
         ClientPingEvent,
     ],
     Field(discriminator="type"),
@@ -107,6 +119,17 @@ class ServerSessionReadyEvent(_StrictVoiceModel):
     )
 
 
+class ServerRecordingReadyEvent(_StrictVoiceModel):
+    """Emitted once speech provider initialization succeeds and audio streaming is accepted."""
+
+    type: Literal["recording_ready"] = "recording_ready"
+    interview_id: str
+    recording_id: str
+    question_id: str
+    sample_rate: int = 16000
+    channels: int = 1
+
+
 class ServerAudioAckEvent(_StrictVoiceModel):
     """Acknowledges accepted PCM16 audio frame."""
 
@@ -130,6 +153,10 @@ class ServerErrorEvent(_StrictVoiceModel):
     error_code: str
     message: str
     recoverable: bool = True
+    retryable_evaluation: bool = False
+    submission_id: str | None = None
+    question_id: str | None = None
+    recording_id: str | None = None
 
 
 class ServerVoiceFallbackEvent(_StrictVoiceModel):

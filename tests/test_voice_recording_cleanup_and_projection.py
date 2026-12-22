@@ -172,7 +172,7 @@ def test_voice_bridge_projection_prefers_explanation_preserves_fallbacks_and_pre
     }
     res = bridge._project_result(req, snap, prev_round=1, planned_rounds=8)
     assert res.response_event.adaptive_decision_explanation == "Your answer showed partial understanding."
-    assert res.response_event.candidate_safe_feedback == "Your answer showed partial understanding."
+    assert res.response_event.candidate_safe_feedback == "Your answer has been evaluated and recorded."
     for secret in ("SECRET_REF", "SECRET_RUBRIC", "SECRET_REASONING"):
         assert secret not in res.response_event.adaptive_decision_explanation
         assert secret not in res.response_event.candidate_safe_feedback

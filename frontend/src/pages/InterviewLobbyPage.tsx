@@ -86,25 +86,21 @@ function ModeSelector({
 }) {
   return (
     <div className="grid gap-3 sm:grid-cols-3">
-      {MODE_OPTIONS.map((opt) => {
-        const voiceDisabled = !appEnv.VITE_ENABLE_MOCKS && opt.value !== "text_to_text";
-        return (
-          <button
-            key={opt.value}
-            type="button"
-            disabled={voiceDisabled}
-            onClick={() => onSelect(opt.value)}
-            className={`rounded-xl border p-3 text-left text-sm font-medium transition-all ${voiceDisabled ? "cursor-not-allowed opacity-50" : "cursor-pointer"} ${inputMode === opt.value ? "border-[var(--primary)] bg-[var(--primary)]/10 text-[var(--primary)]" : "border-[var(--border)] bg-[var(--surface)] text-[var(--text-primary)]"}`}
-          >
-            <span>{opt.label}</span>
-            {voiceDisabled && (
-              <span className="mt-1 block text-xs text-[var(--text-secondary)]">
-                Available in Phase 16
-              </span>
-            )}
-          </button>
-        );
-      })}
+      {MODE_OPTIONS.map((opt) => (
+        <button
+          key={opt.value}
+          type="button"
+          onClick={() => onSelect(opt.value)}
+          className={`cursor-pointer rounded-xl border p-3 text-left text-sm font-medium transition-all ${inputMode === opt.value ? "border-[var(--primary)] bg-[var(--primary)]/10 text-[var(--primary)]" : "border-[var(--border)] bg-[var(--surface)] text-[var(--text-primary)]"}`}
+        >
+          <span>{opt.label}</span>
+          {!appEnv.VITE_ENABLE_MOCKS && opt.value !== "text_to_text" && (
+            <span className="mt-1 block text-xs text-[var(--text-secondary)]">
+              Requires mic & consent
+            </span>
+          )}
+        </button>
+      ))}
     </div>
   );
 }

@@ -9,6 +9,7 @@ export type ClientVoiceEvent =
       consent_accepted: boolean;
       sample_rate: 16000;
       channels: 1;
+      require_recording_ready?: boolean;
     }
   | { type: "audio_chunk"; sequence: number; pcm16_base64: string; sample_rate: 16000 }
   | { type: "manual_complete"; question_id: string }
@@ -21,6 +22,13 @@ export type ClientVoiceEvent =
       revision: number;
       transcript?: string;
     }
+  | {
+      type: "retry_evaluation";
+      interview_id: string;
+      submission_id: string;
+      question_id: string;
+      recording_id: string;
+    }
   | { type: "ping"; timestamp_ms?: number };
 
 export type ServerVoiceEvent =
@@ -32,6 +40,14 @@ export type ServerVoiceEvent =
       channels: 1;
       live_voice_enabled: boolean;
       cloud_processing_disclosure: string;
+    }
+  | {
+      type: "recording_ready";
+      interview_id: string;
+      recording_id: string;
+      question_id: string;
+      sample_rate: 16000;
+      channels: 1;
     }
   | {
       type: "current_question";
@@ -83,12 +99,44 @@ export type ServerVoiceEvent =
       mime_type: "audio/wav";
       duration_ms: number;
     }
-  | { type: "voice_fallback"; degraded_to: "text_to_text" | "voice_to_text"; message: string }
-  | { type: "error"; error_code: string; message: string; recoverable: boolean }
+  | {
+      type: "concept_progress";
+      interview_id: string;
+      recording_id: string;
+      question_id: string;
+      status: "tracking_active" | "tracking_disabled";
+      revision: number;
+      timestamp: string;
+    }
+  | {
+      type: "interview_completed";
+      interview_id: string;
+      submission_id: string;
+      completed_scored_rounds: number;
+      planned_rounds: number;
+      timestamp: string;
+    }
+  | {
+      type: "voice_fallback";
+      degraded_to: "text_to_text" | "voice_to_text";
+      reason_code?: string;
+      message: string;
+    }
+  | {
+      type: "error";
+      error_code: string;
+      message: string;
+      recoverable: boolean;
+      retryable_evaluation?: boolean;
+      submission_id?: string;
+      question_id?: string;
+      recording_id?: string;
+    }
   | { type: "session_closed"; reason: string; completed_safely: boolean };
 
 export interface VoiceTransport {
   connect: (interviewId: string, token: string, onEvent: (ev: ServerVoiceEvent) => void) => void;
   send: (event: ClientVoiceEvent) => void;
+  sendBinary?: (pcm16Bytes: ArrayBuffer) => void;
   disconnect: () => void;
 }
