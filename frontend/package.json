@@ -17,6 +17,7 @@
   },
   "dependencies": {
     "@hookform/resolvers": "^7.0.24",
+    "@supabase/supabase-js": "^2.121.0",
     "@tanstack/react-query": "^5.108.9",
     "axios": "^1.22.0",
     "class-variance-authority": "^0.7.1",

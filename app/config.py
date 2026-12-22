@@ -193,6 +193,17 @@ class Settings(BaseSettings):
     voice_quota_verified: bool = Field(default=False)
     voice_live_enabled: bool = Field(default=False)
 
+    # Isolated Supabase Google OAuth Foundation (Phase 17A.1 — Disabled by Default)
+    auth_oauth_enabled: bool = Field(default=False)
+    supabase_url: str | None = Field(default=None)
+    supabase_jwt_issuer: str | None = Field(default=None)
+    supabase_jwt_audience: str = Field(default="authenticated", min_length=1)
+    supabase_jwks_url: str | None = Field(default=None)
+    supabase_jwt_algorithms: list[str] = Field(default_factory=lambda: ["ES256", "RS256"])
+    supabase_jwks_timeout_seconds: float = Field(default=5.0, gt=0.0, le=30.0)
+    supabase_jwks_cache_ttl_seconds: int = Field(default=3600, ge=60, le=86400)
+    supabase_require_verified_email: bool = Field(default=True)
+
     @field_validator("database_url")
     @classmethod
     def validate_database_url(cls, value: SecretStr) -> SecretStr:
@@ -280,6 +291,26 @@ class Settings(BaseSettings):
             except (ZoneInfoNotFoundError, KeyError, ValueError) as exc:
                 raise ValueError(f"{env_name} is not a valid IANA timezone: {tz_name!r}") from exc
             setattr(self, attr, tz_name)
+        return self
+
+    @model_validator(mode="after")
+    def validate_oauth_settings(self) -> "Settings":
+        """Fail closed on invalid OAuth configuration when AUTH_OAUTH_ENABLED=true."""
+        allowed = {"ES256", "RS256"}
+        algs = [a.strip().upper() for a in self.supabase_jwt_algorithms if a.strip()]
+        if not algs or any(a not in allowed for a in algs):
+            raise ValueError("SUPABASE_JWT_ALGORITHMS must contain only ES256 or RS256.")
+        self.supabase_jwt_algorithms = algs
+        if not self.auth_oauth_enabled:
+            return self
+        base = (self.supabase_url or "").strip().rstrip("/")
+        if not base.startswith("https://"):
+            raise ValueError("SUPABASE_URL must use https:// when AUTH_OAUTH_ENABLED=true.")
+        self.supabase_url = base
+        self.supabase_jwt_issuer = (self.supabase_jwt_issuer or f"{base}/auth/v1").strip().rstrip("/")
+        self.supabase_jwks_url = (self.supabase_jwks_url or f"{base}/auth/v1/.well-known/jwks.json").strip()
+        if not self.supabase_jwks_url.startswith("https://"):
+            raise ValueError("SUPABASE_JWKS_URL must use https://.")
         return self
 
     def require_gemini_api_key(self) -> str:
