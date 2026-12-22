@@ -1,3 +1,4 @@
+import re
 from collections import Counter
 from typing import Any
 
@@ -8,6 +9,44 @@ from app.schemas.job_description import JobDescriptionRecord
 from app.schemas.question import QuestionRecord
 from app.schemas.resource import LearningResourceRecord
 from app.schemas.rubric import RubricRecord
+
+
+_PROMPT_LEAD_PREFIXES = (
+    "explain", "describe", "compare", "implement", "discuss", "write", "design",
+    "outline", "contrast", "walk through", "analyze", "identify", "list", "define",
+    "show", "give", "propose", "trace", "evaluate", "refactor", "debug", "name ",
+    "how", "what", "why", "when", "where", "which", "can ", "could ", "would ",
+    "should ", "given ", "suppose ", "consider ",
+)
+
+
+def validate_question_quality(
+    question_text: Any, *, reference_answer: str = ""
+) -> tuple[bool, str | None]:
+    """Validate that a prompt is an actionable interview question without answer leakage."""
+    if not isinstance(question_text, str):
+        return False, "empty_or_malformed_question"
+    cleaned = question_text.strip()
+    q_norm = " ".join(cleaned.lower().split())
+    if len(q_norm) < 12:
+        return False, "empty_or_malformed_question"
+    ref_stripped = reference_answer.strip()
+    if ref_stripped.startswith('{"value":'):
+        return False, "answer_leakage_true_false_marker"
+    ref_norm = " ".join(ref_stripped.lower().split())
+    if len(ref_norm) >= 24 and ref_norm in q_norm:
+        return False, "answer_leakage_reference_in_question"
+    if re.search(r"\b(what does this print|which line (is wrong|breaks))\b", q_norm) and "```" not in cleaned:
+        return False, "incomplete_missing_code_snippet"
+    if "?" in cleaned:
+        return True, None
+    lead = re.sub(r"^\[[^\]]+\]\s*", "", q_norm)
+    clauses = [lead, *(part.strip() for part in lead.split(", ")[1:3])]
+    if any(c.startswith(_PROMPT_LEAD_PREFIXES) for c in clauses):
+        return True, None
+    if cleaned.endswith("."):
+        return False, "declarative_statement_not_question"
+    return True, None
 
 
 class DataValidator:
@@ -97,6 +136,14 @@ class DataValidator:
                 self.errors.append(f"Duplicate question_id: {model.question_id}")
                 continue
             seen_ids.add(model.question_id)
+
+            q_ok, q_reason = validate_question_quality(
+                model.question_text, reference_answer=model.reference_answer
+            )
+            if not q_ok:
+                invalid_count += 1
+                self.errors.append(f"Question '{model.question_id}' quality error: {q_reason}")
+                continue
 
             if not model.expected_concepts:
                 self.warnings.append(

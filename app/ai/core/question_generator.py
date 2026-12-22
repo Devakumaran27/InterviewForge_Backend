@@ -16,6 +16,7 @@ from app.ai.prompts.templates.core_ai import (
     QUESTION_GENERATION_PROMPT_VERSION,
     register_core_ai_templates,
 )
+from app.ai.rag.data_validator import validate_question_quality
 from app.ai.rag.embeddings.embedding_service import EmbeddingProvider
 from app.ai.rag.embeddings.quota_manager import QuotaManager
 from app.ai.security.output_validator import OutputSecurityValidator
@@ -86,10 +87,11 @@ def _validate_reformulation(
         return False, "llm_reformulation_duplicate"
 
     # Prevent reference-answer leakage into candidate-facing question
-    ref_norm = normalize_question_text(original.reference_answer)
-    gen_norm = normalize_question_text(reformulated.question_text)
-    if len(ref_norm) >= 24 and ref_norm in gen_norm:
-        return False, "llm_reformulation_reference_leak"
+    q_ok, q_reason = validate_question_quality(
+        reformulated.question_text, reference_answer=original.reference_answer
+    )
+    if not q_ok:
+        return False, f"llm_reformulation_{q_reason}"
 
     sec_result = output_validator.validate(texts=(reformulated.question_text,))
     if not sec_result.passed or sec_result.leakage_detected:
@@ -179,6 +181,8 @@ class InterviewQuestionGenerator:
                 ):
                     continue
                 if not q.reference_answer or not q.reference_answer.strip():
+                    continue
+                if not validate_question_quality(q.question_text, reference_answer=q.reference_answer)[0]:
                     continue
                 rubric_id = await self._rubric_resolver(q.question_id)
                 if not rubric_id or not rubric_id.strip():

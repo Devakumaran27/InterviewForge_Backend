@@ -5,6 +5,7 @@ from __future__ import annotations
 from typing import Any
 
 from app.ai.core.question_generator import is_duplicate_question, normalize_question_text
+from app.ai.rag.data_validator import validate_question_quality
 from app.ai.security.exceptions import PromptInjectionBlockedError
 from app.mcp.dependencies import ConnectionContextFn, MCPDependencies, default_db_connection
 from app.schemas.llm_security import SecurityAction
@@ -32,6 +33,10 @@ async def _project_question_items(
             asked_question_ids=req.excluded_question_ids,
             previous_question_texts=[],
         ):
+            continue
+        if not validate_question_quality(
+            q.question_text, reference_answer=getattr(q, "reference_answer", "") or ""
+        )[0]:
             continue
         rubric_id: str | None = None
         if deps.rubric_lookup is not None:
