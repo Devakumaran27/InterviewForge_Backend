@@ -52,6 +52,7 @@ class CatalogRepository:
                     skill = EXCLUDED.skill,
                     role_tags = EXCLUDED.role_tags,
                     difficulty = EXCLUDED.difficulty,
+                    question_text = EXCLUDED.question_text,
                     reference_answer = EXCLUDED.reference_answer,
                     expected_concepts = EXCLUDED.expected_concepts,
                     follow_up_hints = EXCLUDED.follow_up_hints,
