@@ -221,7 +221,9 @@ class VoiceExecutionGuard:
             raise VoiceConfigurationError("Unsupported voice provider.")
         if not self._settings.voice_quota_verified:
             raise VoiceConfigurationError("Voice free-tier quota must be verified and configured.")
-        if not self._settings.llm_free_tier_only or self._settings.llm_auto_fallback_enabled:
+        if not self._settings.llm_free_tier_only or (
+            self._settings.llm_auto_fallback_enabled and not self._settings.multi_llm_enabled
+        ):
             raise VoiceConfigurationError("Free-tier-only guardrails must remain active.")
         self._settings.require_gemini_api_key()
 

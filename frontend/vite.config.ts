@@ -26,5 +26,9 @@ export default defineConfig({
     setupFiles: ["./tests/setup.ts"],
     include: ["tests/**/*.test.{ts,tsx}"],
     css: false,
+    maxWorkers: 2,
+    env: {
+      VITE_ENABLE_MOCKS: "true",
+    },
   },
 });

@@ -18,7 +18,10 @@ from app.schemas.voice import (
     ServerInterviewResponseEvent,
     ServerSubmissionAcceptedEvent,
 )
-from app.services.interview_workflow_service import InterviewWorkflowService
+from app.services.interview_workflow_service import (
+    InterviewWorkflowService,
+    build_candidate_safe_feedback,
+)
 from app.services.voice_synthesis_service import VoiceSynthesisOutcome, VoiceSynthesisService
 
 
@@ -210,7 +213,7 @@ class VoiceInterviewBridge:
             if isinstance(expl_val, dict)
             else str(expl_val or "")
         )
-        feedback = str(prompt.get("redirect_message") or expl or "Answer processed.")
+        feedback = build_candidate_safe_feedback(snap, consumed=consumed)
         is_done = bool(snap.get("is_completed"))
         cq = (prompt.get("candidate_question") or {}) if not is_done else {}
         next_qid = str(cq["question_id"]) if cq.get("question_id") else None
@@ -242,19 +245,23 @@ class VoiceInterviewBridge:
     ) -> ApprovedInterviewerResponse | None:
         if req.input_mode != AnswerInputMode.VOICE_TO_VOICE or self._synthesis is None:
             return None
+        fb = feedback.strip()
         if is_done:
+            text = f"{fb} Thank you. Your interview is now complete." if fb else "Thank you. Your interview is now complete."
             return ApprovedInterviewerResponse(
                 interview_id=req.interview_id, response_id=resp_id, response_kind="completion",
-                text="Thank you. Your interview is now complete.", recording_id=req.recording_id,
+                text=text, recording_id=req.recording_id,
             )
         if next_qtext:
+            qtext = next_qtext.strip()
+            text = f"{fb} Next question: {qtext}" if fb else qtext
             return ApprovedInterviewerResponse(
                 interview_id=req.interview_id, response_id=resp_id, response_kind="question",
-                text=next_qtext, recording_id=req.recording_id,
+                text=text, recording_id=req.recording_id,
             )
         return ApprovedInterviewerResponse(
             interview_id=req.interview_id, response_id=resp_id, response_kind="redirection",
-            text=feedback, recording_id=req.recording_id,
+            text=fb or "Answer processed.", recording_id=req.recording_id,
         )
 
     async def synthesize_if_enabled(self, approved: ApprovedInterviewerResponse | None) -> VoiceSynthesisOutcome | None:

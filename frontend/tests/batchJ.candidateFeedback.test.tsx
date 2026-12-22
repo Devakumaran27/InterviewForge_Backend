@@ -108,7 +108,7 @@ describe("Batch J — Candidate-safe feedback separation", () => {
       target: { value: "Generators yield values lazily." },
     });
     fireEvent.click(screen.getByRole("button", { name: /Finish Answer/i }));
-    await waitFor(() => expect(screen.getByText("Turn Feedback")).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByText("Previous Round Feedback")).toBeInTheDocument());
     expect(
       screen.getByText("Strong answer demonstrating solid understanding.")
     ).toBeInTheDocument();

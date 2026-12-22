@@ -120,8 +120,12 @@ class ParallelAudioPipeline:
                 self._provider.open_session(interview_id=interview_id, question_id=question_id),
                 timeout=self._send_timeout,
             )
+        except VoiceError:
+            self._state = validate_recording_transition(self._state, RecordingState.FAILED)
+            raise
         except Exception as exc:  # noqa: BLE001
             self._state = validate_recording_transition(self._state, RecordingState.FAILED)
+            logger.warning("Speech provider open_session failed: %s", type(exc).__name__)
             raise VoiceError("Speech provider failed to initialize.", error_code="provider_init_failed") from exc
         self._state = validate_recording_transition(self._state, RecordingState.STREAMING)
         self._tasks = [

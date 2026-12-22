@@ -55,6 +55,15 @@ _FALLBACK_ORDER: dict[DifficultyLevel, tuple[DifficultyLevel, ...]] = {
     "hard": ("hard", "medium"),
 }
 
+_VALIDATED_SKILL_ALIASES: dict[str, tuple[str, ...]] = {
+    "rag": ("embeddings", "chunking", "pgvector"),
+}
+
+_CROSS_COMP_EXPLANATION = (
+    "We have completed the available questions for this skill. "
+    "We are moving to another required competency to assess your broader technical understanding."
+)
+
 
 @dataclass
 class WorkflowDependencies:
@@ -405,21 +414,82 @@ def adaptive_router_node(state: InterviewState, deps: WorkflowDependencies) -> d
     }
 
 
+def _order_fallback_competencies(
+    profile: CompetencyProfile,
+    target_comp: Any,
+    comp_scores_map: dict[str, Any],
+) -> list[Any]:
+    others = [c for c in profile.competencies if c.competency_id != target_comp.competency_id]
+    others.sort(
+        key=lambda c: (
+            len(comp_scores_map.get(c.competency_id) or []),
+            -float(c.weight),
+            c.competency_id,
+        )
+    )
+    return [target_comp, *others]
+
+
+async def _select_with_hierarchy(
+    deps: WorkflowDependencies,
+    *,
+    profile: CompetencyProfile,
+    target_comp: Any,
+    difficulty: DifficultyLevel,
+    target_concept: str | None,
+    asked_ids: list[str],
+    prev_texts: list[str],
+    comp_scores_map: dict[str, Any],
+) -> tuple[dict[str, Any] | None, dict[str, Any] | None, InternalGeneratedQuestion | None, str | None, Any, bool]:
+    ordered = _order_fallback_competencies(profile, target_comp, comp_scores_map)
+    for idx, comp in enumerate(ordered):
+        concept = target_concept if idx == 0 else None
+        iq_dict, rub_dict, iq_obj, fb = await _select_question_via_mcp(
+            deps, skill=comp.skill, domain=comp.domain, difficulty=difficulty,
+            target_concept=concept, asked_ids=asked_ids, prev_texts=prev_texts,
+            competency_id=comp.competency_id,
+        )
+        if iq_dict is not None and iq_obj is not None:
+            return iq_dict, rub_dict, iq_obj, fb, comp, idx > 0
+    for comp in ordered:
+        for alias in _VALIDATED_SKILL_ALIASES.get(comp.skill.lower(), ()):
+            iq_dict, rub_dict, iq_obj, _ = await _select_question_via_mcp(
+                deps, skill=alias, domain=comp.domain, difficulty=difficulty,
+                target_concept=None, asked_ids=asked_ids, prev_texts=prev_texts,
+                competency_id=comp.competency_id,
+            )
+            if iq_dict is not None and iq_obj is not None:
+                return iq_dict, rub_dict, iq_obj, f"skill_alias_fallback:{alias}", comp, True
+    seen_domains: set[str] = set()
+    for comp in ordered:
+        if comp.domain in seen_domains:
+            continue
+        seen_domains.add(comp.domain)
+        iq_dict, rub_dict, iq_obj, _ = await _select_question_via_mcp(
+            deps, skill=comp.domain, domain=comp.domain, difficulty=difficulty,
+            target_concept=None, asked_ids=asked_ids, prev_texts=prev_texts,
+            competency_id=comp.competency_id,
+        )
+        if iq_dict is not None and iq_obj is not None:
+            return iq_dict, rub_dict, iq_obj, "domain_bank_fallback", comp, True
+    return None, None, None, "no_eligible_questions", target_comp, False
+
+
 async def generate_follow_up_node(state: InterviewState, deps: WorkflowDependencies) -> dict[str, Any]:
-    """Retrieve the next adaptive follow-up question via MCP."""
+    """Retrieve the next adaptive follow-up question via MCP with hierarchical fallback."""
     decision = AdaptiveDifficultyDecision.model_validate(state["adaptive_decision"])
     profile = CompetencyProfile.model_validate(state["competency_profile"])
     target_comp = next(c for c in profile.competencies if c.competency_id == decision.target_competency_id)
 
-    iq_dict, rub_dict, iq_obj, fb = await _select_question_via_mcp(
+    iq_dict, rub_dict, iq_obj, fb, selected_comp, is_cross_comp = await _select_with_hierarchy(
         deps,
-        skill=target_comp.skill,
-        domain=target_comp.domain,
+        profile=profile,
+        target_comp=target_comp,
         difficulty=decision.next_difficulty,
         target_concept=decision.target_concept,
         asked_ids=list(state.get("asked_question_ids", [])),
         prev_texts=list(state.get("previous_question_texts", [])),
-        competency_id=target_comp.competency_id,
+        comp_scores_map=dict(state.get("competency_scores") or {}),
     )
     if iq_dict is None or iq_obj is None:
         return {
@@ -432,15 +502,23 @@ async def generate_follow_up_node(state: InterviewState, deps: WorkflowDependenc
             "follow_up_reason": fb,
         }
     cand_q = iq_obj.to_candidate_question(round_number=int(state["current_round"]) + 1)
-    return {
-        "current_competency_id": target_comp.competency_id,
-        "current_skill": target_comp.skill,
+    update: dict[str, Any] = {
+        "current_competency_id": selected_comp.competency_id,
+        "current_skill": selected_comp.skill,
         "current_difficulty": iq_obj.difficulty,
         "current_question": iq_dict,
         "candidate_question": cand_q.model_dump(),
         "current_rubric": rub_dict,
         "redirect_message": None,
+        "follow_up_reason": "cross_competency_fallback" if is_cross_comp else fb,
     }
+    if is_cross_comp:
+        expl_dict = dict(state.get("decision_explanation") or {})
+        expl_dict["explanation"] = _CROSS_COMP_EXPLANATION
+        expl_dict["summary"] = _CROSS_COMP_EXPLANATION
+        expl_dict["difficulty_label"] = str(iq_obj.difficulty)
+        update["decision_explanation"] = expl_dict
+    return update
 
 
 def _derive_assessed_strengths(

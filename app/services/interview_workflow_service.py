@@ -12,7 +12,7 @@ from uuid import uuid4
 from langgraph.types import Command
 
 from app.ai.agents.graph import build_interview_graph
-from app.ai.agents.nodes import WorkflowDependencies
+from app.ai.agents.nodes import WorkflowDependencies, generate_follow_up_node
 from app.schemas.core_ai import UnifiedCandidateAnswer
 from app.schemas.interview import (
     InterviewCompletedError,
@@ -386,6 +386,32 @@ class InterviewWorkflowService:
             is_off_topic=not consumed,
         )
         await self._persistence.turns.persist_turn(turn)
+
+    async def recover_exhausted_interview(self, interview_id: str) -> dict[str, Any]:
+        """Idempotently recover a prematurely exhausted interview without altering scored turns."""
+        if self._persistence is None or self._recovery is None:
+            raise ValueError("Persistent workflow services are required for interview recovery.")
+        async with self._persistence.interviews.acquire_interview_lock(interview_id):
+            record = await self._persistence.interviews.get_interview(interview_id)
+            if record is None:
+                raise KeyError(f"Unknown interview_id '{interview_id}'.")
+            state = await self.get_state(interview_id)
+            if record.interview_status == InterviewStatus.IN_PROGRESS and state.get("current_question"):
+                return state
+            if record.interview_status != InterviewStatus.QUESTIONS_EXHAUSTED:
+                raise ValueError(f"Cannot recover interview in status '{record.interview_status.value}'.")
+            if record.completed_scored_rounds >= record.planned_rounds:
+                raise InterviewCompletedError("Interview already reached planned_rounds.")
+            patch = await generate_follow_up_node(state, self._deps)  # type: ignore[arg-type]
+            if patch.get("current_question") is None:
+                raise ValueError("No eligible recovery questions available.")
+            patch["next_action"] = "next_question"
+            patch["completion_status"] = "in_progress"
+            patch["is_completed"] = False
+            config = {"configurable": {"thread_id": interview_id}}
+            await self._graph.aupdate_state(config, patch, as_node="generate_follow_up")
+            await self._recovery.reconcile_from_checkpoint(interview_id)
+            return await self.get_state(interview_id)
 
     async def get_state(self, interview_id: str) -> dict[str, Any]:
         """Return the current LangGraph checkpoint state for a thread."""
