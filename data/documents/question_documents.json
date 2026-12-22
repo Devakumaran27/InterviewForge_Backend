@@ -55,8 +55,8 @@
     "document_id": "doc_q_cp_0591162e8e9d",
     "document_type": "question_document",
     "source_record_id": "q_cp_0591162e8e9d",
-    "title": "[system_design/system_design] An open circuit breaker stays open permanently until an operator manually resets",
-    "content": "# INTERVIEW QUESTION: q_cp_0591162e8e9d\n\n## Classification & Metadata\n- Question ID: q_cp_0591162e8e9d\n- Technical Domain: system_design\n- Skill: system_design\n- Difficulty: hard\n- Question Type: true_false\n- Target Roles: Software Engineer, Full Stack Developer\n- Human Review Status: verified_open_source\n\n## Candidate Prompt\nAn open circuit breaker stays open permanently until an operator manually resets it.\n\n## Internal Assessment Context (DO NOT EXPOSE TO CANDIDATE)\n### Reference Answer\n{\"value\": false}\n\nExplanation: A circuit breaker is self-healing. After the open timeout elapses it transitions to **half-open**, allowing a limited number of trial requests through. If those succeed it closes and resumes normal traffic; if they fail it re-opens and waits again. This automatic probing is the whole point — it lets the system recover without human intervention while still shielding a struggling downstream from a thundering herd.\n\n### Expected Concepts\n- circuit-breaker\n\n### Follow-Up Hints\n- None specified\n\n## Source & Attribution\n- Source Name: CodePrep Open Interview Questions\n- Source URL: https://github.com/codeprepdev/codeprep-questions\n- License: CC-BY-4.0\n- Attribution: CodePrep — https://codeprep.dev",
+    "title": "[system_design/system_design] How does an open circuit breaker recover without manual operator intervention, a",
+    "content": "# INTERVIEW QUESTION: q_cp_0591162e8e9d\n\n## Classification & Metadata\n- Question ID: q_cp_0591162e8e9d\n- Technical Domain: system_design\n- Skill: system_design\n- Difficulty: hard\n- Question Type: true_false\n- Target Roles: Software Engineer, Full Stack Developer\n- Human Review Status: verified_open_source\n\n## Candidate Prompt\nHow does an open circuit breaker recover without manual operator intervention, and what role does the half-open state play?\n\n## Internal Assessment Context (DO NOT EXPOSE TO CANDIDATE)\n### Reference Answer\nExplanation: A circuit breaker is self-healing. After the open timeout elapses it transitions to **half-open**, allowing a limited number of trial requests through. If those succeed it closes and resumes normal traffic; if they fail it re-opens and waits again. This automatic probing is the whole point — it lets the system recover without human intervention while still shielding a struggling downstream from a thundering herd.\n\n### Expected Concepts\n- circuit-breaker\n\n### Follow-Up Hints\n- None specified\n\n## Source & Attribution\n- Source Name: CodePrep Open Interview Questions\n- Source URL: https://github.com/codeprepdev/codeprep-questions\n- License: CC-BY-4.0\n- Attribution: CodePrep — https://codeprep.dev",
     "domain": "system_design",
     "skill": "system_design",
     "difficulty": "hard",
@@ -74,15 +74,15 @@
     "review_status": "verified_open_source",
     "visibility": "internal_assessment_only",
     "contains_reference_answer": true,
-    "content_hash": "d701a39fb91a88c1f216e3a033e2521a56dd5508a5664b33aa2705eabc786539",
+    "content_hash": "3b65aaafc430a30af9c6be95f76223b87330370c7c7d6dfc7f60d2eba63ae375",
     "schema_version": "1.0.0"
   },
   {
     "document_id": "doc_q_cp_12235d81c4e6",
     "document_type": "question_document",
     "source_record_id": "q_cp_12235d81c4e6",
-    "title": "[sql_postgresql/sql] Third normal form (3NF) requires that no non-key column depends on another non-k",
-    "content": "# INTERVIEW QUESTION: q_cp_12235d81c4e6\n\n## Classification & Metadata\n- Question ID: q_cp_12235d81c4e6\n- Technical Domain: sql_postgresql\n- Skill: sql\n- Difficulty: easy\n- Question Type: true_false\n- Target Roles: Python Developer, Full Stack Developer, Software Engineer\n- Human Review Status: verified_open_source\n\n## Candidate Prompt\nThird normal form (3NF) requires that no non-key column depends on another non-key column (no transitive dependencies on the primary key).\n\n## Internal Assessment Context (DO NOT EXPOSE TO CANDIDATE)\n### Reference Answer\n{\"value\": true}\n\nExplanation: 3NF builds on 2NF and additionally forbids transitive dependencies: every non-key attribute must depend on the key, the whole key, and nothing but the key. Storing a `zip_code` and a `city` that is functionally determined by the `zip_code` in the same table is the classic 3NF violation, since `city` depends on `zip_code` rather than directly on the primary key.\n\n### Expected Concepts\n- normalization\n\n### Follow-Up Hints\n- None specified\n\n## Source & Attribution\n- Source Name: CodePrep Open Interview Questions\n- Source URL: https://github.com/codeprepdev/codeprep-questions\n- License: CC-BY-4.0\n- Attribution: CodePrep — https://codeprep.dev",
+    "title": "[sql_postgresql/sql] What does Third Normal Form (3NF) require in relational database design, and how",
+    "content": "# INTERVIEW QUESTION: q_cp_12235d81c4e6\n\n## Classification & Metadata\n- Question ID: q_cp_12235d81c4e6\n- Technical Domain: sql_postgresql\n- Skill: sql\n- Difficulty: easy\n- Question Type: true_false\n- Target Roles: Python Developer, Full Stack Developer, Software Engineer\n- Human Review Status: verified_open_source\n\n## Candidate Prompt\nWhat does Third Normal Form (3NF) require in relational database design, and how do you identify and resolve a transitive dependency?\n\n## Internal Assessment Context (DO NOT EXPOSE TO CANDIDATE)\n### Reference Answer\nExplanation: 3NF builds on 2NF and additionally forbids transitive dependencies: every non-key attribute must depend on the key, the whole key, and nothing but the key. Storing a `zip_code` and a `city` that is functionally determined by the `zip_code` in the same table is the classic 3NF violation, since `city` depends on `zip_code` rather than directly on the primary key.\n\n### Expected Concepts\n- normalization\n\n### Follow-Up Hints\n- None specified\n\n## Source & Attribution\n- Source Name: CodePrep Open Interview Questions\n- Source URL: https://github.com/codeprepdev/codeprep-questions\n- License: CC-BY-4.0\n- Attribution: CodePrep — https://codeprep.dev",
     "domain": "sql_postgresql",
     "skill": "sql",
     "difficulty": "easy",
@@ -101,15 +101,15 @@
     "review_status": "verified_open_source",
     "visibility": "internal_assessment_only",
     "contains_reference_answer": true,
-    "content_hash": "15ab04378aefbd74c7590c0b5430da8ffaa4038b63116190301845eafba8b695",
+    "content_hash": "ebb298c9852afa3e26395e1f4fd093927b77e66dedf746cafc38f372750a1355",
     "schema_version": "1.0.0"
   },
   {
     "document_id": "doc_q_cp_1bd3cf2fed5d",
     "document_type": "question_document",
     "source_record_id": "q_cp_1bd3cf2fed5d",
-    "title": "[sql_postgresql/sql] For an `INNER JOIN`, swapping which table is written first (`A JOIN B` vs `B JOI",
-    "content": "# INTERVIEW QUESTION: q_cp_1bd3cf2fed5d\n\n## Classification & Metadata\n- Question ID: q_cp_1bd3cf2fed5d\n- Technical Domain: sql_postgresql\n- Skill: sql\n- Difficulty: easy\n- Question Type: true_false\n- Target Roles: Python Developer, Full Stack Developer, Software Engineer\n- Human Review Status: verified_open_source\n\n## Candidate Prompt\nFor an `INNER JOIN`, swapping which table is written first (`A JOIN B` vs `B JOIN A`) changes which rows appear in the result.\n\n## Internal Assessment Context (DO NOT EXPOSE TO CANDIDATE)\n### Reference Answer\n{\"value\": false}\n\nExplanation: `INNER JOIN` is commutative with respect to its result set: `A INNER JOIN B ON ...` and `B INNER JOIN A ON ...` return the same rows (column ordering aside). This is not true for outer joins — `LEFT JOIN` and `RIGHT JOIN` keep different unmatched sides.\n\n### Expected Concepts\n- joins\n\n### Follow-Up Hints\n- None specified\n\n## Source & Attribution\n- Source Name: CodePrep Open Interview Questions\n- Source URL: https://github.com/codeprepdev/codeprep-questions\n- License: CC-BY-4.0\n- Attribution: CodePrep — https://codeprep.dev",
+    "title": "[sql_postgresql/sql] For an `INNER JOIN`, does swapping the table order (`A JOIN B` vs `B JOIN A`) ch",
+    "content": "# INTERVIEW QUESTION: q_cp_1bd3cf2fed5d\n\n## Classification & Metadata\n- Question ID: q_cp_1bd3cf2fed5d\n- Technical Domain: sql_postgresql\n- Skill: sql\n- Difficulty: easy\n- Question Type: true_false\n- Target Roles: Python Developer, Full Stack Developer, Software Engineer\n- Human Review Status: verified_open_source\n\n## Candidate Prompt\nFor an `INNER JOIN`, does swapping the table order (`A JOIN B` vs `B JOIN A`) change which rows appear in the result, and how does that compare to outer joins?\n\n## Internal Assessment Context (DO NOT EXPOSE TO CANDIDATE)\n### Reference Answer\nExplanation: `INNER JOIN` is commutative with respect to its result set: `A INNER JOIN B ON ...` and `B INNER JOIN A ON ...` return the same rows (column ordering aside). This is not true for outer joins — `LEFT JOIN` and `RIGHT JOIN` keep different unmatched sides.\n\n### Expected Concepts\n- joins\n\n### Follow-Up Hints\n- None specified\n\n## Source & Attribution\n- Source Name: CodePrep Open Interview Questions\n- Source URL: https://github.com/codeprepdev/codeprep-questions\n- License: CC-BY-4.0\n- Attribution: CodePrep — https://codeprep.dev",
     "domain": "sql_postgresql",
     "skill": "sql",
     "difficulty": "easy",
@@ -128,15 +128,15 @@
     "review_status": "verified_open_source",
     "visibility": "internal_assessment_only",
     "contains_reference_answer": true,
-    "content_hash": "aa06b9fafc22d0162e8cd3ff4f3422cdf4e5108a826f7efcd8f7985e73f87441",
+    "content_hash": "92da3b93c7245ecb7151de70cef9653ae80b43c8e081327c2b641575cea615c1",
     "schema_version": "1.0.0"
   },
   {
     "document_id": "doc_q_cp_200dd4b0a59d",
     "document_type": "question_document",
     "source_record_id": "q_cp_200dd4b0a59d",
-    "title": "[python/python] As of Python 3.7, a regular `dict` preserves insertion order when iterated.",
-    "content": "# INTERVIEW QUESTION: q_cp_200dd4b0a59d\n\n## Classification & Metadata\n- Question ID: q_cp_200dd4b0a59d\n- Technical Domain: python\n- Skill: python\n- Difficulty: easy\n- Question Type: true_false\n- Target Roles: Python Developer, Generative AI Developer, Software Engineer\n- Human Review Status: verified_open_source\n\n## Candidate Prompt\nAs of Python 3.7, a regular `dict` preserves insertion order when iterated.\n\n## Internal Assessment Context (DO NOT EXPOSE TO CANDIDATE)\n### Reference Answer\n{\"value\": true}\n\nExplanation: Ordered iteration by insertion became a guaranteed language feature in Python 3.7 (it was a CPython implementation detail in 3.6). Iterating a `dict`, its `keys()`, `values()`, or `items()` yields entries in the order they were first inserted, so `OrderedDict` is now needed only for its extra ordering methods.\n\n### Expected Concepts\n- dict-set\n- iteration\n\n### Follow-Up Hints\n- None specified\n\n## Source & Attribution\n- Source Name: CodePrep Open Interview Questions\n- Source URL: https://github.com/codeprepdev/codeprep-questions\n- License: CC-BY-4.0\n- Attribution: CodePrep — https://codeprep.dev",
+    "title": "[python/python] How does a regular Python dictionary handle insertion order during iteration, an",
+    "content": "# INTERVIEW QUESTION: q_cp_200dd4b0a59d\n\n## Classification & Metadata\n- Question ID: q_cp_200dd4b0a59d\n- Technical Domain: python\n- Skill: python\n- Difficulty: easy\n- Question Type: true_false\n- Target Roles: Python Developer, Generative AI Developer, Software Engineer\n- Human Review Status: verified_open_source\n\n## Candidate Prompt\nHow does a regular Python dictionary handle insertion order during iteration, and how has this behavior changed across Python versions?\n\n## Internal Assessment Context (DO NOT EXPOSE TO CANDIDATE)\n### Reference Answer\nExplanation: Ordered iteration by insertion became a guaranteed language feature in Python 3.7 (it was a CPython implementation detail in 3.6). Iterating a `dict`, its `keys()`, `values()`, or `items()` yields entries in the order they were first inserted, so `OrderedDict` is now needed only for its extra ordering methods.\n\n### Expected Concepts\n- dict-set\n- iteration\n\n### Follow-Up Hints\n- None specified\n\n## Source & Attribution\n- Source Name: CodePrep Open Interview Questions\n- Source URL: https://github.com/codeprepdev/codeprep-questions\n- License: CC-BY-4.0\n- Attribution: CodePrep — https://codeprep.dev",
     "domain": "python",
     "skill": "python",
     "difficulty": "easy",
@@ -155,7 +155,7 @@
     "review_status": "verified_open_source",
     "visibility": "internal_assessment_only",
     "contains_reference_answer": true,
-    "content_hash": "c8d216ce2c6ddd15d8296e3a8bfb40a8907e802da6c4747664a8867a7a56bcc7",
+    "content_hash": "72652c17cac3e1648cd16cae173cab46f6797dd816f4de3686c89ba189b6da17",
     "schema_version": "1.0.0"
   },
   {
@@ -215,8 +215,8 @@
     "document_id": "doc_q_cp_2e1390aad1c0",
     "document_type": "question_document",
     "source_record_id": "q_cp_2e1390aad1c0",
-    "title": "[python/python] `average([1, 2])` should return `1.5` but returns `1`. Which line is wrong?",
-    "content": "# INTERVIEW QUESTION: q_cp_2e1390aad1c0\n\n## Classification & Metadata\n- Question ID: q_cp_2e1390aad1c0\n- Technical Domain: python\n- Skill: python\n- Difficulty: easy\n- Question Type: find_the_bug\n- Target Roles: Python Developer, Generative AI Developer, Software Engineer\n- Human Review Status: verified_open_source\n\n## Candidate Prompt\n`average([1, 2])` should return `1.5` but returns `1`. Which line is wrong?\n\n## Internal Assessment Context (DO NOT EXPOSE TO CANDIDATE)\n### Reference Answer\nCode:\ndef average(nums):\n    return sum(nums) // len(nums)\n\nprint(average([1, 2]))  # prints 1, want 1.5\n\nExplanation: `//` is floor division, which discards the fractional part and yields an `int`. Use true division `/` for a float average: `return sum(nums) / len(nums)`.\n\n### Expected Concepts\n- numeric-model\n\n### Follow-Up Hints\n- None specified\n\n## Source & Attribution\n- Source Name: CodePrep Open Interview Questions\n- Source URL: https://github.com/codeprepdev/codeprep-questions\n- License: CC-BY-4.0\n- Attribution: CodePrep — https://codeprep.dev",
+    "title": "[python/python] `average([1, 2])` should return `1.5` but returns `1`. Which line is wrong?\n\n```",
+    "content": "# INTERVIEW QUESTION: q_cp_2e1390aad1c0\n\n## Classification & Metadata\n- Question ID: q_cp_2e1390aad1c0\n- Technical Domain: python\n- Skill: python\n- Difficulty: easy\n- Question Type: find_the_bug\n- Target Roles: Python Developer, Generative AI Developer, Software Engineer\n- Human Review Status: verified_open_source\n\n## Candidate Prompt\n`average([1, 2])` should return `1.5` but returns `1`. Which line is wrong?\n\n```\ndef average(nums):\n    return sum(nums) // len(nums)\n\nprint(average([1, 2]))  # prints 1, want 1.5\n```\n\n## Internal Assessment Context (DO NOT EXPOSE TO CANDIDATE)\n### Reference Answer\nCode:\ndef average(nums):\n    return sum(nums) // len(nums)\n\nprint(average([1, 2]))  # prints 1, want 1.5\n\nExplanation: `//` is floor division, which discards the fractional part and yields an `int`. Use true division `/` for a float average: `return sum(nums) / len(nums)`.\n\n### Expected Concepts\n- numeric-model\n\n### Follow-Up Hints\n- None specified\n\n## Source & Attribution\n- Source Name: CodePrep Open Interview Questions\n- Source URL: https://github.com/codeprepdev/codeprep-questions\n- License: CC-BY-4.0\n- Attribution: CodePrep — https://codeprep.dev",
     "domain": "python",
     "skill": "python",
     "difficulty": "easy",
@@ -235,7 +235,7 @@
     "review_status": "verified_open_source",
     "visibility": "internal_assessment_only",
     "contains_reference_answer": true,
-    "content_hash": "f009bac201f79bc4093be66b67a3ba30addec9ccf1fabd5f79c7ac6567497952",
+    "content_hash": "3fa52ba0bba14dcd508202f8a887e7ae7d0993d98bea029ee55a6e11a3a39e49",
     "schema_version": "1.0.0"
   },
   {
@@ -268,8 +268,8 @@
     "document_id": "doc_q_cp_35777ae7f207",
     "document_type": "question_document",
     "source_record_id": "q_cp_35777ae7f207",
-    "title": "[python/python] What does this print?",
-    "content": "# INTERVIEW QUESTION: q_cp_35777ae7f207\n\n## Classification & Metadata\n- Question ID: q_cp_35777ae7f207\n- Technical Domain: python\n- Skill: python\n- Difficulty: hard\n- Question Type: code_output\n- Target Roles: Python Developer, Generative AI Developer, Software Engineer\n- Human Review Status: verified_open_source\n\n## Candidate Prompt\nWhat does this print?\n\n## Internal Assessment Context (DO NOT EXPOSE TO CANDIDATE)\n### Reference Answer\nCode:\nfuncs = [lambda: i for i in range(3)]\nprint([f() for f in funcs])\n\nExplanation: Each lambda closes over the *variable* `i`, not its value at creation time (late binding). By the time the lambdas are called, the comprehension has finished and `i` holds its final value `2`, so all three return `2`. To capture the per-iteration value, bind it as a default argument: `lambda i=i: i`.\n\n### Expected Concepts\n- legb-scope\n- comprehensions\n\n### Follow-Up Hints\n- None specified\n\n## Source & Attribution\n- Source Name: CodePrep Open Interview Questions\n- Source URL: https://github.com/codeprepdev/codeprep-questions\n- License: CC-BY-4.0\n- Attribution: CodePrep — https://codeprep.dev",
+    "title": "[python/python] What does this print?\n\n```\nfuncs = [lambda: i for i in range(3)]\nprint([f() for",
+    "content": "# INTERVIEW QUESTION: q_cp_35777ae7f207\n\n## Classification & Metadata\n- Question ID: q_cp_35777ae7f207\n- Technical Domain: python\n- Skill: python\n- Difficulty: hard\n- Question Type: code_output\n- Target Roles: Python Developer, Generative AI Developer, Software Engineer\n- Human Review Status: verified_open_source\n\n## Candidate Prompt\nWhat does this print?\n\n```\nfuncs = [lambda: i for i in range(3)]\nprint([f() for f in funcs])\n```\n\n## Internal Assessment Context (DO NOT EXPOSE TO CANDIDATE)\n### Reference Answer\nCode:\nfuncs = [lambda: i for i in range(3)]\nprint([f() for f in funcs])\n\nExplanation: Each lambda closes over the *variable* `i`, not its value at creation time (late binding). By the time the lambdas are called, the comprehension has finished and `i` holds its final value `2`, so all three return `2`. To capture the per-iteration value, bind it as a default argument: `lambda i=i: i`.\n\n### Expected Concepts\n- legb-scope\n- comprehensions\n\n### Follow-Up Hints\n- None specified\n\n## Source & Attribution\n- Source Name: CodePrep Open Interview Questions\n- Source URL: https://github.com/codeprepdev/codeprep-questions\n- License: CC-BY-4.0\n- Attribution: CodePrep — https://codeprep.dev",
     "domain": "python",
     "skill": "python",
     "difficulty": "hard",
@@ -288,7 +288,7 @@
     "review_status": "verified_open_source",
     "visibility": "internal_assessment_only",
     "contains_reference_answer": true,
-    "content_hash": "248772533b4c30e186fc0f1ec7f1d2a61928f3252430164b6d1562c15df58e86",
+    "content_hash": "c4348bd81805e1bbdd3c6c1fabfb98c7b52484736eee5038daf49d57bc6cfd8b",
     "schema_version": "1.0.0"
   },
   {
@@ -456,7 +456,7 @@
     "document_type": "question_document",
     "source_record_id": "q_cp_6742ae3e3f51",
     "title": "[rest_apis_fastapi/rest_apis] This Express handler creates a new user. From an HTTP-semantics standpoint, what",
-    "content": "# INTERVIEW QUESTION: q_cp_6742ae3e3f51\n\n## Classification & Metadata\n- Question ID: q_cp_6742ae3e3f51\n- Technical Domain: rest_apis_fastapi\n- Skill: rest_apis\n- Difficulty: easy\n- Question Type: find_the_bug\n- Target Roles: Python Developer, Full Stack Developer, Software Engineer\n- Human Review Status: verified_open_source\n\n## Candidate Prompt\nThis Express handler creates a new user. From an HTTP-semantics standpoint, what is wrong with the response?\n\n## Internal Assessment Context (DO NOT EXPOSE TO CANDIDATE)\n### Reference Answer\nCode:\napp.post(\"/users\", async (req, res) => {\n  const user = await db.users.create(req.body);\n  res.status(200).json(user);\n});\n\nExplanation: When a request creates a new resource the correct status is `201 Created`, and best practice is to include a `Location` header (e.g. `/users/{id}`) pointing at it (RFC 9110 §15.3.2). `POST` is a perfectly valid way to create a subordinate resource, returning the representation in the body is fine, and `204` would be wrong because there is a body to send.\n\n### Expected Concepts\n- status-codes\n\n### Follow-Up Hints\n- None specified\n\n## Source & Attribution\n- Source Name: CodePrep Open Interview Questions\n- Source URL: https://github.com/codeprepdev/codeprep-questions\n- License: CC-BY-4.0\n- Attribution: CodePrep — https://codeprep.dev",
+    "content": "# INTERVIEW QUESTION: q_cp_6742ae3e3f51\n\n## Classification & Metadata\n- Question ID: q_cp_6742ae3e3f51\n- Technical Domain: rest_apis_fastapi\n- Skill: rest_apis\n- Difficulty: easy\n- Question Type: find_the_bug\n- Target Roles: Python Developer, Full Stack Developer, Software Engineer\n- Human Review Status: verified_open_source\n\n## Candidate Prompt\nThis Express handler creates a new user. From an HTTP-semantics standpoint, what is wrong with the response?\n\n```\napp.post(\"/users\", async (req, res) => {\n  const user = await db.users.create(req.body);\n  res.status(200).json(user);\n});\n```\n\n## Internal Assessment Context (DO NOT EXPOSE TO CANDIDATE)\n### Reference Answer\nCode:\napp.post(\"/users\", async (req, res) => {\n  const user = await db.users.create(req.body);\n  res.status(200).json(user);\n});\n\nExplanation: When a request creates a new resource the correct status is `201 Created`, and best practice is to include a `Location` header (e.g. `/users/{id}`) pointing at it (RFC 9110 §15.3.2). `POST` is a perfectly valid way to create a subordinate resource, returning the representation in the body is fine, and `204` would be wrong because there is a body to send.\n\n### Expected Concepts\n- status-codes\n\n### Follow-Up Hints\n- None specified\n\n## Source & Attribution\n- Source Name: CodePrep Open Interview Questions\n- Source URL: https://github.com/codeprepdev/codeprep-questions\n- License: CC-BY-4.0\n- Attribution: CodePrep — https://codeprep.dev",
     "domain": "rest_apis_fastapi",
     "skill": "rest_apis",
     "difficulty": "easy",
@@ -475,7 +475,7 @@
     "review_status": "verified_open_source",
     "visibility": "internal_assessment_only",
     "contains_reference_answer": true,
-    "content_hash": "b04b7965c398b4bbd3470fcdefff43dcb0ee31ab85e1a6bacad83b817913d445",
+    "content_hash": "77e071d0dc66c99ff7ff3e83a666235b9ac6a6f3615ff4b70666c54c9e1a00bd",
     "schema_version": "1.0.0"
   },
   {
@@ -589,8 +589,8 @@
     "document_id": "doc_q_cp_7efc75b4d7f1",
     "document_type": "question_document",
     "source_record_id": "q_cp_7efc75b4d7f1",
-    "title": "[rest_apis_fastapi/rest_apis] A `500 Internal Server Error` status code indicates a problem on the client side",
-    "content": "# INTERVIEW QUESTION: q_cp_7efc75b4d7f1\n\n## Classification & Metadata\n- Question ID: q_cp_7efc75b4d7f1\n- Technical Domain: rest_apis_fastapi\n- Skill: rest_apis\n- Difficulty: easy\n- Question Type: true_false\n- Target Roles: Python Developer, Full Stack Developer, Software Engineer\n- Human Review Status: verified_open_source\n\n## Candidate Prompt\nA `500 Internal Server Error` status code indicates a problem on the client side.\n\n## Internal Assessment Context (DO NOT EXPOSE TO CANDIDATE)\n### Reference Answer\n{\"value\": false}\n\nExplanation: `5xx` codes are server errors — the server failed to fulfil an apparently valid request (RFC 9110 §15.6). Client-side mistakes are reported with `4xx` codes such as `400`, `401`, `403`, and `404`.\n\n### Expected Concepts\n- status-codes\n\n### Follow-Up Hints\n- None specified\n\n## Source & Attribution\n- Source Name: CodePrep Open Interview Questions\n- Source URL: https://github.com/codeprepdev/codeprep-questions\n- License: CC-BY-4.0\n- Attribution: CodePrep — https://codeprep.dev",
+    "title": "[rest_apis_fastapi/rest_apis] What does an HTTP `500 Internal Server Error` status code indicate, and how does",
+    "content": "# INTERVIEW QUESTION: q_cp_7efc75b4d7f1\n\n## Classification & Metadata\n- Question ID: q_cp_7efc75b4d7f1\n- Technical Domain: rest_apis_fastapi\n- Skill: rest_apis\n- Difficulty: easy\n- Question Type: true_false\n- Target Roles: Python Developer, Full Stack Developer, Software Engineer\n- Human Review Status: verified_open_source\n\n## Candidate Prompt\nWhat does an HTTP `500 Internal Server Error` status code indicate, and how does it differ from `4xx` status codes?\n\n## Internal Assessment Context (DO NOT EXPOSE TO CANDIDATE)\n### Reference Answer\nExplanation: `5xx` codes are server errors — the server failed to fulfil an apparently valid request (RFC 9110 §15.6). Client-side mistakes are reported with `4xx` codes such as `400`, `401`, `403`, and `404`.\n\n### Expected Concepts\n- status-codes\n\n### Follow-Up Hints\n- None specified\n\n## Source & Attribution\n- Source Name: CodePrep Open Interview Questions\n- Source URL: https://github.com/codeprepdev/codeprep-questions\n- License: CC-BY-4.0\n- Attribution: CodePrep — https://codeprep.dev",
     "domain": "rest_apis_fastapi",
     "skill": "rest_apis",
     "difficulty": "easy",
@@ -609,15 +609,15 @@
     "review_status": "verified_open_source",
     "visibility": "internal_assessment_only",
     "contains_reference_answer": true,
-    "content_hash": "c254095b3f51e6f6cf1aeeb28ec1a2931451070fd67ba1a927dd3d991f69ab50",
+    "content_hash": "2dcae8abf1989656817f3eaff4435ed7c2041d64ce71aabdcbb874e8b1b5dbc5",
     "schema_version": "1.0.0"
   },
   {
     "document_id": "doc_q_cp_83250af16317",
     "document_type": "question_document",
     "source_record_id": "q_cp_83250af16317",
-    "title": "[python/python] What does this print, one value per line?",
-    "content": "# INTERVIEW QUESTION: q_cp_83250af16317\n\n## Classification & Metadata\n- Question ID: q_cp_83250af16317\n- Technical Domain: python\n- Skill: python\n- Difficulty: hard\n- Question Type: code_output\n- Target Roles: Python Developer, Generative AI Developer, Software Engineer\n- Human Review Status: verified_open_source\n\n## Candidate Prompt\nWhat does this print, one value per line?\n\n## Internal Assessment Context (DO NOT EXPOSE TO CANDIDATE)\n### Reference Answer\nCode:\ndef f():\n    try:\n        print(\"try\")\n        return \"result\"\n    except Exception:\n        print(\"except\")\n    else:\n        print(\"else\")\n    finally:\n        print(\"finally\")\n\nprint(f())\n\nExplanation: The `try` block prints `try` and hits `return`. The `else` clause runs only when the `try` block completes *without* returning or raising, so the `return` skips it entirely. `finally` always runs before the function actually exits, printing `finally`, and then the pending return value `\"result\"` is delivered.\n\n### Expected Concepts\n- try-except-else-finally\n- exceptions\n\n### Follow-Up Hints\n- None specified\n\n## Source & Attribution\n- Source Name: CodePrep Open Interview Questions\n- Source URL: https://github.com/codeprepdev/codeprep-questions\n- License: CC-BY-4.0\n- Attribution: CodePrep — https://codeprep.dev",
+    "title": "[python/python] What does this print, one value per line?\n\n```\ndef f():\n    try:\n        print(\"",
+    "content": "# INTERVIEW QUESTION: q_cp_83250af16317\n\n## Classification & Metadata\n- Question ID: q_cp_83250af16317\n- Technical Domain: python\n- Skill: python\n- Difficulty: hard\n- Question Type: code_output\n- Target Roles: Python Developer, Generative AI Developer, Software Engineer\n- Human Review Status: verified_open_source\n\n## Candidate Prompt\nWhat does this print, one value per line?\n\n```\ndef f():\n    try:\n        print(\"try\")\n        return \"result\"\n    except Exception:\n        print(\"except\")\n    else:\n        print(\"else\")\n    finally:\n        print(\"finally\")\n\nprint(f())\n```\n\n## Internal Assessment Context (DO NOT EXPOSE TO CANDIDATE)\n### Reference Answer\nCode:\ndef f():\n    try:\n        print(\"try\")\n        return \"result\"\n    except Exception:\n        print(\"except\")\n    else:\n        print(\"else\")\n    finally:\n        print(\"finally\")\n\nprint(f())\n\nExplanation: The `try` block prints `try` and hits `return`. The `else` clause runs only when the `try` block completes *without* returning or raising, so the `return` skips it entirely. `finally` always runs before the function actually exits, printing `finally`, and then the pending return value `\"result\"` is delivered.\n\n### Expected Concepts\n- try-except-else-finally\n- exceptions\n\n### Follow-Up Hints\n- None specified\n\n## Source & Attribution\n- Source Name: CodePrep Open Interview Questions\n- Source URL: https://github.com/codeprepdev/codeprep-questions\n- License: CC-BY-4.0\n- Attribution: CodePrep — https://codeprep.dev",
     "domain": "python",
     "skill": "python",
     "difficulty": "hard",
@@ -636,7 +636,7 @@
     "review_status": "verified_open_source",
     "visibility": "internal_assessment_only",
     "contains_reference_answer": true,
-    "content_hash": "7467c413668a5ea35bcebdc018400a3924cb3c72b1ff259475a9edf82b02e5b1",
+    "content_hash": "43186b5f5779533a0c1b232bfaf051e47c555fb8afe200e28edf947a74a666ec",
     "schema_version": "1.0.0"
   },
   {
@@ -723,7 +723,7 @@
     "document_type": "question_document",
     "source_record_id": "q_cp_b49ea84e9162",
     "title": "[rest_apis_fastapi/rest_apis] These routes are meant to follow RESTful resource-design conventions. Which line",
-    "content": "# INTERVIEW QUESTION: q_cp_b49ea84e9162\n\n## Classification & Metadata\n- Question ID: q_cp_b49ea84e9162\n- Technical Domain: rest_apis_fastapi\n- Skill: rest_apis\n- Difficulty: medium\n- Question Type: find_the_bug\n- Target Roles: Python Developer, Full Stack Developer, Software Engineer\n- Human Review Status: verified_open_source\n\n## Candidate Prompt\nThese routes are meant to follow RESTful resource-design conventions. Which line breaks them?\n\n## Internal Assessment Context (DO NOT EXPOSE TO CANDIDATE)\n### Reference Answer\nCode:\nrouter.get(\"/users\", listUsers);\nrouter.get(\"/users/:id\", getUser);\nrouter.post(\"/createUser\", createUser);\nrouter.delete(\"/users/:id\", deleteUser);\n\nExplanation: REST URLs should name *resources* (nouns), with the HTTP method supplying the verb. `POST /createUser` puts the action in the URL; it should be `POST /users` — the `POST` already conveys \"create\", and the collection resource is `/users`. The other three correctly use the noun `/users` with `GET`/`DELETE` carrying the intent.\n\n### Expected Concepts\n- resource-design\n\n### Follow-Up Hints\n- None specified\n\n## Source & Attribution\n- Source Name: CodePrep Open Interview Questions\n- Source URL: https://github.com/codeprepdev/codeprep-questions\n- License: CC-BY-4.0\n- Attribution: CodePrep — https://codeprep.dev",
+    "content": "# INTERVIEW QUESTION: q_cp_b49ea84e9162\n\n## Classification & Metadata\n- Question ID: q_cp_b49ea84e9162\n- Technical Domain: rest_apis_fastapi\n- Skill: rest_apis\n- Difficulty: medium\n- Question Type: find_the_bug\n- Target Roles: Python Developer, Full Stack Developer, Software Engineer\n- Human Review Status: verified_open_source\n\n## Candidate Prompt\nThese routes are meant to follow RESTful resource-design conventions. Which line breaks them?\n\n```\nrouter.get(\"/users\", listUsers);\nrouter.get(\"/users/:id\", getUser);\nrouter.post(\"/createUser\", createUser);\nrouter.delete(\"/users/:id\", deleteUser);\n```\n\n## Internal Assessment Context (DO NOT EXPOSE TO CANDIDATE)\n### Reference Answer\nCode:\nrouter.get(\"/users\", listUsers);\nrouter.get(\"/users/:id\", getUser);\nrouter.post(\"/createUser\", createUser);\nrouter.delete(\"/users/:id\", deleteUser);\n\nExplanation: REST URLs should name *resources* (nouns), with the HTTP method supplying the verb. `POST /createUser` puts the action in the URL; it should be `POST /users` — the `POST` already conveys \"create\", and the collection resource is `/users`. The other three correctly use the noun `/users` with `GET`/`DELETE` carrying the intent.\n\n### Expected Concepts\n- resource-design\n\n### Follow-Up Hints\n- None specified\n\n## Source & Attribution\n- Source Name: CodePrep Open Interview Questions\n- Source URL: https://github.com/codeprepdev/codeprep-questions\n- License: CC-BY-4.0\n- Attribution: CodePrep — https://codeprep.dev",
     "domain": "rest_apis_fastapi",
     "skill": "rest_apis",
     "difficulty": "medium",
@@ -742,7 +742,7 @@
     "review_status": "verified_open_source",
     "visibility": "internal_assessment_only",
     "contains_reference_answer": true,
-    "content_hash": "3fb60134f73c669518bf3c4e4288ce6cd46ec3085b191adb3914aeddf9b4fb91",
+    "content_hash": "da73c31b1b8c77f8678eefdfd02e69ca8140e0a6f9887a2b6f97abf59f9f8680",
     "schema_version": "1.0.0"
   },
   {
@@ -776,8 +776,8 @@
     "document_id": "doc_q_cp_c474d391e1e6",
     "document_type": "question_document",
     "source_record_id": "q_cp_c474d391e1e6",
-    "title": "[rest_apis_fastapi/rest_apis] A `GET` request is intended to retrieve data without changing server state.",
-    "content": "# INTERVIEW QUESTION: q_cp_c474d391e1e6\n\n## Classification & Metadata\n- Question ID: q_cp_c474d391e1e6\n- Technical Domain: rest_apis_fastapi\n- Skill: rest_apis\n- Difficulty: easy\n- Question Type: true_false\n- Target Roles: Python Developer, Full Stack Developer, Software Engineer\n- Human Review Status: verified_open_source\n\n## Candidate Prompt\nA `GET` request is intended to retrieve data without changing server state.\n\n## Internal Assessment Context (DO NOT EXPOSE TO CANDIDATE)\n### Reference Answer\n{\"value\": true}\n\nExplanation: `GET` is a safe method: it is meant to be read-only with no intended side effects (RFC 9110 §9.3.1). This is why intermediaries are free to cache, prefetch, and retry `GET` requests — behaviour that would be unsafe for `POST`.\n\n### Expected Concepts\n- http-methods\n\n### Follow-Up Hints\n- None specified\n\n## Source & Attribution\n- Source Name: CodePrep Open Interview Questions\n- Source URL: https://github.com/codeprepdev/codeprep-questions\n- License: CC-BY-4.0\n- Attribution: CodePrep — https://codeprep.dev",
+    "title": "[rest_apis_fastapi/rest_apis] What are the safety and idempotency guarantees of an HTTP `GET` request, and how",
+    "content": "# INTERVIEW QUESTION: q_cp_c474d391e1e6\n\n## Classification & Metadata\n- Question ID: q_cp_c474d391e1e6\n- Technical Domain: rest_apis_fastapi\n- Skill: rest_apis\n- Difficulty: easy\n- Question Type: true_false\n- Target Roles: Python Developer, Full Stack Developer, Software Engineer\n- Human Review Status: verified_open_source\n\n## Candidate Prompt\nWhat are the safety and idempotency guarantees of an HTTP `GET` request, and how do they affect caching and retries?\n\n## Internal Assessment Context (DO NOT EXPOSE TO CANDIDATE)\n### Reference Answer\nExplanation: `GET` is a safe method: it is meant to be read-only with no intended side effects (RFC 9110 §9.3.1). This is why intermediaries are free to cache, prefetch, and retry `GET` requests — behaviour that would be unsafe for `POST`.\n\n### Expected Concepts\n- http-methods\n\n### Follow-Up Hints\n- None specified\n\n## Source & Attribution\n- Source Name: CodePrep Open Interview Questions\n- Source URL: https://github.com/codeprepdev/codeprep-questions\n- License: CC-BY-4.0\n- Attribution: CodePrep — https://codeprep.dev",
     "domain": "rest_apis_fastapi",
     "skill": "rest_apis",
     "difficulty": "easy",
@@ -796,7 +796,7 @@
     "review_status": "verified_open_source",
     "visibility": "internal_assessment_only",
     "contains_reference_answer": true,
-    "content_hash": "558a73d7fee1723d8ed768c2ab9643b3a0b2619be977d455d5deac8c409fb151",
+    "content_hash": "e32a4eba01a12f9176cda225ca0946008c16e61f9b177598c79c5f749582ce80",
     "schema_version": "1.0.0"
   },
   {
@@ -804,7 +804,7 @@
     "document_type": "question_document",
     "source_record_id": "q_cp_ca1707c757f3",
     "title": "[generative_ai/generative_ai] At `temperature = 0` a model decodes greedily — it always emits the highest-prob",
-    "content": "# INTERVIEW QUESTION: q_cp_ca1707c757f3\n\n## Classification & Metadata\n- Question ID: q_cp_ca1707c757f3\n- Technical Domain: generative_ai\n- Skill: generative_ai\n- Difficulty: easy\n- Question Type: code_output\n- Target Roles: Generative AI Developer, Software Engineer\n- Human Review Status: verified_open_source\n\n## Candidate Prompt\nAt `temperature = 0` a model decodes greedily — it always emits the highest-probability token. This simulates that single step over a tiny set of next-token logits. What does it print?\n\n## Internal Assessment Context (DO NOT EXPOSE TO CANDIDATE)\n### Reference Answer\nCode:\nconst logits = { cat: 2.1, dog: 0.7, bird: 1.4 };\n\nconst next = Object.entries(logits).reduce((best, cur) =>\n  cur[1] > best[1] ? cur : best\n)[0];\n\nconsole.log(next);\n\nExplanation: Greedy decoding (the effective behaviour at `temperature = 0`) takes the `argmax` over the logits, ignoring the rest of the distribution. The largest score is `2.1` for `cat`, so that token is chosen. This is why `temperature = 0` makes a model approximately deterministic for a fixed prompt and model version — it removes the sampling step. It is not a true RNG seed though: ties, hardware/kernel non-determinism, and provider-side changes can still cause drift.\n\n### Expected Concepts\n- sampling-temperature\n\n### Follow-Up Hints\n- None specified\n\n## Source & Attribution\n- Source Name: CodePrep Open Interview Questions\n- Source URL: https://github.com/codeprepdev/codeprep-questions\n- License: CC-BY-4.0\n- Attribution: CodePrep — https://codeprep.dev",
+    "content": "# INTERVIEW QUESTION: q_cp_ca1707c757f3\n\n## Classification & Metadata\n- Question ID: q_cp_ca1707c757f3\n- Technical Domain: generative_ai\n- Skill: generative_ai\n- Difficulty: easy\n- Question Type: code_output\n- Target Roles: Generative AI Developer, Software Engineer\n- Human Review Status: verified_open_source\n\n## Candidate Prompt\nAt `temperature = 0` a model decodes greedily — it always emits the highest-probability token. This simulates that single step over a tiny set of next-token logits. What does it print?\n\n```\nconst logits = { cat: 2.1, dog: 0.7, bird: 1.4 };\n\nconst next = Object.entries(logits).reduce((best, cur) =>\n  cur[1] > best[1] ? cur : best\n)[0];\n\nconsole.log(next);\n```\n\n## Internal Assessment Context (DO NOT EXPOSE TO CANDIDATE)\n### Reference Answer\nCode:\nconst logits = { cat: 2.1, dog: 0.7, bird: 1.4 };\n\nconst next = Object.entries(logits).reduce((best, cur) =>\n  cur[1] > best[1] ? cur : best\n)[0];\n\nconsole.log(next);\n\nExplanation: Greedy decoding (the effective behaviour at `temperature = 0`) takes the `argmax` over the logits, ignoring the rest of the distribution. The largest score is `2.1` for `cat`, so that token is chosen. This is why `temperature = 0` makes a model approximately deterministic for a fixed prompt and model version — it removes the sampling step. It is not a true RNG seed though: ties, hardware/kernel non-determinism, and provider-side changes can still cause drift.\n\n### Expected Concepts\n- sampling-temperature\n\n### Follow-Up Hints\n- None specified\n\n## Source & Attribution\n- Source Name: CodePrep Open Interview Questions\n- Source URL: https://github.com/codeprepdev/codeprep-questions\n- License: CC-BY-4.0\n- Attribution: CodePrep — https://codeprep.dev",
     "domain": "generative_ai",
     "skill": "generative_ai",
     "difficulty": "easy",
@@ -822,7 +822,7 @@
     "review_status": "verified_open_source",
     "visibility": "internal_assessment_only",
     "contains_reference_answer": true,
-    "content_hash": "b639a7fd02099581e088b070f6b5f24578b8dddb9dac1a4c1dce73baa6d188c6",
+    "content_hash": "eb11e9e21852684aed712c375e945e1295e1390ab5f9e6590eadf0a9b03183e5",
     "schema_version": "1.0.0"
   },
   {
@@ -830,7 +830,7 @@
     "document_type": "question_document",
     "source_record_id": "q_cp_cdc58754ce89",
     "title": "[generative_ai/generative_ai] A common back-of-the-envelope rule for English text is roughly 4 characters per",
-    "content": "# INTERVIEW QUESTION: q_cp_cdc58754ce89\n\n## Classification & Metadata\n- Question ID: q_cp_cdc58754ce89\n- Technical Domain: generative_ai\n- Skill: generative_ai\n- Difficulty: easy\n- Question Type: code_output\n- Target Roles: Generative AI Developer, Software Engineer\n- Human Review Status: verified_open_source\n\n## Candidate Prompt\nA common back-of-the-envelope rule for English text is roughly 4 characters per token. This estimates the token count of a string using that heuristic. What does it print?\n\n## Internal Assessment Context (DO NOT EXPOSE TO CANDIDATE)\n### Reference Answer\nCode:\nimport math\n\ntext = \"The quick brown fox jumps over the lazy dog today\"\nestimate = math.ceil(len(text) / 4)\nprint(estimate)\n\nExplanation: The string is 49 characters; `ceil(49 / 4) = ceil(12.25) = 13`. The `~4 chars/token` rule is a quick estimate for budgeting context windows and cost, not an exact count — real tokenizers (BPE) split on sub-word units, so whitespace, punctuation, code, and non-English text all change the ratio. For anything that must be exact (e.g. enforcing a hard context limit) you should call the model's real tokenizer rather than rely on this heuristic.\n\n### Expected Concepts\n- tokens-context\n- latency-cost\n\n### Follow-Up Hints\n- None specified\n\n## Source & Attribution\n- Source Name: CodePrep Open Interview Questions\n- Source URL: https://github.com/codeprepdev/codeprep-questions\n- License: CC-BY-4.0\n- Attribution: CodePrep — https://codeprep.dev",
+    "content": "# INTERVIEW QUESTION: q_cp_cdc58754ce89\n\n## Classification & Metadata\n- Question ID: q_cp_cdc58754ce89\n- Technical Domain: generative_ai\n- Skill: generative_ai\n- Difficulty: easy\n- Question Type: code_output\n- Target Roles: Generative AI Developer, Software Engineer\n- Human Review Status: verified_open_source\n\n## Candidate Prompt\nA common back-of-the-envelope rule for English text is roughly 4 characters per token. This estimates the token count of a string using that heuristic. What does it print?\n\n```\nimport math\n\ntext = \"The quick brown fox jumps over the lazy dog today\"\nestimate = math.ceil(len(text) / 4)\nprint(estimate)\n```\n\n## Internal Assessment Context (DO NOT EXPOSE TO CANDIDATE)\n### Reference Answer\nCode:\nimport math\n\ntext = \"The quick brown fox jumps over the lazy dog today\"\nestimate = math.ceil(len(text) / 4)\nprint(estimate)\n\nExplanation: The string is 49 characters; `ceil(49 / 4) = ceil(12.25) = 13`. The `~4 chars/token` rule is a quick estimate for budgeting context windows and cost, not an exact count — real tokenizers (BPE) split on sub-word units, so whitespace, punctuation, code, and non-English text all change the ratio. For anything that must be exact (e.g. enforcing a hard context limit) you should call the model's real tokenizer rather than rely on this heuristic.\n\n### Expected Concepts\n- tokens-context\n- latency-cost\n\n### Follow-Up Hints\n- None specified\n\n## Source & Attribution\n- Source Name: CodePrep Open Interview Questions\n- Source URL: https://github.com/codeprepdev/codeprep-questions\n- License: CC-BY-4.0\n- Attribution: CodePrep — https://codeprep.dev",
     "domain": "generative_ai",
     "skill": "generative_ai",
     "difficulty": "easy",
@@ -848,7 +848,7 @@
     "review_status": "verified_open_source",
     "visibility": "internal_assessment_only",
     "contains_reference_answer": true,
-    "content_hash": "b6001fced7761ab7607e523d575be9368c25f966970a07204131d8f9a3801ad2",
+    "content_hash": "c54612fe09a7ec95160cae4f064f777acbf7ba0912bacbdb79b287d27cc05e2b",
     "schema_version": "1.0.0"
   },
   {
@@ -988,7 +988,7 @@
     "document_type": "question_document",
     "source_record_id": "q_cp_e200cc204942",
     "title": "[sql_postgresql/sql] This pseudocode renders a list of posts with their author names but is slow on l",
-    "content": "# INTERVIEW QUESTION: q_cp_e200cc204942\n\n## Classification & Metadata\n- Question ID: q_cp_e200cc204942\n- Technical Domain: sql_postgresql\n- Skill: sql\n- Difficulty: medium\n- Question Type: find_the_bug\n- Target Roles: Python Developer, Full Stack Developer, Software Engineer\n- Human Review Status: verified_open_source\n\n## Candidate Prompt\nThis pseudocode renders a list of posts with their author names but is slow on large lists. What is the performance bug?\n\n## Internal Assessment Context (DO NOT EXPOSE TO CANDIDATE)\n### Reference Answer\nCode:\nposts = db.query(\"SELECT id, author_id, title FROM posts\")\nfor post in posts:\n    author = db.query(\n        \"SELECT name FROM authors WHERE id = ?\", post.author_id)\n    render(post.title, author.name)\n\nExplanation: This is the N+1 query problem: one query loads N posts, then the loop fires one additional query per post to fetch its author — N+1 round trips total. Replace it with a single `JOIN` (or a batched `WHERE id IN (...)` over the collected author ids) so the database returns posts and author names in one round trip.\n\n### Expected Concepts\n- n-plus-one\n\n### Follow-Up Hints\n- None specified\n\n## Source & Attribution\n- Source Name: CodePrep Open Interview Questions\n- Source URL: https://github.com/codeprepdev/codeprep-questions\n- License: CC-BY-4.0\n- Attribution: CodePrep — https://codeprep.dev",
+    "content": "# INTERVIEW QUESTION: q_cp_e200cc204942\n\n## Classification & Metadata\n- Question ID: q_cp_e200cc204942\n- Technical Domain: sql_postgresql\n- Skill: sql\n- Difficulty: medium\n- Question Type: find_the_bug\n- Target Roles: Python Developer, Full Stack Developer, Software Engineer\n- Human Review Status: verified_open_source\n\n## Candidate Prompt\nThis pseudocode renders a list of posts with their author names but is slow on large lists. What is the performance bug?\n\n```\nposts = db.query(\"SELECT id, author_id, title FROM posts\")\nfor post in posts:\n    author = db.query(\n        \"SELECT name FROM authors WHERE id = ?\", post.author_id)\n    render(post.title, author.name)\n```\n\n## Internal Assessment Context (DO NOT EXPOSE TO CANDIDATE)\n### Reference Answer\nCode:\nposts = db.query(\"SELECT id, author_id, title FROM posts\")\nfor post in posts:\n    author = db.query(\n        \"SELECT name FROM authors WHERE id = ?\", post.author_id)\n    render(post.title, author.name)\n\nExplanation: This is the N+1 query problem: one query loads N posts, then the loop fires one additional query per post to fetch its author — N+1 round trips total. Replace it with a single `JOIN` (or a batched `WHERE id IN (...)` over the collected author ids) so the database returns posts and author names in one round trip.\n\n### Expected Concepts\n- n-plus-one\n\n### Follow-Up Hints\n- None specified\n\n## Source & Attribution\n- Source Name: CodePrep Open Interview Questions\n- Source URL: https://github.com/codeprepdev/codeprep-questions\n- License: CC-BY-4.0\n- Attribution: CodePrep — https://codeprep.dev",
     "domain": "sql_postgresql",
     "skill": "sql",
     "difficulty": "medium",
@@ -1007,7 +1007,7 @@
     "review_status": "verified_open_source",
     "visibility": "internal_assessment_only",
     "contains_reference_answer": true,
-    "content_hash": "d2b24bb1aacfdc3182eef47ada65a5873601713f282d0eb2f8ad86875f7db640",
+    "content_hash": "422eb8e1c3c278b438e9000306d9ff129e69b4c3973d15afd09fd78bf8a6a3a1",
     "schema_version": "1.0.0"
   },
   {
@@ -1203,7 +1203,7 @@
     "document_type": "question_document",
     "source_record_id": "q_cp_fc61860ecf20",
     "title": "[python/python] This word-counter raises `KeyError: 'a'` on the very first word. What is the fix",
-    "content": "# INTERVIEW QUESTION: q_cp_fc61860ecf20\n\n## Classification & Metadata\n- Question ID: q_cp_fc61860ecf20\n- Technical Domain: python\n- Skill: python\n- Difficulty: medium\n- Question Type: find_the_bug\n- Target Roles: Python Developer, Generative AI Developer, Software Engineer\n- Human Review Status: verified_open_source\n\n## Candidate Prompt\nThis word-counter raises `KeyError: 'a'` on the very first word. What is the fix?\n\n## Internal Assessment Context (DO NOT EXPOSE TO CANDIDATE)\n### Reference Answer\nCode:\ndef counts(words):\n    d = {}\n    for w in words:\n        d[w] += 1\n    return d\n\nprint(counts(['a', 'a', 'b']))\n\nExplanation: `d[w] += 1` expands to `d[w] = d[w] + 1`, which reads `d[w]` before it exists and raises `KeyError`. Use `d.get(w, 0) + 1`, a `defaultdict(int)`, or `collections.Counter`.\n\n### Expected Concepts\n- dict-set\n- collections\n\n### Follow-Up Hints\n- None specified\n\n## Source & Attribution\n- Source Name: CodePrep Open Interview Questions\n- Source URL: https://github.com/codeprepdev/codeprep-questions\n- License: CC-BY-4.0\n- Attribution: CodePrep — https://codeprep.dev",
+    "content": "# INTERVIEW QUESTION: q_cp_fc61860ecf20\n\n## Classification & Metadata\n- Question ID: q_cp_fc61860ecf20\n- Technical Domain: python\n- Skill: python\n- Difficulty: medium\n- Question Type: find_the_bug\n- Target Roles: Python Developer, Generative AI Developer, Software Engineer\n- Human Review Status: verified_open_source\n\n## Candidate Prompt\nThis word-counter raises `KeyError: 'a'` on the very first word. What is the fix?\n\n```\ndef counts(words):\n    d = {}\n    for w in words:\n        d[w] += 1\n    return d\n\nprint(counts(['a', 'a', 'b']))\n```\n\n## Internal Assessment Context (DO NOT EXPOSE TO CANDIDATE)\n### Reference Answer\nCode:\ndef counts(words):\n    d = {}\n    for w in words:\n        d[w] += 1\n    return d\n\nprint(counts(['a', 'a', 'b']))\n\nExplanation: `d[w] += 1` expands to `d[w] = d[w] + 1`, which reads `d[w]` before it exists and raises `KeyError`. Use `d.get(w, 0) + 1`, a `defaultdict(int)`, or `collections.Counter`.\n\n### Expected Concepts\n- dict-set\n- collections\n\n### Follow-Up Hints\n- None specified\n\n## Source & Attribution\n- Source Name: CodePrep Open Interview Questions\n- Source URL: https://github.com/codeprepdev/codeprep-questions\n- License: CC-BY-4.0\n- Attribution: CodePrep — https://codeprep.dev",
     "domain": "python",
     "skill": "python",
     "difficulty": "medium",
@@ -1222,7 +1222,7 @@
     "review_status": "verified_open_source",
     "visibility": "internal_assessment_only",
     "contains_reference_answer": true,
-    "content_hash": "b4b4eba775c94b7ff53719cbbb1efc7356e59430bfa8dbff64f456b417ae8415",
+    "content_hash": "327134aa7ba3e12c976b5fbd262b24cfdd296f7d101018037680a79e0acbd6ee",
     "schema_version": "1.0.0"
   },
   {
