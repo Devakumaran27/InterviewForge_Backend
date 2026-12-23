@@ -9,6 +9,7 @@ from uuid import UUID
 
 from app.api.errors import InterviewStateConflictError, ResourceNotFoundError
 from app.database.connection import get_db_connection
+from app.schemas.interview import InterviewRecord, InterviewStatus
 from app.schemas.ownership import (
     InterviewOwnershipRecord,
     OwnedInterviewSummary,
@@ -44,6 +45,62 @@ class PostgresOwnershipRepository:
         return UserAccountRecord(
             user_id=row[0], email=row[1], role=UserRole(row[2]), created_at=row[3], updated_at=row[4]
         )
+
+    async def get_user_by_email(self, email: str) -> UserAccountRecord | None:
+        """Look up a user account by normalized email."""
+        sql = """
+        SELECT user_id, email, role, created_at, updated_at
+        FROM interviewforge.user_accounts
+        WHERE lower(email) = %s;
+        """
+        async with self._conn_provider() as conn:
+            async with conn.cursor() as cur:
+                await cur.execute(sql, (email.strip().lower(),))
+                row = await cur.fetchone()
+        if not row:
+            return None
+        return UserAccountRecord(
+            user_id=row[0], email=row[1], role=UserRole(row[2]), created_at=row[3], updated_at=row[4]
+        )
+
+    async def create_managed_interview_bundle(
+        self,
+        record: InterviewRecord,
+        *,
+        hiring_manager_user_id: UUID,
+        invitation_id: UUID,
+        invite_hash: str,
+        intended_email: str,
+        expires_at: datetime,
+    ) -> InterviewRecord:
+        """Atomically create interview, ownership, and hashed invitation in one transaction."""
+        async with self._conn_provider() as conn:
+            async with conn.transaction():
+                async with conn.cursor() as cur:
+                    await cur.execute(
+                        """
+                        INSERT INTO interviewforge.interviews (
+                            interview_id, thread_id, job_description, target_role, seniority,
+                            interview_status, planned_rounds, completed_scored_rounds,
+                            current_competency_id, current_difficulty, created_at, updated_at, completed_at
+                        ) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s);
+                        """,
+                        (
+                            record.interview_id, record.thread_id, record.job_description, record.target_role,
+                            record.seniority, record.interview_status.value, record.planned_rounds,
+                            record.completed_scored_rounds, record.current_competency_id,
+                            record.current_difficulty, record.created_at, record.updated_at, record.completed_at,
+                        ),
+                    )
+                    await cur.execute(
+                        "INSERT INTO interviewforge.interview_ownership (interview_id, candidate_user_id, hiring_manager_user_id) VALUES (%s, NULL, %s);",
+                        (record.interview_id, hiring_manager_user_id),
+                    )
+                    await cur.execute(
+                        "INSERT INTO interviewforge.interview_invitations (invitation_id, interview_id, invite_hash, intended_email, expires_at) VALUES (%s, %s, %s, %s, %s);",
+                        (invitation_id, record.interview_id, invite_hash, intended_email, expires_at),
+                    )
+        return record
 
     async def get_ownership(self, interview_id: str) -> InterviewOwnershipRecord | None:
         """Return ownership record for interview_id or None if unmanaged."""

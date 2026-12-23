@@ -206,6 +206,7 @@ class Settings(BaseSettings):
     supabase_jwks_cache_ttl_seconds: int = Field(default=3600, ge=60, le=86400)
     supabase_require_verified_email: bool = Field(default=True)
     invitation_ttl_seconds: int = Field(default=86400, ge=300, le=604800)
+    n8n_authorized_manager_email: str | None = Field(default=None)
 
     @field_validator("database_url")
     @classmethod

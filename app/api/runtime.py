@@ -72,8 +72,12 @@ class _PersistentAcceptanceBudget:
     async def consume(self, key: str, *, max_requests: int, label: str) -> None:
         async with self._lock:
             self._data = self._load()
-            if self._data[key] >= max_requests:
-                raise LLMRequestBudgetExhaustedError(f"Live {label} request budget ({max_requests}) exhausted.", provider="gemini")
+            consumed = self._data[key]
+            if consumed >= max_requests:
+                raise LLMRequestBudgetExhaustedError(
+                    f"Local persistent acceptance budget '{self._path.name}' exhausted for {label} ({consumed}/{max_requests}).",
+                    provider="gemini",
+                )
             self._data[key] += 1
             self._save()
 

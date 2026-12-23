@@ -7,8 +7,11 @@ import hashlib
 import secrets
 from uuid import UUID, uuid4
 
+from app.api.errors import InterviewStateConflictError
 from app.config import Settings, get_settings
 from app.database.ownership_repository import PostgresOwnershipRepository
+from app.schemas.interview import InterviewRecord, InterviewStatus
+from app.schemas.interview_api import CreateInterviewRequest, CreateInterviewResponse
 from app.schemas.ownership import (
     AcceptInvitationResponse,
     CreateInvitationResponse,
@@ -116,4 +119,81 @@ class OwnershipService:
             interview_id=interview_id,
             access_token=token,
             token_expires_in_seconds=ttl,
+        )
+
+    async def create_managed_interview(
+        self,
+        body: CreateInterviewRequest,
+        interviews_repo: Any,
+    ) -> CreateInterviewResponse:
+        """Create an ownership-managed interview and single-use invitation for the authorized manager."""
+        manager_email = (self._settings.n8n_authorized_manager_email or "").strip().lower()
+        if not manager_email:
+            raise AuthorizationError("Authorized n8n hiring manager is not configured.")
+        if body.manager_email and body.manager_email.strip().lower() != manager_email:
+            raise AuthorizationError("Submitted manager identity is not authorized.")
+        cand_email = (body.candidate_email or "").strip().lower()
+        if "@" not in cand_email or cand_email == manager_email:
+            raise ValueError("A valid candidate_email distinct from the hiring manager is required.")
+        manager = await self._repo.get_user_by_email(manager_email)
+        if manager is None or manager.role != UserRole.HIRING_MANAGER:
+            raise AuthorizationError("Configured hiring manager account is not provisioned.")
+
+        iid = (
+            f"int_{hashlib.sha256(str(body.idempotency_key).encode('utf-8')).hexdigest()[:16]}"
+            if body.idempotency_key
+            else f"int_{uuid4().hex[:16]}"
+        )
+        async with interviews_repo.acquire_interview_lock(iid):
+            existing = await interviews_repo.get_interview(iid)
+            if existing is not None:
+                return await self._reuse_managed_interview(existing, body, manager.user_id, cand_email)
+            return await self._insert_managed_interview(iid, body, manager.user_id, cand_email)
+
+    async def _reuse_managed_interview(
+        self, existing: InterviewRecord, body: CreateInterviewRequest, manager_id: UUID, cand_email: str
+    ) -> CreateInterviewResponse:
+        if existing.job_description != body.job_description or existing.planned_rounds != body.planned_rounds:
+            raise InterviewStateConflictError("idempotency_key already used with a different interview payload.")
+        ownership = await self._repo.get_ownership(existing.interview_id)
+        if ownership is None or ownership.hiring_manager_user_id != manager_id:
+            raise AuthorizationError("Existing interview ownership does not match authorized manager.")
+        if ownership.candidate_user_id is not None:
+            return CreateInterviewResponse(
+                interview_id=existing.interview_id, interview_status=existing.interview_status,
+                target_role=existing.target_role, seniority=body.seniority, planned_rounds=existing.planned_rounds,
+                ownership_managed=True, created_at=existing.created_at,
+            )
+        raw_tok = secrets.token_urlsafe(32)
+        inv_hash = hashlib.sha256(raw_tok.encode("utf-8")).hexdigest()
+        expires_at = datetime.now(timezone.utc) + timedelta(seconds=self._settings.invitation_ttl_seconds)
+        inv_id = uuid4()
+        await self._repo.create_invitation(inv_id, existing.interview_id, inv_hash, cand_email, expires_at)
+        return CreateInterviewResponse(
+            interview_id=existing.interview_id, interview_status=existing.interview_status,
+            target_role=existing.target_role, seniority=body.seniority, planned_rounds=existing.planned_rounds,
+            ownership_managed=True, invitation_id=inv_id, invitation_token=raw_tok,
+            invitation_expires_at=expires_at, created_at=existing.created_at,
+        )
+
+    async def _insert_managed_interview(
+        self, iid: str, body: CreateInterviewRequest, manager_id: UUID, cand_email: str
+    ) -> CreateInterviewResponse:
+        raw_tok = secrets.token_urlsafe(32)
+        inv_hash = hashlib.sha256(raw_tok.encode("utf-8")).hexdigest()
+        expires_at = datetime.now(timezone.utc) + timedelta(seconds=self._settings.invitation_ttl_seconds)
+        inv_id = uuid4()
+        record = InterviewRecord(
+            interview_id=iid, thread_id=iid, job_description=body.job_description, target_role=body.target_role,
+            seniority=body.seniority, interview_status=InterviewStatus.CREATED, planned_rounds=body.planned_rounds,
+        )
+        created = await self._repo.create_managed_interview_bundle(
+            record, hiring_manager_user_id=manager_id, invitation_id=inv_id,
+            invite_hash=inv_hash, intended_email=cand_email, expires_at=expires_at,
+        )
+        return CreateInterviewResponse(
+            interview_id=created.interview_id, interview_status=created.interview_status,
+            target_role=created.target_role, seniority=body.seniority, planned_rounds=created.planned_rounds,
+            ownership_managed=True, invitation_id=inv_id, invitation_token=raw_tok,
+            invitation_expires_at=expires_at, created_at=created.created_at,
         )

@@ -104,7 +104,7 @@ def _nvidia_settings(tmp_path: Path, **overrides: Any) -> Settings:
         "llm_usage_ledger_path": str(tmp_path),
     }
     base.update(overrides)
-    return Settings(**base)
+    return Settings(_env_file=None, **base)
 
 
 def test_nvidia_authorized_local_caps_with_quota_verified_false(tmp_path: Path) -> None:

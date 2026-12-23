@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from datetime import datetime
 from typing import Any
+from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
@@ -44,6 +45,8 @@ class CreateInterviewRequest(BaseModel):
     seniority: SeniorityLevel = "mid"
     planned_rounds: int = Field(default=8, ge=8, le=30)
     idempotency_key: str | None = Field(default=None, min_length=4, max_length=128)
+    candidate_email: str | None = Field(default=None, min_length=3, max_length=320)
+    manager_email: str | None = Field(default=None, min_length=3, max_length=320)
 
     @field_validator("job_description")
     @classmethod
@@ -78,8 +81,12 @@ class CreateInterviewResponse(BaseModel):
     target_role: str | None = None
     seniority: SeniorityLevel
     planned_rounds: int
-    access_token: str
-    token_expires_in_seconds: int
+    access_token: str | None = None
+    token_expires_in_seconds: int | None = None
+    ownership_managed: bool = False
+    invitation_id: UUID | None = None
+    invitation_token: str | None = None
+    invitation_expires_at: datetime | None = None
     created_at: datetime
 
 

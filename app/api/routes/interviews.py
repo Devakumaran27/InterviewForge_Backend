@@ -6,7 +6,7 @@ import hashlib
 from typing import Any
 from uuid import uuid4
 
-from fastapi import APIRouter, Depends, Response, status
+from fastapi import APIRouter, Depends, Request, Response, status
 
 from app.ai.security import PromptInjectionBlockedError, PromptInjectionDetector
 from app.api.dependencies import (
@@ -17,6 +17,8 @@ from app.api.dependencies import (
     require_candidate_session,
     require_hiring_manager_auth,
 )
+from app.api.routes.ownership import get_ownership_service
+from app.services.ownership_service import OwnershipService
 from app.api.errors import InterviewStateConflictError, ResourceNotFoundError
 from app.config import get_settings
 from app.schemas.core_ai import UnifiedCandidateAnswer
@@ -127,11 +129,13 @@ async def _create_or_reuse_idempotent(
 @router.post("", response_model=CreateInterviewResponse, status_code=status.HTTP_201_CREATED)
 async def create_interview(
     body: CreateInterviewRequest,
+    response: Response,
     _: None = Depends(require_hiring_manager_auth),
     repos: PersistenceRepositories = Depends(get_persistence_repos),
     access_svc: InterviewAccessService = Depends(get_access_service),
+    ownership_svc: OwnershipService = Depends(get_ownership_service),
 ) -> CreateInterviewResponse:
-    """Create a persistent interview session and issue an interview-bound token."""
+    """Create a persistent interview session (ownership-managed when candidate_email is supplied)."""
     settings = get_settings()
     if body.planned_rounds > settings.interview_max_scored_rounds:
         raise ValueError(f"planned_rounds cannot exceed {settings.interview_max_scored_rounds}.")
@@ -142,6 +146,9 @@ async def create_interview(
     scan = detector.scan(body.job_description, location="query")
     if scan.recommended_action == SecurityAction.BLOCK:
         raise PromptInjectionBlockedError("Job description contains disallowed prompt-injection instructions.")
+    if body.candidate_email is not None or body.manager_email is not None:
+        response.headers.update({"Cache-Control": "no-store", "Pragma": "no-cache"})
+        return await ownership_svc.create_managed_interview(body, repos.interviews)
     if body.idempotency_key:
         return await _create_or_reuse_idempotent(body, repos, access_svc)
 

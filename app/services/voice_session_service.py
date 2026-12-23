@@ -115,11 +115,17 @@ class VoiceSessionState:
     input_mode: AnswerInputMode | None = None
     binary_sequence: int = 0
     closed: bool = False
+    last_ownership_verified_monotonic: float | None = None
     extra_tasks: list[asyncio.Task[Any]] = field(default_factory=list)
 
 
 class VoiceSessionManager:
-    """Manages authenticated voice WebSocket sessions with process-local limits."""
+    """Manages authenticated voice WebSocket sessions with process-local limits.
+
+    Binary PCM16 audio frames reuse connection-scoped ownership verification for
+    at most 5.0 seconds (maximum streaming revocation detection delay), while
+    initial auth, control frames, and finalized submissions always revalidate.
+    """
 
     def __init__(
         self,
@@ -185,6 +191,29 @@ class VoiceSessionManager:
             raise VoiceAuthenticationError(
                 "Ownership verification is temporarily unavailable.", error_code="auth_unavailable"
             ) from exc
+
+    async def _verify_binary_frame_auth(self, state: VoiceSessionState) -> None:
+        try:
+            self._access.verify_session_token_claims(state.token, expected_interview_id=state.interview_id)
+        except (AuthenticationError, AuthorizationError) as exc:
+            self._abort_unauthorized_recording(state)
+            raise VoiceAuthenticationError(str(exc), error_code="invalid_token") from exc
+        now = time.monotonic()
+        if state.last_ownership_verified_monotonic is not None and (now - state.last_ownership_verified_monotonic) < 5.0:
+            return
+        try:
+            await self._verify_token(state.token, state.interview_id)
+        except VoiceAuthenticationError:
+            self._abort_unauthorized_recording(state)
+            raise
+        state.last_ownership_verified_monotonic = now
+
+    @staticmethod
+    def _abort_unauthorized_recording(state: VoiceSessionState) -> None:
+        state.last_ownership_verified_monotonic = None
+        state.recording = False
+        state.recording_cancelled = True
+        state.buffer.clear()
 
     async def _receive_first_frame_token(self, websocket: WebSocket) -> str:
         try:
@@ -309,16 +338,19 @@ class VoiceSessionManager:
                 raise VoiceTimeoutError("Voice session idle timeout.", error_code="idle_timeout") from exc
             if message.get("type") == "websocket.disconnect":
                 break
-            if state.token:
-                await self._verify_token(state.token, state.interview_id)
             await self._dispatch_message(websocket, state, message)
 
     async def _dispatch_message(self, websocket: WebSocket, state: VoiceSessionState, message: dict[str, Any]) -> None:
         if message.get("bytes") is not None:
+            if state.token:
+                await self._verify_binary_frame_auth(state)
             seq = state.binary_sequence
             await self._enqueue_pcm(websocket, state, message["bytes"], sequence=seq, sample_rate=16000)
             state.binary_sequence += 1
             return
+        if state.token:
+            await self._verify_token(state.token, state.interview_id)
+            state.last_ownership_verified_monotonic = time.monotonic()
         text_data = message.get("text")
         if text_data is None:
             raise VoicePayloadError("Empty WebSocket frame.")

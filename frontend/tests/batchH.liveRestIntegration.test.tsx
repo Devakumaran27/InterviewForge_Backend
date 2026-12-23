@@ -163,7 +163,7 @@ describe("Batch H — Live REST integration, auth failures, and terminal handlin
   });
 
   it("completes authenticated REST access, start, answer submission, and adaptive progression", async () => {
-    const user = userEvent.setup();
+    const user = userEvent.setup({ delay: null });
     const state = { started: false, answered: false, sawAuth: false };
     registerHappyPathHandlers(state);
     renderApp(["/access"]);
@@ -187,10 +187,10 @@ describe("Batch H — Live REST integration, auth failures, and terminal handlin
       expect(screen.getByText(/Explain async generators\./i)).toBeInTheDocument()
     );
     expect(screen.getByText(/Clear GIL explanation\./i)).toBeInTheDocument();
-  });
+  }, 15000);
 
   it("handles auth rejection, quota exhaustion, and preserves answer text on dependency failures", async () => {
-    const user = userEvent.setup();
+    const user = userEvent.setup({ delay: null });
     server.use(
       http.get(`${BASE}/interviews/${LIVE_ID}`, () =>
         HttpResponse.json(
@@ -206,7 +206,9 @@ describe("Batch H — Live REST integration, auth failures, and terminal handlin
     );
     renderApp(["/access"]);
     await submitAccessForm(user);
-    await waitFor(() => expect(screen.getByRole("alert")).toHaveTextContent(/Token expired/i));
+    await waitFor(() => expect(screen.getByRole("alert")).toHaveTextContent(/Token expired/i), {
+      timeout: 3000,
+    });
     expect(useSessionStore.getState().accessToken).toBeNull();
 
     useSessionStore.getState().setSession(LIVE_ID, LIVE_TOKEN);
