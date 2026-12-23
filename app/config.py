@@ -205,6 +205,7 @@ class Settings(BaseSettings):
     supabase_user_timeout_seconds: float = Field(default=5.0, gt=0.0, le=30.0)
     supabase_jwks_cache_ttl_seconds: int = Field(default=3600, ge=60, le=86400)
     supabase_require_verified_email: bool = Field(default=True)
+    invitation_ttl_seconds: int = Field(default=86400, ge=300, le=604800)
 
     @field_validator("database_url")
     @classmethod

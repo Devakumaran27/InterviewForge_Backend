@@ -12,6 +12,11 @@ logger = logging.getLogger(__name__)
 _pool: AsyncConnectionPool | None = None
 
 
+def is_db_pool_initialized() -> bool:
+    """Return True when the shared PostgreSQL connection pool is open."""
+    return _pool is not None
+
+
 async def init_db_pool() -> AsyncConnectionPool:
     """Initialize and open the asynchronous PostgreSQL connection pool."""
     global _pool

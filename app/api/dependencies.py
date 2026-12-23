@@ -12,6 +12,7 @@ from app.services.interview_access_service import (
     AuthorizationError,
     InterviewAccessService,
 )
+from app.services.ownership_guard import authorize_interview_token
 from app.services.interview_recovery_service import PersistenceRepositories
 from app.services.interview_workflow_service import InterviewWorkflowService
 from app.services.pdf_report_service import PDFReportService
@@ -75,15 +76,19 @@ _candidate_bearer = HTTPBearer(
 )
 
 
-def require_candidate_session(
+async def require_candidate_session(
     interview_id: str,
+    request: Request,
     credentials: HTTPAuthorizationCredentials | None = Depends(_candidate_bearer),
     access_svc: InterviewAccessService = Depends(get_access_service),
 ) -> str:
-    """Require Bearer session token bound to the requested interview_id."""
+    """Require Bearer session token bound to interview_id and verified ownership."""
     if credentials is None or credentials.scheme.lower() != "bearer" or not credentials.credentials.strip():
         raise AuthenticationError("Missing Bearer authorization token.")
-    return access_svc.verify_session_token(
+    ownership_repo = getattr(request.app.state, "ownership_repository", None)
+    return await authorize_interview_token(
+        access_svc,
         credentials.credentials.strip(),
         expected_interview_id=interview_id,
+        ownership_repo=ownership_repo,
     )

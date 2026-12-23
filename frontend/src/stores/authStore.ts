@@ -11,11 +11,12 @@ interface AuthState {
   status: OAuthStatus;
   user: VerifiedAuthUser | null;
   identity: OAuthIdentity | null;
+  accessToken: string | null;
   errorMessage: string | null;
   listenerActive: boolean;
   setAuthenticating: () => void;
   setError: (message: string) => void;
-  setVerifiedUser: (user: VerifiedAuthUser) => void;
+  setVerifiedUser: (user: VerifiedAuthUser, accessToken?: string | null) => void;
   setFromSession: (session: Session | null) => void;
   clearAuth: (statusOverride?: OAuthStatus) => void;
 }
@@ -34,19 +35,27 @@ export const useAuthStore = create<AuthState>((set) => ({
   status: appEnv.VITE_ENABLE_OAUTH ? "unauthenticated" : "disabled",
   user: null,
   identity: null,
+  accessToken: null,
   errorMessage: null,
   listenerActive: false,
   setAuthenticating: () => set({ status: "authenticating", errorMessage: null }),
   setError: (message) =>
-    set({ status: "error", user: null, identity: null, errorMessage: message }),
-  setVerifiedUser: (user) =>
-    set({ status: "authenticated", user, identity: toIdentity(user), errorMessage: null }),
+    set({ status: "error", user: null, identity: null, accessToken: null, errorMessage: message }),
+  setVerifiedUser: (user, accessToken = null) =>
+    set({
+      status: "authenticated",
+      user,
+      identity: toIdentity(user),
+      accessToken,
+      errorMessage: null,
+    }),
   setFromSession: (session) => {
     if (!session?.access_token) {
       set({
         status: appEnv.VITE_ENABLE_OAUTH ? "unauthenticated" : "disabled",
         user: null,
         identity: null,
+        accessToken: null,
         errorMessage: null,
       });
     }
@@ -60,6 +69,7 @@ export const useAuthStore = create<AuthState>((set) => ({
       status: statusOverride ?? fallbackStatus,
       user: null,
       identity: null,
+      accessToken: null,
       errorMessage: null,
     });
   },
@@ -80,7 +90,7 @@ export async function verifyAndSyncSession(session: Session | null): Promise<boo
     try {
       const verified = await fetchVerifiedAuthUser(token);
       if (currentEpoch !== authEpoch) return false;
-      useAuthStore.getState().setVerifiedUser(verified);
+      useAuthStore.getState().setVerifiedUser(verified, token);
       return true;
     } catch (err) {
       if (currentEpoch !== authEpoch) return false;
@@ -139,6 +149,8 @@ export async function signOutOAuth(
   useAuthStore.getState().clearAuth();
   useSessionStore.getState().clearSession();
   queryClient?.removeQueries({ queryKey: ["auth"] });
+  queryClient?.removeQueries({ queryKey: ["my-interviews"] });
+  queryClient?.removeQueries({ queryKey: ["interview-status"] });
   return { ok: true, error: null };
 }
 

@@ -62,20 +62,29 @@ class InterviewAccessService:
         if not hmac.compare_digest(provided_key.strip(), expected):
             raise AuthenticationError("Invalid X-API-Key credential.")
 
-    def issue_session_token(self, interview_id: str) -> tuple[str, int]:
-        """Issue a short-lived HMAC-SHA256 token bound to a single interview_id."""
+    def issue_session_token(
+        self, interview_id: str, *, subject_user_id: str | None = None
+    ) -> tuple[str, int]:
+        """Issue a short-lived HMAC-SHA256 token bound to an interview and optional user subject."""
         ttl = self._settings.interview_token_ttl_seconds
-        payload = {
+        payload: dict[str, object] = {
             "iid": interview_id,
             "exp": int(time.time()) + ttl,
             "jti": uuid4().hex,
         }
+        if subject_user_id is not None:
+            sub = subject_user_id.strip()
+            if not sub:
+                raise ValueError("subject_user_id must not be blank.")
+            payload["sub"] = sub
         body = _b64url_encode(json.dumps(payload, separators=(",", ":"), sort_keys=True).encode("utf-8"))
         sig = hmac.new(self._get_token_secret(), body.encode("ascii"), hashlib.sha256).digest()
         return f"{body}.{_b64url_encode(sig)}", ttl
 
-    def verify_session_token(self, token: str, *, expected_interview_id: str) -> str:
-        """Verify token signature, expiry, and interview_id binding."""
+    def verify_session_token_claims(
+        self, token: str, *, expected_interview_id: str
+    ) -> tuple[str, str | None]:
+        """Verify token signature, expiry, interview_id binding, and optional subject claim."""
         if not token or "." not in token:
             raise AuthenticationError("Malformed session access token.")
         body, sig_b64 = token.split(".", 1)
@@ -92,7 +101,17 @@ class InterviewAccessService:
             raise AuthenticationError("Session access token has expired.")
         if claims.get("iid") != expected_interview_id:
             raise AuthorizationError("Access token is not authorized for this interview.")
-        return str(claims["iid"])
+        raw_sub = claims.get("sub")
+        if raw_sub is not None and (not isinstance(raw_sub, str) or not raw_sub.strip()):
+            raise AuthenticationError("Invalid session access token subject.")
+        return str(claims["iid"]), raw_sub.strip() if isinstance(raw_sub, str) else None
+
+    def verify_session_token(self, token: str, *, expected_interview_id: str) -> str:
+        """Verify token signature, expiry, and interview_id binding."""
+        interview_id, _ = self.verify_session_token_claims(
+            token, expected_interview_id=expected_interview_id
+        )
+        return interview_id
 
     @staticmethod
     def hash_token(token: str) -> str:

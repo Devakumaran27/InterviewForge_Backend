@@ -55,6 +55,7 @@ from app.schemas.voice import (
     parse_inbound_voice_event,
 )
 from app.services.interview_access_service import AuthenticationError, AuthorizationError, InterviewAccessService
+from app.services.ownership_guard import authorize_interview_token
 from app.services.voice_interview_bridge import (
     VoiceInterviewBridge,
     VoiceSubmissionRequest,
@@ -129,6 +130,7 @@ class VoiceSessionManager:
         throttle_interval_seconds: float = 0.2,
         bridge: VoiceInterviewBridge | None = None,
         stt_provider_factory: Callable[[], StreamingSTTProvider] | None = None,
+        ownership_repo: Any | None = None,
     ) -> None:
         self._settings = settings
         self._access = access_service
@@ -136,6 +138,7 @@ class VoiceSessionManager:
         self._throttle_interval = throttle_interval_seconds
         self._bridge = bridge
         self._stt_provider_factory = stt_provider_factory
+        self._ownership_repo = ownership_repo
         self._active_interviews: set[str] = set()
         self._lock = asyncio.Lock()
 
@@ -165,14 +168,23 @@ class VoiceSessionManager:
             token = auth_header.split(" ", 1)[1].strip()
         if token is None:
             token = await self._receive_first_frame_token(websocket)
-        self._verify_token(token, interview_id)
+        await self._verify_token(token, interview_id)
         return token
 
-    def _verify_token(self, token: str, interview_id: str) -> str:
+    async def _verify_token(self, token: str, interview_id: str) -> str:
         try:
-            return self._access.verify_session_token(token, expected_interview_id=interview_id)
+            return await authorize_interview_token(
+                self._access,
+                token,
+                expected_interview_id=interview_id,
+                ownership_repo=self._ownership_repo,
+            )
         except (AuthenticationError, AuthorizationError) as exc:
             raise VoiceAuthenticationError(str(exc), error_code="invalid_token") from exc
+        except RuntimeError as exc:
+            raise VoiceAuthenticationError(
+                "Ownership verification is temporarily unavailable.", error_code="auth_unavailable"
+            ) from exc
 
     async def _receive_first_frame_token(self, websocket: WebSocket) -> str:
         try:
@@ -298,7 +310,7 @@ class VoiceSessionManager:
             if message.get("type") == "websocket.disconnect":
                 break
             if state.token:
-                self._verify_token(state.token, state.interview_id)
+                await self._verify_token(state.token, state.interview_id)
             await self._dispatch_message(websocket, state, message)
 
     async def _dispatch_message(self, websocket: WebSocket, state: VoiceSessionState, message: dict[str, Any]) -> None:
@@ -380,6 +392,14 @@ class VoiceSessionManager:
         assert self._bridge is not None
         if state.recording_cancelled:
             await self._send_error(websocket, VoicePayloadError("Cancelled recording cannot be evaluated.", error_code="recording_cancelled"), state=state)
+            return
+        try:
+            await self._verify_token(state.token, state.interview_id)
+        except VoiceAuthenticationError as exc:
+            await self._send_error(websocket, exc, state=state)
+            state.closed = True
+            if hasattr(websocket, "close"):
+                await websocket.close(code=4403)
             return
         try:
             binding = await self._bridge.resolve_active_turn(state.interview_id)
@@ -595,6 +615,17 @@ class VoiceSessionManager:
             submission_id_override=retry.submission_id,
         )
 
+    async def _revalidate_submission_auth(self, websocket: WebSocket, state: VoiceSessionState) -> bool:
+        try:
+            await self._verify_token(state.token, state.interview_id)
+            return True
+        except VoiceAuthenticationError as exc:
+            await self._send_error(websocket, exc, state=state)
+            state.closed = True
+            if hasattr(websocket, "close"):
+                await websocket.close(code=4403)
+            return False
+
     async def _submit_to_bridge(
         self,
         websocket: WebSocket,
@@ -612,6 +643,8 @@ class VoiceSessionManager:
         assert self._bridge is not None
         if state.recording_cancelled:
             await self._send_error(websocket, VoicePayloadError("Cancelled recording cannot be evaluated.", error_code="recording_cancelled"), state=state)
+            return
+        if not await self._revalidate_submission_auth(websocket, state):
             return
         sub_id = submission_id_override or stable_voice_submission_id(
             interview_id=state.interview_id, question_id=question_id, recording_id=recording_id
