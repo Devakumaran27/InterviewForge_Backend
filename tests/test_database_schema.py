@@ -10,7 +10,7 @@ from scripts.apply_migrations import discover_migrations, run_migrations
 
 def test_migration_ordering_and_checksums() -> None:
     migrations = discover_migrations(Path("migrations"))
-    assert [m["version"] for m in migrations] == ["001", "002", "003", "004", "005", "006", "007"]
+    assert [m["version"] for m in migrations] == ["001", "002", "003", "004", "005", "006", "007", "008"]
     assert [m["filename"] for m in migrations] == [
         "001_interview_catalog.sql",
         "002_rag_storage.sql",
@@ -19,6 +19,7 @@ def test_migration_ordering_and_checksums() -> None:
         "005_interview_persistence.sql",
         "006_interview_security.sql",
         "007_interview_turn_input_modes.sql",
+        "008_multi_user_auth.sql",
     ]
     assert all(len(m["checksum"]) == 64 for m in migrations)
     # Deterministic checksums

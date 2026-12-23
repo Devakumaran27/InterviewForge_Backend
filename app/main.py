@@ -25,10 +25,11 @@ from app.ai.speech.gemini_stt import VoiceExecutionGuard
 from app.ai.speech.provider_factory import create_stt_provider, create_tts_provider
 from app.api.dependencies import get_request_id
 from app.api.errors import InterviewStateConflictError, ResourceNotFoundError, map_exception_to_http
-from app.api.routes import auth_router, interviews_router, voice_router
+from app.api.routes import auth_router, interviews_router, ownership_router, voice_router
 from app.api.runtime import build_runtime_workflow_deps
 from app.config import get_settings
 from app.database.connection import close_db_pool, get_db_connection, init_db_pool
+from app.database.ownership_repository import PostgresOwnershipRepository
 from app.schemas.interview import (
     InterviewCompletedError,
     InterviewLockTimeoutError,
@@ -64,6 +65,7 @@ async def _init_interview_runtime(app_instance: FastAPI) -> None:
         )
         app_instance.state.checkpoint_manager = ckpt_mgr
         app_instance.state.persistence_repos = repos
+        app_instance.state.ownership_repository = PostgresOwnershipRepository()
         app_instance.state.interview_access_service = InterviewAccessService(settings)
         app_instance.state.interview_workflow_service = svc
         app_instance.state.pdf_report_service = PDFReportService()
@@ -90,6 +92,7 @@ async def _init_interview_runtime(app_instance: FastAPI) -> None:
             stt_provider_factory=stt_factory,
             emit_transcript_events=True,
             bridge=bridge,
+            ownership_repo=app_instance.state.ownership_repository,
         )
     except Exception as exc:  # noqa: BLE001
         await ckpt_mgr.close()
@@ -168,6 +171,7 @@ def _configure_app(app_instance: FastAPI) -> None:
         app_instance.add_exception_handler(exc_cls, _expected_api_error_handler)
     app_instance.include_router(auth_router)
     app_instance.include_router(interviews_router)
+    app_instance.include_router(ownership_router)
     app_instance.include_router(voice_router)
 
 

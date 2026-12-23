@@ -1,6 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { ArrowRight, BarChart3, BookOpen, Layers, Mic, Sparkles } from "lucide-react";
 import { Link } from "react-router-dom";
+import { AssignedInterviewsPanel } from "@/components/auth/AssignedInterviewsPanel";
 import { AiAvatar } from "@/components/common/AiAvatar";
 import { ErrorStateCard } from "@/components/feedback/ErrorStateCard";
 import { AppShell } from "@/components/layout/AppShell";
@@ -10,6 +11,7 @@ import { Card, CardDescription, CardTitle } from "@/components/ui/Card";
 import { appEnv } from "@/config/env";
 import { mapApiErrorToKind } from "@/services/api/errorMapping";
 import { getInterviewStatus } from "@/services/api/interviewApi";
+import { useAuthStore } from "@/stores/authStore";
 import { useSessionStore } from "@/stores/sessionStore";
 import type { InterviewStatus, InterviewStatusResponse } from "@/types/interview";
 
@@ -158,6 +160,7 @@ function ModeCardsGrid({
 export function CommandCenterPage() {
   const interviewId = useSessionStore((s) => s.interviewId);
   const setInputMode = useSessionStore((s) => s.setInputMode);
+  const authStatus = useAuthStore((s) => s.status);
   const statusQuery = useQuery({
     queryKey: ["interview-status", interviewId],
     queryFn: () => getInterviewStatus(interviewId!),
@@ -168,7 +171,11 @@ export function CommandCenterPage() {
   if (!interviewId)
     return (
       <AppShell title="Command Center">
-        <ErrorStateCard kind="invalid_session" />
+        {authStatus === "authenticated" ? (
+          <AssignedInterviewsPanel />
+        ) : (
+          <ErrorStateCard kind="invalid_session" />
+        )}
       </AppShell>
     );
   if (statusQuery.isError)

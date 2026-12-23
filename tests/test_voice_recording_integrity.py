@@ -47,7 +47,8 @@ def test_provider_final_before_stop_recording_prevents_evaluation() -> None:
     submitted: list[Any] = []
     ws_sent: list[dict[str, Any]] = []
     settings = Settings(_env_file=None, database_url="postgresql://user:pass@localhost:5432/db", gemini_api_key="test-key", interview_api_key="hm", interview_token_secret="sec")
-    mgr = VoiceSessionManager(settings=settings, access_service=InterviewAccessService(settings), bridge=SimpleNamespace(submit_finalized_answer=lambda req: submitted.append(req)))  # type: ignore[arg-type]
+    access = InterviewAccessService(settings)
+    mgr = VoiceSessionManager(settings=settings, access_service=access, bridge=SimpleNamespace(submit_finalized_answer=lambda req: submitted.append(req)))  # type: ignore[arg-type]
 
     class _FakeWS:
         async def send_json(self, payload: dict[str, Any]) -> None:
@@ -61,7 +62,7 @@ def test_provider_final_before_stop_recording_prevents_evaluation() -> None:
             return None
 
     state = VoiceSessionState(
-        interview_id="int_1", token="t", buffer=BoundedAudioBuffer(max_queue_items=32, max_frame_bytes=65536, max_audio_seconds=180),
+        interview_id="int_1", token=access.issue_session_token("int_1")[0], buffer=BoundedAudioBuffer(max_queue_items=32, max_frame_bytes=65536, max_audio_seconds=180),
         stt_provider=MockStreamingSTTProvider(), pipeline=_FakePipeline(),  # type: ignore[arg-type]
         recording=True, active_question_id="q_1", input_mode=AnswerInputMode.VOICE_TO_TEXT,
         pending_confirmation=PendingTranscriptConfirmation("int_1", "rec_1", "q_1", 2, "partial", AnswerInputMode.VOICE_TO_TEXT),
@@ -93,9 +94,10 @@ def test_successful_completion_integrity_and_exact_once_evaluation() -> None:
             approved_tts_response=None,
         )
 
+    access = InterviewAccessService(settings)
     mgr = VoiceSessionManager(
         settings=settings,
-        access_service=InterviewAccessService(settings),
+        access_service=access,
         bridge=SimpleNamespace(submit_finalized_answer=_submit, synthesize_if_enabled=lambda _r: asyncio.sleep(0, result=None)),  # type: ignore[arg-type]
     )
 
@@ -113,7 +115,7 @@ def test_successful_completion_integrity_and_exact_once_evaluation() -> None:
             return None
 
     state = VoiceSessionState(
-        interview_id="int_1", token="t", buffer=BoundedAudioBuffer(max_queue_items=32, max_frame_bytes=65536, max_audio_seconds=180),
+        interview_id="int_1", token=access.issue_session_token("int_1")[0], buffer=BoundedAudioBuffer(max_queue_items=32, max_frame_bytes=65536, max_audio_seconds=180),
         stt_provider=MockStreamingSTTProvider(), pipeline=_FakePipeline(),  # type: ignore[arg-type]
         recording=True, active_question_id="q_1", input_mode=AnswerInputMode.VOICE_TO_TEXT,
     )

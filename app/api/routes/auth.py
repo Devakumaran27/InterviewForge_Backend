@@ -10,7 +10,9 @@ from app.api.dependencies import get_request_id
 from app.config import get_settings
 from app.schemas.auth import AuthenticatedUserResponse
 from app.schemas.interview_api import APIErrorResponse
+from app.services.interview_access_service import AuthenticationError
 from app.services.supabase_auth_service import (
+    AuthoritativeSupabaseIdentity,
     OAuthConfigurationError,
     OAuthDependencyUnavailableError,
     OAuthVerificationError,
@@ -29,6 +31,23 @@ def get_supabase_identity_service(request: Request) -> SupabaseIdentityService:
         svc = SupabaseIdentityService(get_settings())
         request.app.state.supabase_identity_service = svc
     return svc
+
+
+async def require_verified_oauth_user(
+    credentials: HTTPAuthorizationCredentials | None = Depends(_bearer_scheme),
+    identity_service: SupabaseIdentityService = Depends(get_supabase_identity_service),
+) -> AuthoritativeSupabaseIdentity:
+    """Reusable FastAPI dependency requiring verified OAuth JWT and /auth/v1/user confirmation."""
+    if not identity_service.oauth_enabled:
+        raise RuntimeError("Google OAuth authentication is disabled.")
+    if credentials is None or credentials.scheme.lower() != "bearer" or not credentials.credentials.strip():
+        raise AuthenticationError("Missing or invalid Bearer authentication token.")
+    try:
+        return await identity_service.verify_user(credentials.credentials.strip())
+    except OAuthVerificationError as exc:
+        raise AuthenticationError(str(exc)) from exc
+    except (OAuthConfigurationError, OAuthDependencyUnavailableError) as exc:
+        raise RuntimeError(str(exc)) from exc
 
 
 def _auth_error(
