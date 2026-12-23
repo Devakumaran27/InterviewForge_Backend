@@ -201,11 +201,13 @@ function TextAnswerBox({
   text,
   onChange,
   isPending,
+  submissionError,
   onSubmit,
 }: {
   text: string;
   onChange: (v: string) => void;
   isPending: boolean;
+  submissionError?: string | null;
   onSubmit: (text: string) => void;
 }) {
   return (
@@ -217,6 +219,25 @@ function TextAnswerBox({
         placeholder="Write your technical answer here..."
         className="w-full rounded-xl border border-[var(--border)] bg-[var(--surface)] p-3 text-sm text-[var(--text-primary)]"
       />
+      {submissionError ? (
+        <div
+          role="alert"
+          className="space-y-2 rounded-xl border border-amber-500/40 bg-amber-500/10 p-3 text-xs text-[var(--text-primary)]"
+        >
+          <p className="font-medium">{submissionError}</p>
+          <p className="text-[var(--text-secondary)]">
+            Retrying a failed answer evaluation may consume another generation request.
+          </p>
+          <Button
+            type="button"
+            variant="secondary"
+            disabled={!text.trim() || isPending}
+            onClick={() => onSubmit(text.trim())}
+          >
+            Retry Evaluation
+          </Button>
+        </div>
+      ) : null}
       <Button
         disabled={!text.trim() || isPending}
         onClick={() => onSubmit(text.trim())}
@@ -394,7 +415,9 @@ function useAnswerMutation(
 ) {
   const qc = useQueryClient();
   const sub = useStableSubmissionId(interviewId);
-  return useMutation({
+  const inFlightRef = useRef(false);
+  const mutation = useMutation({
+    retry: false,
     mutationFn: (p: { text: string; manualVoice: boolean }) => {
       if (!interviewId || !qid) throw new Error("No active question available.");
       return submitAnswer(interviewId, {
@@ -420,7 +443,16 @@ function useAnswerMutation(
         void qc.invalidateQueries({ queryKey: ["interview-status", interviewId] });
       }
     },
+    onSettled: () => {
+      inFlightRef.current = false;
+    },
   });
+  const submitSafely = (p: { text: string; manualVoice: boolean }) => {
+    if (inFlightRef.current || mutation.isPending) return;
+    inFlightRef.current = true;
+    mutation.mutate(p);
+  };
+  return { ...mutation, submitSafely };
 }
 
 function LiveVoicePanelAdapter({
@@ -542,7 +574,7 @@ function InterviewMainCard({
                 qid={ctrl.qid}
                 mode={ctrl.inputMode}
                 transportRef={ctrl.transportRef}
-                onConfirm={(text) => ctrl.submitMutation.mutate({ text, manualVoice: true })}
+                onConfirm={(text) => ctrl.submitMutation.submitSafely({ text, manualVoice: true })}
               />
             ) : (
               <LiveVoicePanelAdapter
@@ -559,7 +591,14 @@ function InterviewMainCard({
               text={ctrl.answerText}
               onChange={ctrl.setAnswerText}
               isPending={ctrl.submitMutation.isPending || !ctrl.qid}
-              onSubmit={(text) => ctrl.submitMutation.mutate({ text, manualVoice: false })}
+              submissionError={
+                ctrl.submitMutation.isError
+                  ? ctrl.submitMutation.error instanceof ApiClientError
+                    ? ctrl.submitMutation.error.message
+                    : "Submission failed."
+                  : null
+              }
+              onSubmit={(text) => ctrl.submitMutation.submitSafely({ text, manualVoice: false })}
             />
           )}
         </>

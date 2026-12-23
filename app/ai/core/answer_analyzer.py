@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+import logging
 import re
+import unicodedata
 
 from langchain_core.runnables import RunnableLambda
 
@@ -26,7 +28,24 @@ from app.schemas.core_ai import (
 from app.schemas.llm_security import SecurityAction
 from app.services.llm_service import LLMService
 
+logger = logging.getLogger(__name__)
 _WHITESPACE_RE = re.compile(r"\s+")
+_PUNCT_TRANSLATION = str.maketrans(
+    {
+        "\u2018": "'",
+        "\u2019": "'",
+        "\u201a": "'",
+        "\u201b": "'",
+        "\u201c": '"',
+        "\u201d": '"',
+        "\u201e": '"',
+        "\u201f": '"',
+        "\u2013": "-",
+        "\u2014": "-",
+        "\u2212": "-",
+        "\u00a0": " ",
+    }
+)
 
 
 class AnswerAnalysisValidationError(ValueError):
@@ -34,7 +53,8 @@ class AnswerAnalysisValidationError(ValueError):
 
 
 def _normalize_text(text: str) -> str:
-    return _WHITESPACE_RE.sub(" ", text).strip().lower()
+    normalized = unicodedata.normalize("NFKC", text).translate(_PUNCT_TRANSLATION)
+    return _WHITESPACE_RE.sub(" ", normalized).strip().lower()
 
 
 def derive_expected_concepts(request: AnswerAnalysisRequest) -> list[ExpectedConceptSpec]:
@@ -83,6 +103,38 @@ def _format_expected_concepts(specs: list[ExpectedConceptSpec]) -> str:
     return "\n".join(f"- {spec.concept_id}: {spec.concept_name}" for spec in specs)
 
 
+def _validate_single_assessment(
+    item: ConceptAssessment,
+    expected_name: str,
+    normalized_answer: str,
+) -> tuple[ConceptAssessment, bool, bool]:
+    cid = item.concept_id.strip()
+    is_non_missing = item.status != "missing"
+    if item.status == "missing" and item.evidence_quote is not None:
+        raise AnswerAnalysisValidationError(
+            f"Missing concept '{cid}' must not include an evidence_quote."
+        )
+    if item.evidence_quote is not None:
+        norm_quote = _normalize_text(item.evidence_quote)
+        if not norm_quote or norm_quote not in normalized_answer:
+            logger.warning(
+                "Answer analysis ungrounded evidence downgraded | concept_id=%s quote_len=%d answer_len=%d",
+                cid,
+                len(norm_quote),
+                len(normalized_answer),
+            )
+            downgraded = item.model_copy(
+                update={"status": "missing", "evidence_quote": None, "concept_name": expected_name}
+            )
+            return downgraded, is_non_missing, False
+        return item.model_copy(update={"concept_name": expected_name}), is_non_missing, True
+    if item.status in ("correct", "partial"):
+        raise AnswerAnalysisValidationError(
+            f"Concept '{cid}' with status '{item.status}' requires a verbatim evidence_quote."
+        )
+    return item.model_copy(update={"concept_name": expected_name}), is_non_missing, False
+
+
 def _validate_concept_assessments(
     assessments: list[ConceptAssessment],
     expected_specs: list[ExpectedConceptSpec],
@@ -91,6 +143,9 @@ def _validate_concept_assessments(
     expected_map = {spec.concept_id: spec for spec in expected_specs}
     seen_ids: set[str] = set()
     validated_by_id: dict[str, ConceptAssessment] = {}
+    non_missing_claims = 0
+    grounded_claims = 0
+    first_ungrounded_cid: str | None = None
 
     for item in assessments:
         cid = item.concept_id.strip()
@@ -99,30 +154,25 @@ def _validate_concept_assessments(
         if cid not in expected_map:
             raise AnswerAnalysisValidationError(f"Unexpected concept_id in analysis: {cid}")
         seen_ids.add(cid)
-
-        if item.status == "missing" and item.evidence_quote is not None:
-            raise AnswerAnalysisValidationError(
-                f"Missing concept '{cid}' must not include an evidence_quote."
-            )
-        if item.evidence_quote is not None:
-            norm_quote = _normalize_text(item.evidence_quote)
-            if not norm_quote or norm_quote not in normalized_answer:
-                raise AnswerAnalysisValidationError(
-                    f"Fabricated evidence_quote for concept '{cid}' not found in answer."
-                )
-        elif item.status in ("correct", "partial"):
-            raise AnswerAnalysisValidationError(
-                f"Concept '{cid}' with status '{item.status}' requires a verbatim evidence_quote."
-            )
-
-        validated_by_id[cid] = item.model_copy(
-            update={"concept_name": expected_map[cid].concept_name}
+        sanitized, is_non_missing, is_grounded = _validate_single_assessment(
+            item, expected_map[cid].concept_name, normalized_answer
         )
+        if is_non_missing:
+            non_missing_claims += 1
+        if is_grounded:
+            grounded_claims += 1
+        elif is_non_missing and first_ungrounded_cid is None:
+            first_ungrounded_cid = cid
+        validated_by_id[cid] = sanitized
 
     missing_required = [spec.concept_id for spec in expected_specs if spec.concept_id not in seen_ids]
     if missing_required:
         raise AnswerAnalysisValidationError(
             f"Missing required concept assessments: {', '.join(missing_required)}"
+        )
+    if non_missing_claims > 0 and grounded_claims == 0:
+        raise AnswerAnalysisValidationError(
+            f"Fabricated evidence_quote for concept '{first_ungrounded_cid or 'unknown'}' not found in answer."
         )
     return [validated_by_id[spec.concept_id] for spec in expected_specs]
 

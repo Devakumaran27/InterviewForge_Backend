@@ -7,6 +7,8 @@ import type {
   SubmitAnswerResponse,
 } from "@/types/interview";
 
+export const LLM_REQUEST_TIMEOUT_MS = 65000;
+
 export interface HealthResponse {
   status: string;
   service: string;
@@ -41,7 +43,11 @@ export async function getInterviewStatus(interviewId: string): Promise<Interview
 }
 
 export async function startInterview(interviewId: string): Promise<StartInterviewResponse> {
-  const { data } = await apiClient.post<StartInterviewResponse>(`/interviews/${interviewId}/start`);
+  const { data } = await apiClient.post<StartInterviewResponse>(
+    `/interviews/${interviewId}/start`,
+    undefined,
+    { timeout: LLM_REQUEST_TIMEOUT_MS }
+  );
   return data;
 }
 
@@ -51,7 +57,8 @@ export async function submitAnswer(
 ): Promise<SubmitAnswerResponse> {
   const { data } = await apiClient.post<SubmitAnswerResponse>(
     `/interviews/${interviewId}/answer`,
-    payload
+    payload,
+    { timeout: LLM_REQUEST_TIMEOUT_MS }
   );
   return data;
 }

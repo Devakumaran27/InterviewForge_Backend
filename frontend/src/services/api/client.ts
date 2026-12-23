@@ -36,9 +36,20 @@ apiClient.interceptors.request.use((config) => {
 apiClient.interceptors.response.use(
   (response) => response,
   (error: AxiosError<Partial<APIErrorResponse>>) => {
-    const status = error.response?.status ?? 0;
+    const isTimeout =
+      error.code === "ECONNABORTED" ||
+      (typeof error.message === "string" && error.message.toLowerCase().includes("timeout"));
+    const status = error.response?.status ?? (isTimeout ? 504 : 0);
     const data = error.response?.data ?? {};
-    const msg = status === 0 ? "Backend service is unreachable." : "Request failed.";
-    return Promise.reject(new ApiClientError(status, data, msg));
+    const msg = isTimeout
+      ? "Request timed out while waiting for AI evaluation. Check status or retry explicitly."
+      : status === 0
+        ? "Backend service is unreachable."
+        : "Request failed.";
+    const payload =
+      isTimeout && !data.error_code
+        ? { ...data, error_code: "request_timeout", retryable: true }
+        : data;
+    return Promise.reject(new ApiClientError(status, payload, msg));
   }
 );

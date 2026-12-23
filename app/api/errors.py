@@ -9,6 +9,7 @@ from fastapi import status
 from fastapi.responses import JSONResponse
 
 from app.ai.agents.mcp_client import MCPToolInvocationError
+from app.ai.core.answer_analyzer import AnswerAnalysisValidationError
 from app.ai.llm.exceptions import (
     LLMConfigurationError,
     LLMDailyQuotaExhaustedError,
@@ -72,6 +73,15 @@ def map_exception_to_http(exc: Exception, request_id: str) -> JSONResponse:
         return _error_response(status.HTTP_404_NOT_FOUND, error_code="not_found", message="Requested interview resource was not found.", request_id=request_id)
     if isinstance(exc, (SubmissionConflictError, StaleQuestionError, InterviewCompletedError, InterviewStateConflictError)):
         return _error_response(status.HTTP_409_CONFLICT, error_code="conflict", message=str(exc), request_id=request_id)
+    if isinstance(exc, AnswerAnalysisValidationError):
+        logger.warning("Answer evaluation validation failed [%s]: %s", request_id, type(exc).__name__)
+        return _error_response(
+            status.HTTP_422_UNPROCESSABLE_CONTENT,
+            error_code="evaluation_validation_failed",
+            message="Answer evaluation output could not be grounded safely. Please retry.",
+            request_id=request_id,
+            retryable=True,
+        )
     if isinstance(exc, (PromptInjectionBlockedError, InputSecurityError, ValueError)):
         return _error_response(status.HTTP_422_UNPROCESSABLE_CONTENT, error_code="invalid_request", message=str(exc), request_id=request_id)
     if isinstance(exc, LLMLiveDisabledError):

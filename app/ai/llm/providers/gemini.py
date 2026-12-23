@@ -291,10 +291,23 @@ class GeminiLLMProvider(BaseLLMProvider):
         except LLMServiceError:
             raise
         except Exception as exc:
-            raise self._classify_exception(exc) from exc
+            mapped = self._classify_exception(exc)
+            self._log_sanitized_provider_error(exc, mapped)
+            raise mapped from exc
 
         latency_ms = round((time.monotonic() - start) * 1000.0, 3)
         return sdk_response, latency_ms
+
+    @staticmethod
+    def _log_sanitized_provider_error(exc: Exception, mapped: LLMServiceError) -> None:
+        status_code = getattr(mapped, "status_code", None) or getattr(exc, "code", None)
+        logger.warning(
+            "Gemini provider call failed | category=%s raw_exc=%s status_code=%s retryable=%s",
+            type(mapped).__name__,
+            type(exc).__name__,
+            status_code if isinstance(status_code, int) else "none",
+            bool(getattr(mapped, "retryable", False)),
+        )
 
     async def generate_text(self, request: LLMRequest) -> LLMResponse:
         """Generate text asynchronously via Gemini SDK or explicit test mock."""
