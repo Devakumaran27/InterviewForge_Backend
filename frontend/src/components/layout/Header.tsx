@@ -1,4 +1,5 @@
 import { Menu, Moon, Sun, Wifi, WifiOff } from "lucide-react";
+import { UserProfileControl } from "@/components/auth/UserProfileControl";
 import { Badge } from "@/components/ui/Badge";
 import { appEnv } from "@/config/env";
 import { useSessionStore } from "@/stores/sessionStore";
@@ -53,6 +54,7 @@ export function Header({ title, onOpenMobileMenu, backendHealthy = true }: Heade
         >
           {resolved === "dark" ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
         </button>
+        <UserProfileControl />
       </div>
     </header>
   );
