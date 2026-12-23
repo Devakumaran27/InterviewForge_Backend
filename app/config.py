@@ -193,14 +193,16 @@ class Settings(BaseSettings):
     voice_quota_verified: bool = Field(default=False)
     voice_live_enabled: bool = Field(default=False)
 
-    # Isolated Supabase Google OAuth Foundation (Phase 17A.1 — Disabled by Default)
+    # Isolated Supabase Google OAuth Foundation (Phase 17A.1/17A.2 — Disabled by Default)
     auth_oauth_enabled: bool = Field(default=False)
     supabase_url: str | None = Field(default=None)
+    supabase_publishable_key: SecretStr | None = Field(default=None)
     supabase_jwt_issuer: str | None = Field(default=None)
     supabase_jwt_audience: str = Field(default="authenticated", min_length=1)
     supabase_jwks_url: str | None = Field(default=None)
     supabase_jwt_algorithms: list[str] = Field(default_factory=lambda: ["ES256", "RS256"])
     supabase_jwks_timeout_seconds: float = Field(default=5.0, gt=0.0, le=30.0)
+    supabase_user_timeout_seconds: float = Field(default=5.0, gt=0.0, le=30.0)
     supabase_jwks_cache_ttl_seconds: int = Field(default=3600, ge=60, le=86400)
     supabase_require_verified_email: bool = Field(default=True)
 

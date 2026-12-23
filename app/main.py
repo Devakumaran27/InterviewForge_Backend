@@ -25,7 +25,7 @@ from app.ai.speech.gemini_stt import VoiceExecutionGuard
 from app.ai.speech.provider_factory import create_stt_provider, create_tts_provider
 from app.api.dependencies import get_request_id
 from app.api.errors import InterviewStateConflictError, ResourceNotFoundError, map_exception_to_http
-from app.api.routes import interviews_router, voice_router
+from app.api.routes import auth_router, interviews_router, voice_router
 from app.api.runtime import build_runtime_workflow_deps
 from app.config import get_settings
 from app.database.connection import close_db_pool, get_db_connection, init_db_pool
@@ -166,6 +166,7 @@ def _configure_app(app_instance: FastAPI) -> None:
     )
     for exc_cls in _EXPECTED_API_EXCEPTIONS:
         app_instance.add_exception_handler(exc_cls, _expected_api_error_handler)
+    app_instance.include_router(auth_router)
     app_instance.include_router(interviews_router)
     app_instance.include_router(voice_router)
 
