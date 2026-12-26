@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import logging
 from typing import Any
 
 from app.ai.core.question_generator import is_duplicate_question, normalize_question_text
@@ -59,6 +60,36 @@ async def _project_question_items(
     return items
 
 
+logger = logging.getLogger(__name__)
+
+
+class QuestionRetrievalFailedError(RuntimeError):
+    """Raised when underlying RAG question retrieval fails due to an infrastructure error."""
+
+
+def _build_search_retrieval_request(
+    sec: Any,
+    req: SearchQuestionsInput,
+) -> RetrievalRequest:
+    canonical_domain = normalize_identifier(sec.sanitized_domain) if sec.sanitized_domain else None
+    skill = sec.sanitized_skill_focus or req.competency_or_skill
+    return RetrievalRequest(
+        retrieval_purpose="internal_assessment",
+        target_skill=skill,
+        difficulty=req.difficulty,
+        knowledge_gap=sec.sanitized_query if req.target_concept else None,
+        explicit_query=f"{req.competency_or_skill} {req.target_concept or ''}".strip(),
+        filters=RetrievalFilters(
+            domain=canonical_domain,
+            skill=skill,
+            difficulty=req.difficulty,
+            document_type="question_document",
+            excluded_question_ids=list(req.excluded_question_ids),
+            top_k=req.limit,
+        ),
+    )
+
+
 async def run_search_questions(
     request: SearchQuestionsInput,
     deps: MCPDependencies,
@@ -85,29 +116,22 @@ async def run_search_questions(
             risk_score=sec.scan_result.risk_score,
         )
 
-    canonical_domain = normalize_identifier(sec.sanitized_domain) if sec.sanitized_domain else None
-    retrieval_req = RetrievalRequest(
-        retrieval_purpose="internal_assessment",
-        target_skill=sec.sanitized_skill_focus or req.competency_or_skill,
-        difficulty=req.difficulty,
-        knowledge_gap=sec.sanitized_query if req.target_concept else None,
-        explicit_query=f"{req.competency_or_skill} {req.target_concept or ''}".strip(),
-        filters=RetrievalFilters(
-            domain=canonical_domain,
-            skill=sec.sanitized_skill_focus or req.competency_or_skill,
-            difficulty=req.difficulty,
-            document_type="question_document",
-            excluded_question_ids=list(req.excluded_question_ids),
-            top_k=req.limit,
-        ),
-    )
-
+    retrieval_req = _build_search_retrieval_request(sec, req)
     async with conn_ctx() as conn:
         result = await deps.retrieval_service.retrieve(
             retrieval_req,
             conn=conn,
             provider=deps.embedding_provider,
             quota_manager=deps.embedding_quota_manager,
+        )
+
+    if result.status == "failed":
+        logger.warning(
+            "MCP search_questions retrieval failed | error_count=%d",
+            len(result.errors),
+        )
+        raise QuestionRetrievalFailedError(
+            "Question retrieval failed due to a backend retrieval error."
         )
 
     items = await _project_question_items(result.questions, req, deps)
