@@ -57,6 +57,8 @@ _FALLBACK_ORDER: dict[DifficultyLevel, tuple[DifficultyLevel, ...]] = {
 
 _VALIDATED_SKILL_ALIASES: dict[str, tuple[str, ...]] = {
     "rag": ("embeddings", "chunking", "pgvector"),
+    "java": ("java_core", "java_concurrency"),
+    "oop": ("java_core", "java_concurrency"),
 }
 
 _CROSS_COMP_EXPLANATION = (
@@ -199,19 +201,51 @@ def extract_competencies_node(state: InterviewState, deps: WorkflowDependencies)
     }
 
 
+async def _select_initial_question(
+    deps: WorkflowDependencies,
+    *,
+    profile: CompetencyProfile,
+    comp: Any,
+    difficulty: DifficultyLevel,
+    asked_ids: list[str],
+    prev_texts: list[str],
+    comp_scores_map: dict[str, Any],
+) -> tuple[dict[str, Any] | None, dict[str, Any] | None, InternalGeneratedQuestion | None, str | None, Any]:
+    iq_dict, rub_dict, iq_obj, fb = await _select_question_via_mcp(
+        deps, skill=comp.skill, domain=comp.domain, difficulty=difficulty,
+        target_concept=None, asked_ids=asked_ids, prev_texts=prev_texts,
+        competency_id=comp.competency_id,
+    )
+    if iq_dict is not None and iq_obj is not None:
+        return iq_dict, rub_dict, iq_obj, fb, comp
+    for alias in _VALIDATED_SKILL_ALIASES.get(comp.skill.lower(), ()):
+        iq_dict, rub_dict, iq_obj, _ = await _select_question_via_mcp(
+            deps, skill=alias, domain=comp.domain, difficulty=difficulty,
+            target_concept=None, asked_ids=asked_ids, prev_texts=prev_texts,
+            competency_id=comp.competency_id,
+        )
+        if iq_dict is not None and iq_obj is not None:
+            return iq_dict, rub_dict, iq_obj, f"skill_alias_fallback:{alias}", comp
+    iq_dict, rub_dict, iq_obj, fb, selected_comp, _ = await _select_with_hierarchy(
+        deps, profile=profile, target_comp=comp, difficulty=difficulty,
+        target_concept=None, asked_ids=asked_ids, prev_texts=prev_texts,
+        comp_scores_map=comp_scores_map,
+    )
+    return iq_dict, rub_dict, iq_obj, fb, selected_comp
+
+
 async def retrieve_question_node(state: InterviewState, deps: WorkflowDependencies) -> dict[str, Any]:
     """Retrieve the initial interview question and rubric through MCP."""
     profile = CompetencyProfile.model_validate(state["competency_profile"])
     comp = next(c for c in profile.competencies if c.competency_id == state["current_competency_id"])
-    iq_dict, rub_dict, iq_obj, fb = await _select_question_via_mcp(
+    iq_dict, rub_dict, iq_obj, fb, selected_comp = await _select_initial_question(
         deps,
-        skill=comp.skill,
-        domain=comp.domain,
+        profile=profile,
+        comp=comp,
         difficulty=state["current_difficulty"],  # type: ignore[arg-type]
-        target_concept=None,
         asked_ids=list(state.get("asked_question_ids", [])),
         prev_texts=list(state.get("previous_question_texts", [])),
-        competency_id=comp.competency_id,
+        comp_scores_map=dict(state.get("competency_scores") or {}),
     )
     if iq_dict is None or iq_obj is None:
         return {
@@ -224,6 +258,8 @@ async def retrieve_question_node(state: InterviewState, deps: WorkflowDependenci
         }
     cand_q = iq_obj.to_candidate_question(round_number=int(state.get("current_round", 0)) + 1)
     return {
+        "current_competency_id": selected_comp.competency_id,
+        "current_skill": selected_comp.skill,
         "current_question": iq_dict,
         "candidate_question": cand_q.model_dump(),
         "current_rubric": rub_dict,

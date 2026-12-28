@@ -193,10 +193,17 @@ async def start_interview(
                 total_rounds=record.planned_rounds,
                 create_record=False,
             )
+    current_q = _to_candidate_question(snap.get("prompt"))
+    if snap.get("status") == InterviewStatus.QUESTIONS_EXHAUSTED.value:
+        actual_status = InterviewStatus.QUESTIONS_EXHAUSTED
+    elif current_q is None:
+        raise RuntimeError("Interview initialization did not produce an active question.")
+    else:
+        actual_status = InterviewStatus.IN_PROGRESS
     return StartInterviewResponse(
         interview_id=interview_id,
-        interview_status=InterviewStatus.IN_PROGRESS,
-        current_question=_to_candidate_question(snap.get("prompt")),
+        interview_status=actual_status,
+        current_question=current_q,
         current_round=int(snap.get("current_round", 0)),
         planned_rounds=record.planned_rounds,
         candidate_safe_explanation=None,
