@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import AsyncIterator
 from contextlib import contextmanager
 from datetime import datetime, timezone
 import hashlib
@@ -19,6 +20,7 @@ from pydantic import SecretStr
 import pytest
 from starlette.websockets import WebSocketDisconnect
 
+from app.ai.speech.streaming_events import ProviderEvent
 from app.api.routes import interviews_router, voice_router
 from app.config import Settings
 from app.main import _EXPECTED_API_EXCEPTIONS, _expected_api_error_handler, unhandled_exception_handler, validation_exception_handler
@@ -67,6 +69,24 @@ def _settings(*, oauth_enabled: bool = True) -> Settings:
     )
 
 
+class _StubStreamingSTT:
+    async def open_session(self, *, interview_id: str, question_id: str) -> None:
+        return None
+
+    async def send_audio_chunk(self, pcm16_bytes: bytes, *, sample_rate: int = 16000) -> None:
+        return None
+
+    async def receive_events(self) -> AsyncIterator[ProviderEvent]:
+        if False:  # pragma: no cover
+            yield ProviderEvent(event_type="turn_complete")  # type: ignore[arg-type]
+
+    async def finalize_turn(self, *, was_manual: bool = False) -> str:
+        return ""
+
+    async def close(self) -> None:
+        return None
+
+
 @contextmanager
 def _auth_test_app(ownership_repo: _OwnershipMapRepo, *, oauth_enabled: bool = True) -> Any:
     test_app = FastAPI(title="OwnershipAuthTest")
@@ -88,7 +108,12 @@ def _auth_test_app(ownership_repo: _OwnershipMapRepo, *, oauth_enabled: bool = T
     test_app.state.interview_access_service = access
     test_app.state.interview_workflow_service = wf_svc
     test_app.state.voice_session_manager = VoiceSessionManager(
-        settings=settings, access_service=access, emit_transcript_events=True, bridge=bridge, ownership_repo=ownership_repo
+        settings=settings,
+        access_service=access,
+        stt_provider_factory=_StubStreamingSTT,
+        emit_transcript_events=True,
+        bridge=bridge,
+        ownership_repo=ownership_repo,
     )
     with TestClient(test_app, raise_server_exceptions=False) as client:
         yield client, access

@@ -411,12 +411,38 @@ class VoiceSessionManager:
         state.recording_cancelled = False
         if state.stt_provider_factory is not None:
             state.stt_provider = state.stt_provider_factory()
+        if self._is_bridged_live_disabled_mock(state):
+            await self._reject_bridged_mock_recording(websocket, state)
+            return
         await self._open_recording_pipeline(
             websocket,
             state,
             event.question_id,
             require_recording_ready=event.require_recording_ready,
         )
+
+    def _is_bridged_live_disabled_mock(self, state: VoiceSessionState) -> bool:
+        return (
+            self._bridge is not None
+            and not self._settings.voice_live_enabled
+            and isinstance(state.stt_provider, MockStreamingSTTProvider)
+        )
+
+    async def _reject_bridged_mock_recording(
+        self, websocket: WebSocket, state: VoiceSessionState
+    ) -> None:
+        state.recording = False
+        state.active_question_id = None
+        logger.warning(
+            "Bridged voice recording blocked: live STT disabled | interview_id=%s",
+            state.interview_id,
+        )
+        fb = ServerVoiceFallbackEvent(
+            degraded_to="text_to_text",
+            reason_code="voice_live_disabled",
+            message="Live voice transcription is disabled on the server. Please use Text-to-Text mode.",
+        ).model_dump()
+        await websocket.send_json(fb)
 
     async def _bind_turn_with_bridge(
         self, websocket: WebSocket, state: VoiceSessionState, event: ClientStartRecordingEvent
